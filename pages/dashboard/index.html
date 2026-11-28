@@ -101,7 +101,7 @@
  </div>
 
  <div class="kpi-row" id="kpiRow"></div>
-      <div class="tnote" id="tzNote">时间口径：全部跟随 AstrBot 全局配置 <span class="mono">timezone</span>（当前 <span class="mono" id="tzCur">Asia/Shanghai</span>，<span id="tzLbl">UTC+8</span>）；后台配置里的时长一律以<b>秒</b>为单位（600＝10 分钟、86400＝1 天），界面只做换算显示。日志与历史时间同样按该时区渲染，不跟随浏览器时区。</div>
+      <div class="tnote" id="tzNote">时间统一按 AstrBot 全局 <span class="mono">timezone</span> 渲染，当前 <span class="mono" id="tzCur">Asia/Shanghai</span>（<span id="tzLbl">UTC+8</span>）；后台时长单位为秒（600＝10 分钟）。</div>
 
  <div class="card-grid">
  <div class="card">
@@ -136,7 +136,7 @@
  <section id="tab-ops" class="panel">
  <div class="page-head">
  <h2> 群管</h2>
- <p>入群申请与当前禁言状态一览；同意 / 拒绝入群请在群内用管理员指令（/群管 通过、/群管 拒绝）处理。</p>
+ <p>入群申请与当前禁言状态一览；审批用 <code>/群管 审批</code>，禁言用 <code>/群管 禁言</code>。</p>
  </div>
 
  <!-- 分机器人 / 分群查看：多群时卡片只显示范围里的那几个群 -->
@@ -261,7 +261,7 @@
  <section id="tab-members" class="panel">
  <div class="page-head">
  <h2> 成员档案</h2>
- <p>官方事件和群消息里只有 <code>member_openid</code>，没有昵称、没有 QQ 号，所以「谁是谁」得靠这张表。名字可以在这里改，也可以群里发 <code>/群管 成员 改名</code>；退群通知就是从这张表取名字的。</p>
+ <p>官方事件只有 <code>member_openid</code>，档案负责保存昵称/备注，并统计入群、退群次数；退群通知和多次退群文案从这里取名字与次数。</p>
  </div>
 
  <div class="log-controls">
@@ -285,7 +285,7 @@
  </select>
  <input id="memSearch" class="input" type="search" placeholder="搜昵称 / 备注 / openid" />
  <button id="btnMemReload" class="btn ghost small">↻ 刷新</button>
- <button id="btnMemSync" class="btn ghost small" title="调官方「群成员列表」接口补昵称；该接口目前是内邀白名单能力（11253），没权限会明确提示">⬇ 官方同步</button>
+ <button id="btnMemSync" class="btn ghost small" title="调用官方群成员列表接口补昵称；无权限会明确提示">⬇ 官方同步</button>
  <button id="btnMemImport" class="btn ghost small" title="按行粘贴：openid,昵称,备注">⇪ 批量导入</button>
  <button id="btnMemClearLeft" class="btn ghost small" title="删掉所有「已退群」的记录">🧹 清理已退群</button>
  </div>
@@ -406,7 +406,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="grid switch-zone">
  </div>
  <div class="grid switch-zone">
- <label class="field check"><input type="checkbox" id="s-smart_penalty" /><span><b>智能分级处罚</b>：轻微→警告、中度→撤回+警告、高危→禁言；高危但置信度不足→转人工待办（默认关，关闭时行为与旧版一致）</span></label>
+ <label class="field check"><input type="checkbox" id="s-smart_penalty" /><span><b>智能分级处罚</b>：轻微→警告、中度→撤回+警告、高危→禁言；高危但置信度不足→转人工待办（默认关）</span></label>
  <label class="field"><span>智能分级：前科达到几次升一档</span><input type="number" id="s-smart_tier_bump_at" min="1" max="20" step="1" title="窗口复用「复犯累进」的天数；升档只改动作，时长按 +50%/次 温和加成，上限 3×" /></label>
  <label class="field"><span>智能分级：前科达到几次直接禁言（0=不启用）</span><input type="number" id="s-smart_force_mute_priors" min="0" max="99" step="1" title="到该次数后不看本次档位，一律按最高档处理；仍受置信度闸门约束（不足则转人工待办）" /></label>
  <label class="field"><span>智能分级：累犯加刑倍率上限</span><input type="number" id="s-smart_max_multiplier" min="1" max="10" step="0.5" title="每次前科 +50%，到该倍率封顶；仍受单次禁言上限截断" /></label>
@@ -422,7 +422,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <details class="settings-advanced">
  <summary>高级：巡检、成本与变体</summary>
  <div class="grid switch-zone" style="margin-top:10px">
- <label class="field check"><input type="checkbox" id="s-auto_scan" /><span>隐藏开关：<b>本群自动巡检</b>（默认关，仅本群生效）</span></label>
+ <label class="field check"><input type="checkbox" id="s-auto_scan" /><span><b>本群自动巡检</b>（默认关，仅本群生效）</span></label>
  <label class="field check"><input type="checkbox" id="s-auto_scan_llm" /><span>巡检时调用模型（默认关，只跑零成本关键词）</span></label>
  </div>
  <p class="desc">模型成本防护（防刷屏把额度烧完、防 provider 卡住堵队列）</p>
@@ -504,7 +504,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <span class="hint" id="verdictClearMsg">删除只清本地留痕（省空间），不会撤销已执行的禁言</span>
  </div>
  <h3 class="h3">待办（人工兜底）<span class="hint" id="todo-count">—</span></h3>
- <p class="desc">三类会进这里：① 置信度不足、没自动执行的判定；② 变体检测的疑似命中；③ 变体累计达到阈值的那条记录（会标出「累计 ×N／N 天」）。变体命中只撤回、不禁言（除非另行开启「变体累计升级」的自动禁言），惩罚动作一律等人确认——误报的代价只是多看一眼，不会误踢人。<br />只摆出<b>近 7 天</b>的记录：更早的判定多半早已过了撤回时限（110 秒），摆上来也只能干看着，不如不打扰。</p>
+ <p class="desc">低置信未执行、变体疑似、变体累计达标的记录会进入待办，等人确认。变体默认只撤回、不自动禁言；只展示近 7 天，避免过期记录干扰。</p>
  <div class="table-wrap">
  <table class="tbl">
  <thead>
@@ -517,7 +517,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <button class="btn ghost small" id="btnTodoRefresh">↻ 刷新待办</button>
  </div>
  <h3 class="h3">变体提醒名单<span class="hint" id="admin-count">—</span></h3>
- <p class="desc">变体累计达到阈值时，只 <b>@ 名单内的人</b>。群管理员在群里发「<b>/群管 管理登记</b>」即可把自己加进来，「/群管 管理登记 取消」退出，「/群管 管理登记 列表」查看。<b>本群没人登记 → 不发提醒</b>：既不刷群，也不消耗主动消息配额。<br />为什么不让 bot 自动识别管理员？因为 QQ 官方通道的群消息里拿不到稳定的角色字段（<code>_get_qq_role</code> 恒为 None），而"谁在线、谁愿意兜底"本来就是群自己的事。</p>
+ <p class="desc">变体累计达标时只 <b>@ 名单内的人</b>。发 <code>/群管 管理登记</code> 加入，<code>管理登记 取消</code> 退出，<code>管理登记 列表</code> 查看；名单为空则不提醒。</p>
  <div class="table-wrap">
  <table class="tbl">
  <thead>
@@ -560,10 +560,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="page-head">
  <h2> 词典</h2>
  <p>
- 关键词维度用的词库。<b>内置词库来自公开开源词库</b>（来源、协议、词条数见插件目录
- <code>lexicons/SOURCES.md</code>），升级插件即更新、不可删只能停用；
- 自己上传的词库只存在本地 <code>data/plugin_data/astrbot_plugin_qq_group_manager/lexicons/</code>。
- 改动立刻生效，不用重启。
+ 关键词维度使用的词库。内置词库来自公开上游，来源/协议见 <code>lexicons/SOURCES.md</code>；上传词库存本地，启用后立即生效。
  </p>
  </div>
 
@@ -636,10 +633,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <span class="sub">给自己手上的一份词表填地址，插件负责下载、解析、落地</span>
  </div>
  <p class="desc">
- 插件<b>不内置任何下载地址</b>：要什么词表自己找（也可以在「设置 → 词库」里存成默认地址），填什么拉什么。
- 这里改了只对这一次生效，同名词库会<b>覆盖更新</b>，不会越点越多。<br>
- 格式要求：http/https、一行一条的纯文本、UTF-8 或 GBK、≤ 2 MB；填仓库<b>网页</b>地址会报错，要填<b>原始文件</b>（raw）地址。
- 词表内容由你自己负责，来源与合规性插件不背书。
+ 插件不内置下载地址。填 http/https 原始纯词表（UTF-8/GBK、≤2MB）；同名词库会覆盖更新，来源与合规由你自行负责。
  </p>
  <div class="lex-grid">
  <label class="field" style="grid-column:1/-1"><span>上游地址（一行一条的纯词表，http/https，≤2 MB）</span><input type="text" id="lex-fetch-url" placeholder="https://…（自己找的一份纯词表原始地址）" /></label>
