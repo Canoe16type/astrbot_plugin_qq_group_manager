@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
@@ -156,8 +157,36 @@ def _with_display(row: RecordRow) -> RecordRow:
     return RecordRow(**{**row.__dict__, "display_id": f"{PREFIX[row.kind]}{row.id}"})
 
 
-def iter_rows(host, group: str = "") -> Iterable[RecordRow]:
-    """按群遍历全部记录（跨类型），不排序。"""
+def _mtime(path) -> tuple[int, int]:
+    try:
+        st = os.stat(path)
+        return int(st.st_mtime_ns), int(st.st_size)
+    except OSError:
+        return 0, 0
+
+
+def _signature(host, group: str) -> tuple:
+    """记录源变化签名：内存历史长度 + 文件 mtime/size。"""
+    def _hist(lst):
+        return tuple((r.get("id"), r.get("status"), r.get("mute_at"), r.get("seconds")) for r in (lst or []))
+    if group:
+        mute = _hist(host._mute_history.get(group))
+        recall = _hist(host._recall_history.get(group))
+    else:
+        mute = tuple(_hist(v) for v in host._mute_history.values())
+        recall = tuple(_hist(v) for v in host._recall_history.values())
+    try:
+        kick = _mtime(kick_record._path(host))
+    except Exception:
+        kick = (0, 0)
+    try:
+        verdict = _mtime(host.mod._verdict_log)
+    except Exception:
+        verdict = (0, 0)
+    return mute, recall, verdict, kick
+
+
+def _build_rows(host, group: str):
     for rec in host.mod.list_verdicts(group=group, limit=1_000_000):
         yield _with_display(_verdict_row(rec))
     for rec in (host._mute_history.get(group) or []) if group else [
@@ -172,13 +201,45 @@ def iter_rows(host, group: str = "") -> Iterable[RecordRow]:
         yield _with_display(_kick_row(rec))
 
 
+def _cached(host, group: str):
+    key = str(group or "")
+    sig = _signature(host, group)
+    cache = getattr(host, "_records_cache", None)
+    if isinstance(cache, dict):
+        hit = cache.get((key, sig))
+        if hit:
+            return hit
+    rows = list(_build_rows(host, group))
+    index = {r.display_id: r for r in rows}
+    value = (rows, index)
+    if not isinstance(cache, dict):
+        cache = {}
+    cache.clear()  # 只保留当前签名，避免按筛选累积
+    cache[(key, sig)] = value
+    host._records_cache = cache
+    return value
+
+
+def invalidate(host) -> None:
+    try:
+        host._records_cache = {}
+    except Exception:
+        # noqa: silent-cleanup —— 缓存失效失败不影响主查询
+        pass
+
+
+def iter_rows(host, group: str = "") -> Iterable[RecordRow]:
+    """按群遍历全部记录（跨类型），不排序；命中缓存。"""
+    yield from _cached(host, group)[0]
+
+
 def _filtered(host, group: str = "", kinds: Optional[Iterable[str]] = None,
               target_id: str = "", target_text: str = "", since: float = 0.0) -> list[RecordRow]:
     want = {str(k) for k in kinds} if kinds else set(KINDS)
     want &= set(KINDS)
     q = str(target_text or "").strip().lower()
     out = []
-    for row in iter_rows(host, group=group):
+    for row in _cached(host, group)[0]:
         if row.kind not in want:
             continue
         if target_id and target_id not in row.target_ids:
@@ -222,8 +283,7 @@ def get(host, display_id: str, group: str = "") -> Optional[RecordRow]:
         want_id = int(text[1:])
     except ValueError:
         return None
-    kind = {"V": "verdict", "M": "mute", "R": "recall", "K": "kick"}[text[0]]
-    for row in iter_rows(host, group=group):
-        if row.kind == kind and row.id == want_id:
-            return row
+    row = _cached(host, group)[1].get(text)
+    if row is not None and row.id == want_id:
+        return row
     return None

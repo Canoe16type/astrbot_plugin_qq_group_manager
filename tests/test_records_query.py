@@ -77,6 +77,13 @@ class RecordsQueryTest(unittest.TestCase):
         self.assertEqual([r.display_id for r in rows], ["K7"])
         self.assertEqual(total, 1)
 
+    def test_cache_invalidates_when_status_changes(self):
+        row = query.get(self.host, "M1", group="g")
+        self.assertEqual(row.result, "禁言中")
+        self.host._mute_history["g"][0]["status"] = "unmuted"
+        row = query.get(self.host, "M1", group="g")
+        self.assertEqual(row.result, "已解禁")
+
     def test_get_invalid(self):
         self.assertIsNone(query.get(self.host, "X1", group="g"))
         self.assertIsNone(query.get(self.host, "V999", group="g"))
