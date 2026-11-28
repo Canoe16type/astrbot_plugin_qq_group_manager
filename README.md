@@ -15,7 +15,7 @@
 
 > 💬 **欢迎交流**：用着不顺手、想加功能、发现了 bug，都欢迎直接
 > [提 Issue](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
-> 或发邮件到 **oc16games@outlook.com**。不用纠结格式，说清「做了什么、期望什么、实际什么」就够。
+> 或发邮件到 **oc16games@outlook.com**；也可以填 [匿名满意度问卷](https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX)。不用纠结格式，说清「做了什么、期望什么、实际什么」就够。
 
 > 🤖 **AI 辅助编写声明**：本插件的代码与文档由 AI 辅助生成，经人工审核与实测后发布。
 > 如有与描述不符的表现，请按下方[反馈与交流](#反馈与交流)告知。
@@ -328,6 +328,7 @@
 
 | 类型 | 怎么反馈 |
 | --- | --- |
+| 满意度 / 使用体验 | [QQ官机群管满意度问卷](https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX)（匿名，长期开放） |
 | 功能建议 / 使用疑问 | [新建 Issue](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) |
 | 疑似 bug | [新建 Issue](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) 选「功能异常」，附插件版本、AstrBot 版本、复现步骤、日志 |
 | 安全漏洞 | **不要开公开 Issue**：[私密报告](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/security/advisories/new) 或邮件 **oc16games@outlook.com**（见 [SECURITY.md](SECURITY.md)） |
