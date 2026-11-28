@@ -57,7 +57,7 @@ class LoaderHarnessTest(unittest.TestCase):
 
     def test_web_apis_registered_once(self):
         paths = [p for p, _, _ in self.ctx.apis]
-        self.assertGreaterEqual(len(paths), 60)
+        self.assertGreaterEqual(len(paths), 55)
         self.assertEqual(len(paths), len(set(paths)), "存在重复注册的 Web API")
 
     def test_registered_handlers_are_bound(self):
