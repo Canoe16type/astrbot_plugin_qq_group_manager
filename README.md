@@ -3,7 +3,7 @@
 > **QQ 官方机器人专用群管插件：举报审核 + Web 管理面板。**  
 > 把群规、举报、处罚、入群审批、成员档案和操作记录收进一个插件、一套记录、一个面板。
 
-[![Issue](https://img.shields.io/badge/Issue-%E6%8F%90%E4%BA%A4%E5%8F%8D%E9%A6%88-2ea44f?logo=github&logoColor=white)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
+[![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![version](https://img.shields.io/badge/version-1.10.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
@@ -12,6 +12,8 @@
 <p align="center">
   <img src="https://count.getloli.com/get/@canoe16-qgm?theme=moebooru" alt="Moe Counter" />
 </p>
+
+> 反馈入口：[提交 Issue / 反馈](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 
 > 🤖 **AI 辅助声明**：本插件的代码与文档由 AI 辅助生成，经人工审核与实测后发布。  
 > 如有与描述不符的表现，请按下方[反馈](#反馈)告知。
