@@ -4,6 +4,9 @@
 >
 > 只支持 `qq_official` / `qq_official_webhook`；**不支持** OneBot、NapCat、Lagrange、go-cqhttp。零第三方 pip 依赖，不修改 AstrBot 本体。
 
+> 🤖 **AI 辅助声明**：本插件的代码与文档由 AI 辅助生成，经人工审核与实测后发布。  
+> 如有与描述不符的表现，请按下方[反馈](#反馈)告知。
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![version](https://img.shields.io/badge/version-1.10.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
@@ -91,6 +94,66 @@ QQ 官方机器人有群管 API，但缺少一套顺手的日常工具：
 | 记录 | 判定/禁言/撤回/踢人统一记录 |
 | 日志 | 插件运行日志 |
 | 设置 | 消息模板、维度和处罚策略 |
+
+## 审核流程
+
+```text
+成员引用违规消息 → /群管 举报
+        ↓
+关键词 / 变体 / 模型 / 群规多维度判断
+        ↓
+低置信或异常 → 待办；高危 → 撤回/禁言
+        ↓
+记录进入 /群管 记录，可查详情、撤销、导出
+```
+
+- **关键词**：内置/自定义词库、白名单、变体检测
+- **模型**：语义判断；模型关闭时只走关键词
+- **群规**：按群配置的具体条目和时长
+- **变体**：拼音、形近、缩写的确定性兜底，不自动禁言
+
+建议新群先开「试运行」，观察误判率后再关闭。
+
+## 功能边界
+
+- 只支持 QQ 官方机器人；不支持 OneBot / NapCat / Lagrange
+- 只记录**本插件执行**的判定、禁言、撤回、踢人；其他管理员在手机 QQ 上的操作无法自动获取
+- 「禁言名单」是当前平台状态，可能包含非插件操作的禁言
+- 模型判定可能出错；高危内容仍建议人工复核
+- 插件不修改 AstrBot 本体，数据保存在本机插件目录
+
+## 常见问题
+
+**面板没有入口 / 显示空白？**  
+确认 AstrBot **4.24.1 及以上**，并重载插件；4.25.3 起侧边栏入口更完整。
+
+**为什么看不到别人的撤回/禁言记录？**  
+官方没有对应事件，插件只能记录自己执行的操作。
+
+**判定记录没有 Token/用量？**  
+旧记录未保存 usage，或当前模型 provider 未返回 usage；新记录才会统计。
+
+**成员昵称不显示？**  
+需要 AstrBot **4.30.0 及以上**；更早版本只能显示 QQ 昵称或备注。
+
+**退群次数会被清空吗？**  
+不会；次数在 `member_stats.json`，即使开启「退群删档案」也会保留。
+
+## 升级与备份
+
+升级前建议备份：
+
+```text
+data/plugin_data/astrbot_plugin_qq_group_manager/
+```
+
+重点文件：
+
+- `members.json` / `member_stats.json` / `member_daily_stats.json`
+- `mod_verdicts.jsonl`
+- `mute_history.json` / `recall_history.json` / `kick_history.json`
+
+首次开启「群成员事件」会触发一次受控重连，机器人可能短暂断连几秒到十几秒，建议避开活跃时段。
 
 ## 更多文档
 
