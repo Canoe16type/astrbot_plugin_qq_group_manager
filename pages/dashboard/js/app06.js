@@ -830,7 +830,6 @@ document.addEventListener('keydown',e=>{
   let page = 1;
   let total = 0;
   let loadSeq = 0;
-  let usage = {};
 
   function groupValue() {
     const el = $("recFilterGroup");
@@ -868,12 +867,7 @@ document.addEventListener('keydown',e=>{
     if (info) info.textContent = total ? `第 ${page} / ${pages} 页` : "";
     if ($("btnRecPrev")) $("btnRecPrev").disabled = page <= 1;
     if ($("btnRecNext")) $("btnRecNext").disabled = page >= pages;
-    const u = $("recUsage");
-    if (u) {
-      u.textContent = usage.calls
-        ? `模型用量（当前筛选）：调用 ${usage.calls} 次 · 输入 ${usage.input} · 缓存 ${usage.cached}（${Math.round((usage.cache_rate || 0) * 100)}%）· 输出 ${usage.output} · 平均 ${usage.avg_latency_ms || 0}ms`
-        : "模型用量：暂无数据（旧记录，或当前模型未返回 usage）";
-    }
+
   }
   async function load() {
     const box = $("recRows");
@@ -894,7 +888,6 @@ document.addEventListener('keydown',e=>{
       if (seq !== loadSeq) return;
       rows = r.items || [];
       total = Number(r.total || 0);
-      usage = r.usage_summary || {};
       render();
     } catch (e) {
       if (box) box.innerHTML = `<tr><td colspan="7"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;

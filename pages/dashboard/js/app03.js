@@ -97,6 +97,13 @@ async function loadGroups() {
     bots = [{ platform_id: "", display: "未知机器人", appid_masked: "", groups: flat }];
   }
   renderGroups();
+  if (!current) {
+    const saved = (() => { try { return localStorage.getItem("qgm.modGroup") || ""; } catch (e) { return ""; } })();
+    const all = [];
+    (bots || []).forEach((b) => (b.groups || []).forEach((g) => all.push(g.group)));
+    const pick = saved && all.includes(saved) ? saved : (all[0] || "");
+    if (pick) await selectGroup(pick);
+  }
 }
 
 function findGroup(g) {
@@ -226,6 +233,7 @@ async function saveName(alias) {
 /* ---------------- 单群详情 ---------------- */
 async function selectGroup(g) {
   current = g;
+  try { localStorage.setItem("qgm.modGroup", g); } catch (e) {}
   renderGroups();
   try {
     detail = await bridge.apiGet("mod/detail", { group: g });
