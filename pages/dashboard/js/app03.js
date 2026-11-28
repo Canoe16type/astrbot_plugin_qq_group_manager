@@ -255,7 +255,6 @@ async function selectGroup(g) {
   renderNameHint(item);
   renderRules();
   renderSettings();
-  renderTemplates();
   renderStats();
   await loadRecords();
   await loadTodo();
@@ -1034,7 +1033,7 @@ async function initModeration() {
   try {
     await loadGroups();
   } catch (e) {
-    toast("加载群列表失败：" + e.message, true);
+    toast("初始化群规审核失败：" + e.message, true);
   }
 }
 
