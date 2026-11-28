@@ -872,7 +872,7 @@ document.addEventListener('keydown',e=>{
     if (u) {
       u.textContent = usage.calls
         ? `模型用量（当前筛选）：调用 ${usage.calls} 次 · 输入 ${usage.input} · 缓存 ${usage.cached}（${Math.round((usage.cache_rate || 0) * 100)}%）· 输出 ${usage.output} · 平均 ${usage.avg_latency_ms || 0}ms`
-        : "";
+        : "模型用量：暂无数据（旧记录，或当前模型未返回 usage）";
     }
   }
   async function load() {
@@ -921,6 +921,9 @@ document.addEventListener('keydown',e=>{
         lines.push(["Token", `输入 ${u.input || 0} / 缓存 ${u.cached || 0} / 输出 ${u.output || 0} / 合计 ${u.total || 0}`]);
       }
       if (it.detail && it.detail.latency_ms) lines.push(["耗时", `${it.detail.latency_ms} ms`]);
+      if (it.kind === "verdict" && !(it.detail && it.detail.usage && it.detail.usage.total)) {
+        lines.push(["Token", "无数据（旧记录，或模型未返回 usage）"]);
+      }
       if (it.legacy) lines.push(["备注", "历史记录缺少目标 ID，仅管理员可按群查看"]);
       let html = lines.map(([k, v]) =>
         `<div style="display:flex;gap:8px;padding:3px 0"><b style="min-width:56px;color:#667">${esc(k)}</b><span style="word-break:break-word">${esc(v)}</span></div>`
