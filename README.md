@@ -11,7 +11,6 @@
 [![version](https://img.shields.io/badge/version-1.10.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
-[![Downloads](https://img.shields.io/github/downloads/Canoe16type/astrbot_plugin_qq_group_manager/total.svg)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/releases)
 
 ## 它解决什么
 
