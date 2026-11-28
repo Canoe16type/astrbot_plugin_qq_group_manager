@@ -13,7 +13,7 @@
 | 测试 | 311 例（1.6.0 基线）/ 425 例（1.10.0），约 4.2 s（CI 内含全量） |
 | 依赖 | 0 第三方 |
 | 发布包 | 567 KB（slim zip，排除 docs/tests/tools/.github） |
-| 插件市场包 | tag 归档（含 docs/screenshots/tests，约 1.5 MB） |
+| 插件市场包 | tag 归档（含 docs/tests，约 1.5 MB） |
 
 ## 二、分层规则（硬约束，测试守护）
 
