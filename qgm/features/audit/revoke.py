@@ -81,7 +81,7 @@ async def revoke_verdict(host, group: str, vid: int, *, operator: str = "",
 
 
 async def cmd_revoke(host, event, parts: list[str]) -> None:
-        """撤销处罚：/群管 撤销 @用户 [理由]｜/群管 撤销 <记录ID> [理由]"""
+        """撤销处罚：/群管 撤销 @用户 [理由]｜/群管 撤销 V12 [理由]"""
         g = event.get_group_id()
         if not host._is_admin(event):
             await host._reply(event, "只有群主、群管理员或机器人管理员可以撤销处罚或查看记录。")
@@ -93,10 +93,15 @@ async def cmd_revoke(host, event, parts: list[str]) -> None:
         # ---- 指定记录 ID ----
         vid, reason = 0, ""
         for i, a in enumerate(args):
-            if a.isdigit():
+            token = str(a).strip().lstrip("#").upper()
+            if token.startswith("V") and token[1:].isdigit():
+                vid = int(token[1:])
+            elif str(a).isdigit():
                 vid = int(a)
-                reason = " ".join(args[i + 1:])
-                break
+            else:
+                continue
+            reason = " ".join(args[i + 1:])
+            break
 
         # ---- 未给 ID：按 @用户 找最近一条可撤销的处罚 ----
         if not vid:
@@ -104,8 +109,8 @@ async def cmd_revoke(host, event, parts: list[str]) -> None:
             if not target:
                 await host._reply(event, "用法：\n"
                                           "· /群管 撤销 @某人 [理由]（撤销他最近一次处罚）\n"
-                                          "· /群管 撤销 <记录ID> [理由]\n"
-                                          "· /群管 撤销 列表 @某人 [条数]（先看判定历史）")
+                                          "· /群管 撤销 V12 [理由]\n"
+                                          "· 先查记录：/群管 记录 判定 @某人 [条数]")
                 return
             rec = next((v for v in host.mod.list_verdicts(g, limit=400)
                         if str(v.get("target") or "") == target and host._is_punishable(v)), None)

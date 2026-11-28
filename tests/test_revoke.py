@@ -179,6 +179,14 @@ class RevokeCommandTest(unittest.TestCase):
         self.assertIn("已撤销", "".join(p.replies))
         self.assertTrue(p.mod.get_verdict(rec["id"])["revoked"])
 
+    def test_v_prefix_id_revoke(self):
+        p = _plugin()
+        rec = _rec(p)
+        p._is_admin = lambda e: True
+        asyncio.run(p._cmd_revoke(_event(), ["/撤销", f"V{rec['id']}"]))
+        self.assertIn("已撤销", "".join(p.replies))
+        self.assertTrue(p.mod.get_verdict(rec["id"])["revoked"])
+
     def test_non_admin_rejected(self):
         p = _plugin()
         rec = _rec(p)
