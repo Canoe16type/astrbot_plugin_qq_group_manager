@@ -242,6 +242,8 @@ async function selectGroup(g) {
     `审核${st.enabled ? "已开启" : "未开启"} · ${st.dry_run ? "试运行" : "正式执行"} · 巡检${st.auto_scan ? "开" : "关"}`;
   const scopeEl = $("recScopeGroup");
   if (scopeEl) scopeEl.textContent = groupLabel(item) + "（" + String(g).slice(-6) + "）";
+  const vh = $("verdictScopeHint");
+  if (vh) vh.textContent = `当前群：${groupLabel(item)}`;
   renderNameHint(item);
   renderRules();
   renderSettings();
@@ -394,8 +396,12 @@ function renderStats() {
 }
 
 async function loadRecords() {
-  const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
   const rows = $("verdict-rows");
+  if (!current) {
+    rows.innerHTML = '<tr><td colspan="10" style="color:var(--sub)">先在左侧选择要查看的群</td></tr>';
+    return;
+  }
+  const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
   rows.innerHTML = "";
   (res.items || []).forEach((v) => {
     const tr = document.createElement("tr");
@@ -702,7 +708,7 @@ async function clearVerdicts(scope) {
   const what = g ? "当前作用群" : "全部群";
   if (!(await showConfirm(`清空${what}的判定记录？此操作不可恢复（仅删本地留痕，不影响已生效的禁言）。`))) return;
   try {
-    const r = await bridge.apiPost("mod/verdicts/clear", g ? { group: g } : {});
+    const r = await bridge.apiPost("mod/verdicts/clear", g ? { group: g } : { all: true });
     showToast(r.message || `已清空 ${r.cleared} 条`);
     loadRecords();
   } catch (e) {

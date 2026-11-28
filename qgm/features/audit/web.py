@@ -532,6 +532,8 @@ async def web_mod_verdicts_clear(host):
         """
         payload = await request.json(default={})
         g = str(payload.get("group") or "").strip()
+        if not g and not payload.get("all"):
+            return json_response({"ok": False, "error": "group_required"}, status_code=400)
         host._bind_log_group(str(g or ""))
         removed = host.mod.clear_verdicts(g)
         host.logger.info(f"WebUI 清空判定记录：{removed} 条（{'群 ' + g if g else '全部群'}）")
