@@ -162,7 +162,28 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
                 join_count=join_count,
                 group=(host.mod.get_group_meta(g).get("name") or g),
             )
+            if not str(text or "").strip() and tpl_key == "msg_member_leave_rejoin":
+                host.logger.warning(
+                    f"{ctx}[成员] 再次退群模板为空，回退首次退群 "
+                    f"join={join_count} leave={leave_count} today={leave_today}"
+                )
+                tpl_key = "msg_member_remove_notify"
+                text = host._render(
+                    tpl_key,
+                    username=username or "某位成员",
+                    short=member_registry_lib.short_id(member),
+                    openid=member,
+                    at=member,
+                    days=days,
+                    msgs=msgs,
+                    extra=extra,
+                    leave_today=leave_today,
+                    leave_count=leave_count,
+                    join_count=join_count,
+                    group=(host.mod.get_group_meta(g).get("name") or g),
+                )
             if not str(text or "").strip():
+                host.logger.warning(f"{ctx}[成员] 退群通知模板为空，跳过 tpl={tpl_key}")
                 return
 
             api = host._api_for_group_or_default(g, fallback_pid=platform_id)
@@ -195,7 +216,8 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
                     await api.send_group_message(g, text)
                     host._member_perm_blocked.discard(g)
                     host.logger.info(
-                        f"{host._ctx(platform_id or '-', g, member)}[成员] 退群，已发送主动消息通知"
+                        f"{host._ctx(platform_id or '-', g, member)}[成员] 退群，已发送主动消息通知 "
+                        f"tpl={tpl_key} join={join_count} leave={leave_count} today={leave_today}"
                     )
                 except Exception as e:  # noqa: BLE001
                     code = getattr(e, "code", None)
@@ -483,8 +505,23 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
             join_count=join_count,
             leave_count=leave_count,
         )
+        if not str(text or "").strip() and tpl_key == "msg_welcome_rejoin":
+            host.logger.warning(
+                f"[入群欢迎] 群 {str(group_openid)[-6:]} 再次入群模板为空，回退首次欢迎 "
+                f"join={join_count} leave={leave_count}"
+            )
+            tpl_key = "msg_welcome_after_approve"
+            text = host._render(
+                tpl_key,
+                username=username or "新朋友",
+                group_name=group_name,
+                bot_name=platform_id or "",
+                at=member_openid,
+                join_count=join_count,
+                leave_count=leave_count,
+            )
         if not str(text or "").strip():
-            host.logger.info("[入群欢迎] 欢迎语模板为空，跳过")
+            host.logger.warning(f"[入群欢迎] 欢迎语模板为空，跳过 tpl={tpl_key}")
             host._release_join_welcome(group_openid, member_openid)
             return
 
@@ -494,7 +531,8 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
         if ok:
             host.logger.info(
                 f"[入群欢迎] 群 {str(group_openid)[-6:]} 已向 "
-                f"{member_registry_lib.short_id(member_openid)} 发送欢迎语"
+                f"{member_registry_lib.short_id(member_openid)} 发送欢迎语 "
+                f"tpl={tpl_key} join={join_count} leave={leave_count}"
             )
         else:
             # 发失败就释放槽位，下次事件重推还能再试一次

@@ -44,6 +44,9 @@ class _Members:
         row = self.rows.setdefault((g, m), {"nickname": "", "first_seen": time.time()})
         return row
 
+    def get_counts(self, g, m):
+        return dict((self.rows.get((g, m)) or {}).get("counts") or {})
+
 
 class _Mod:
     def get_group_meta(self, g):
@@ -115,6 +118,25 @@ class JoinWelcomeTest(unittest.IsolatedAsyncioTestCase):
             f'🎉 欢迎 <qqbot-at-user id="{MEMBER}" /> 加入本群！',
         )
         self.assertTrue(api.calls[0]["markdown"])
+
+    async def test_rejoin_uses_rejoin_template(self):
+        api = _Api()
+        p = make_plugin({
+            "member_event": {"enable_member_add_welcome": True},
+            "templates": {
+                "msg_welcome_after_approve": "首次 {username}",
+                "msg_welcome_rejoin": "欢迎回来 {username}，第 {join_count} 次",
+            },
+        }, api)
+        p.members.rows[(GROUP, MEMBER)] = {
+            "nickname": "", "counts": {"join_count": 3, "leave_count": 2}
+        }
+
+        await p._welcome_member_on_join(GROUP, MEMBER, "bot1")
+
+        self.assertEqual(len(api.calls), 1)
+        self.assertIn("欢迎回来", api.calls[0]["content"])
+        self.assertIn("第 3 次", api.calls[0]["content"])
 
     async def test_disabled_config_sends_nothing(self):
         api = _Api()
