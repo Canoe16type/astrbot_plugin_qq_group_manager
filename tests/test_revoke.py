@@ -225,17 +225,6 @@ class RevokeByMentionTest(unittest.TestCase):
         asyncio.run(p._cmd_revoke(_event(), ["/撤销", "@某人", "误判"]))
         self.assertEqual(calls, [latest["id"]])
 
-    def test_list_mode_shows_history(self):
-        p = _plugin()
-        r1 = _rec(p, action="mute", ban_seconds=60)
-        r2 = _rec(p, action="warn")
-        self._wire(p, None)
-        asyncio.run(p._cmd_revoke(_event(), ["/撤销", "列表", "@某人", "5"]))
-        text = "\n".join(p.replies)
-        self.assertIn(f"#{r1['id']}", text)
-        self.assertIn(f"#{r2['id']}", text)
-        self.assertIn("判定记录", text)
-
     def test_no_punishable_record(self):
         p = _plugin()
         self._wire(p, None)

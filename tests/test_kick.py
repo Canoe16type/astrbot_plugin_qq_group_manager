@@ -63,8 +63,6 @@ class _Host:
             "msg_kick_success": "已移除 {names}（记录 #{id}）",
             "msg_kick_perm_owner": "群主关闭了操作权限（40103012）",
             "msg_kick_perm_bot": "机器人侧关闭了操作权限（40103011）",
-            "msg_kick_history_empty": "还没有踢人记录",
-            "msg_kick_history_title": "踢人记录（最近 {count} 条）：{lines}",
             "msg_kick_too_many": "最多 {max} 人",
             "msg_kick_fail": "踢人失败：{error}",
         }[key]
@@ -105,15 +103,6 @@ class KickTest(unittest.TestCase):
         ev.message_obj.raw_message.mentions = []
         asyncio.run(commands.cmd_kick(host, ev, ["/踢人"]))
         self.assertTrue(any("用法" in x for x in host.replies))
-        host.tmp.cleanup()
-
-    def test_history_lists_records(self):
-        host = _Host(_Api())
-        record.add(host, {"group": "g1", "targets": [{"openid": "u1", "name": "小明"}],
-                          "ok": True, "ts": 1})
-        ev = _Obj()
-        asyncio.run(commands.cmd_kick(host, ev, ["/踢人", "记录"]))
-        self.assertTrue(any("小明" in x for x in host.replies))
         host.tmp.cleanup()
 
     def test_permission_error_codes_have_specific_hints(self):

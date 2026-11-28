@@ -66,12 +66,6 @@ TEMPLATE_DEFAULTS: dict[str, str] = {'msg_not_admin': '抱歉，你没有权限�
  'msg_mute_failed': '禁言失败：{error}',
  'msg_mute_list': '### 当前被禁言成员\n\n{list}',
  'msg_mute_list_empty': '当前群内没有成员处于禁言状态',
- 'msg_mute_history_list': '### 禁言记录\n\n最近 {count} 条（最新在前）：\n{list}',
- 'msg_mute_history_summary': '### 禁言记录 · 汇总\n\n共 {count} 条记录：\n{list}',
- 'msg_mute_history_empty': '本群还没有禁言记录',
- 'msg_mute_history_user': '### 禁言记录 · {openid}\n\n最近 {count} 条：\n{list}',
- 'msg_mute_history_user_summary': '### 禁言记录 · {openid} 汇总\n\n共 {count} 条：\n{list}',
- 'msg_mute_history_user_empty': '未找到用户 {openid} 的禁言记录',
  'msg_recall_ok': '✅ **已撤回该消息**',
  'msg_recall_failed': '撤回失败：{error}',
  'msg_recall_invalid_id': '撤回失败：该消息的引用索引无法被撤回接口识别。若消息在 2 分钟内，请直接回复(引用)该消息后重试，机器人会按原文匹配真实消息 ID。',
@@ -125,8 +119,6 @@ TEMPLATE_DEFAULTS: dict[str, str] = {'msg_not_admin': '抱歉，你没有权限�
  'msg_kick_too_many': '单次最多移除 {max} 人，请分批操作。',
  'msg_kick_success': '**已移除** {names}（记录 `#{id}`）',
  'msg_kick_fail': '踢人失败：{error}',
- 'msg_kick_history_empty': '本群还没有踢人记录。',
- 'msg_kick_history_title': '### 踢人记录\n\n最近 {count} 条：\n{lines}',
  'msg_kick_perm_owner': '### 踢人失败（40103012）\n'
                         '\n'
                         '群主关闭了操作权限。\n'

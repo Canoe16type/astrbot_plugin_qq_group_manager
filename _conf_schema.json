@@ -428,42 +428,6 @@
         "default": "当前群内没有成员处于禁言状态",
         "hint": "变量：无（按原文发送）"
       },
-      "msg_mute_history_list": {
-        "description": "禁言 · 记录列表",
-        "type": "text",
-        "default": "### 禁言记录\n\n最近 {count} 条（最新在前）：\n{list}",
-        "hint": "变量：{count}、{list}"
-      },
-      "msg_mute_history_summary": {
-        "description": "禁言 · 记录汇总",
-        "type": "string",
-        "default": "### 禁言记录 · 汇总\n\n共 {count} 条记录：\n{list}",
-        "hint": "变量：{count}、{list}"
-      },
-      "msg_mute_history_empty": {
-        "description": "禁言 · 记录为空",
-        "type": "text",
-        "default": "本群还没有禁言记录",
-        "hint": "变量：无（按原文发送）"
-      },
-      "msg_mute_history_user": {
-        "description": "禁言 · 单用户记录",
-        "type": "text",
-        "default": "### 禁言记录 · {openid}\n\n最近 {count} 条：\n{list}",
-        "hint": "变量：{count}、{list}、{openid}"
-      },
-      "msg_mute_history_user_summary": {
-        "description": "禁言 · 单用户汇总",
-        "type": "text",
-        "default": "### 禁言记录 · {openid} 汇总\n\n共 {count} 条：\n{list}",
-        "hint": "变量：{count}、{list}、{openid}"
-      },
-      "msg_mute_history_user_empty": {
-        "description": "禁言 · 单用户无记录",
-        "type": "text",
-        "default": "未找到用户 {openid} 的禁言记录",
-        "hint": "变量：{openid}"
-      },
       "msg_recall_ok": {
         "description": "撤回 · 成功",
         "type": "text",
@@ -643,18 +607,6 @@
         "description": "踢人 · 失败提示",
         "default": "踢人失败：{error}",
         "hint": "变量：{error}"
-      },
-      "msg_kick_history_empty": {
-        "type": "text",
-        "description": "踢人 · 记录为空",
-        "default": "本群还没有踢人记录。",
-        "hint": "变量：无（按原文发送）"
-      },
-      "msg_kick_history_title": {
-        "type": "text",
-        "description": "踢人 · 记录标题",
-        "default": "### 踢人记录\n\n最近 {count} 条：\n{lines}",
-        "hint": "变量：{count}、{lines}"
       },
       "msg_kick_perm_owner": {
         "type": "text",

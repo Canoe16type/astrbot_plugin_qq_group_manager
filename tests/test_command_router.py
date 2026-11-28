@@ -23,8 +23,6 @@ class CommandRouterTest(unittest.TestCase):
                          ("_cmd_unmute", ["/禁言", "@a"]))
         self.assertEqual(router.resolve_admin("/禁言", ["/禁言", "名单"]),
                          ("_cmd_list_mutes", ["/禁言", "名单"]))
-        self.assertEqual(router.resolve_admin("/禁言", ["/禁言", "历史", "@a"]),
-                         ("_cmd_list_mute_history", ["/禁言", "@a"]))
         self.assertEqual(router.resolve_admin("/禁言", ["/禁言", "@a", "刷屏"]),
                          ("_cmd_mute", ["/禁言", "@a", "刷屏"]))
 

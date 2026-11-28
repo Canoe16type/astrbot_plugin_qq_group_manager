@@ -7,7 +7,6 @@ from __future__ import annotations
 
 UNMUTE_ALIASES = ("解除", "解禁", "unmute")
 MUTE_LIST_ALIASES = ("名单", "列表", "list", "查")
-MUTE_HISTORY_ALIASES = ("历史", "history", "记录", "流水")
 APPROVE_ALIASES = ("通过", "同意", "approve", "过")
 REJECT_ALIASES = ("拒绝", "驳回", "reject", "拒")
 
@@ -26,8 +25,6 @@ def resolve_admin(cmd: str, parts: list[str]):
             return "_cmd_unmute", ["/禁言"] + parts[2:]
         if sub in MUTE_LIST_ALIASES:
             return "_cmd_list_mutes", parts
-        if sub in MUTE_HISTORY_ALIASES:
-            return "_cmd_list_mute_history", ["/禁言"] + parts[2:]
         return "_cmd_mute", parts
     if cmd == "/审批":
         sub = _sub(parts)

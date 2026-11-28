@@ -81,7 +81,7 @@ async def revoke_verdict(host, group: str, vid: int, *, operator: str = "",
 
 
 async def cmd_revoke(host, event, parts: list[str]) -> None:
-        """撤销处罚：/群管 撤销 @用户 [理由]｜/群管 撤销 <记录ID> [理由]｜/群管 撤销 列表 [@用户] [条数]"""
+        """撤销处罚：/群管 撤销 @用户 [理由]｜/群管 撤销 <记录ID> [理由]"""
         g = event.get_group_id()
         if not host._is_admin(event):
             await host._reply(event, "只有群主、群管理员或机器人管理员可以撤销处罚或查看记录。")
@@ -89,30 +89,6 @@ async def cmd_revoke(host, event, parts: list[str]) -> None:
         args = [str(x) for x in parts[1:]]
         is_bot_admin = host._is_bot_admin_only(event)
         targets = host._mentioned_openids(event)
-
-        # ---- 列表模式：查这个人的判定/处罚历史（撤销前先看）----
-        if args and args[0] in ("列表", "记录", "历史"):
-            limit = 5
-            for a in args[1:]:
-                if a.isdigit():
-                    limit = max(1, min(20, int(a)))
-                    break
-            recs = []
-            for v in host.mod.list_verdicts(g, limit=400):
-                if targets and str(v.get("target") or "") not in targets:
-                    continue
-                recs.append(v)
-                if len(recs) >= limit:
-                    break
-            if not recs:
-                await host._reply(event, "没有查到判定记录。可以带条数，例如：/群管 撤销 列表 @某人 10")
-                return
-            who = f"@{recs[0].get('target_name') or recs[0].get('target')}" if targets else "本群最近"
-            lines = [f"【判定记录】{who}（最近 {len(recs)} 条）"]
-            lines += [host._fmt_verdict_line(v) for v in recs]
-            lines.append("撤销：/群管 撤销 @某人 [理由]，或 /群管 撤销 <记录ID> [理由]")
-            await host._reply(event, "\n".join(lines))
-            return
 
         # ---- 指定记录 ID ----
         vid, reason = 0, ""
@@ -134,7 +110,7 @@ async def cmd_revoke(host, event, parts: list[str]) -> None:
             rec = next((v for v in host.mod.list_verdicts(g, limit=400)
                         if str(v.get("target") or "") == target and host._is_punishable(v)), None)
             if rec is None:
-                await host._reply(event, "这个成员没有可撤销的处罚记录。可以先看历史：/群管 撤销 列表 @某人")
+                await host._reply(event, "这个成员没有可撤销的处罚记录。可以先看记录：/群管 记录 判定 @某人")
                 return
             vid = int(rec.get("id") or 0)
             reason = " ".join(a for a in args if not a.isdigit() and not a.startswith("@") and not a.startswith("<@"))

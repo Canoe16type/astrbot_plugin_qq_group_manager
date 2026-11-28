@@ -1057,25 +1057,17 @@ class ModerationStore:
         return self.get_settings(group)
 
     # ---------------- 话术模板 ----------------
-    def get_templates(self, group: str) -> dict:
-        """全局默认 -> 全局自定义 -> 本群覆盖。"""
+    def get_templates(self, group: str = "") -> dict:
+        """默认模板 + 全局自定义。按群覆盖已在 1.11.0 移除。"""
         out = dict(DEFAULT_TEMPLATES)
         out.update(self.templates.get("global") or {})
-        out.update((self.templates.get("groups") or {}).get(group) or {})
         return out
 
     def set_templates(self, scope: str, values: dict) -> dict:
-        """scope='global' 或群 openid。"""
-        if scope == "global":
-            cur = dict(self.templates.get("global") or {})
-            cur.update(values or {})
-            self.templates["global"] = cur
-        else:
-            groups = dict(self.templates.get("groups") or {})
-            cur = dict(groups.get(scope) or {})
-            cur.update(values or {})
-            groups[scope] = cur
-            self.templates["groups"] = groups
+        """只写全局自定义；group 参数保留仅为调用兼容。"""
+        cur = dict(self.templates.get("global") or {})
+        cur.update(values or {})
+        self.templates["global"] = cur
         self._save(self._tpl_path, self.templates)
         return self.templates
 
@@ -1200,15 +1192,6 @@ class ModerationStore:
         removed["verdicts"] = int(self._vcount) - len(keep)
         if removed["verdicts"]:
             self._rewrite_verdicts(keep)
-
-        # 该群的模板覆盖（全局模板不动）
-        groups = dict(self.templates.get("groups") or {})
-        if groups.pop(group, None) is not None:
-            self.templates["groups"] = groups
-            self._save(self._tpl_path, self.templates)
-            removed["templates"] = 1
-        else:
-            removed["templates"] = 0
 
         self._kw_cache.clear()   # 关键词判定缓存里可能还留着该群的话术结果
         return removed
@@ -1447,7 +1430,6 @@ class ModerationStore:
 
     def groups_overview(self) -> list[dict]:
         groups = set(self.rules.keys()) | set(self.settings.keys())
-        groups |= set((self.templates.get("groups") or {}).keys())
         groups |= {v.get("group") for v in self._iter_verdicts() if v.get("group")}
         out = []
         for g in sorted(x for x in groups if x):

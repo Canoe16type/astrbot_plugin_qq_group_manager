@@ -2035,22 +2035,9 @@ class QQGroupManager(Star):
         oid, target = oid.lower(), target.lower()
         return oid == target or oid.startswith(target)
 
-    async def _cmd_list_mute_history(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 mute_commands。"""
-        return await mute_commands._cmd_list_mute_history(self, event, parts)
-
-    # ---------- 入群审批 ----------
-    def _pending_list(self, group_openid: str) -> list[dict]:
-        return self._pending.get(group_openid) or []
-
     @staticmethod
     def _req_key(r: dict) -> tuple:
-        """入群申请去重键。
-
-        QQ 官方接口的 join_request_id 每次查询返回值都会变化（实测同一申请
-        每次 GET 都不相同），不能用于去重；改用 (member_openid, apply_at)
-        作为稳定键。
-        """
+        """入群申请去重键。"""
         return (r.get("member_openid") or "", r.get("apply_at") or "")
 
     async def _refresh_requests(self, group_openid: str, platform_id: str):

@@ -1,4 +1,4 @@
-"""踢人指令：/群管 踢人 [拉黑] @成员... [理由] / /群管 踢人 记录 [N]"""
+"""踢人指令：/群管 踢人 [拉黑] @成员... [理由] """
 
 from __future__ import annotations
 
@@ -45,18 +45,6 @@ async def cmd_kick(host, event, parts: list[str] | None = None) -> None:
     parts = list(parts or [])
     args = parts[1:]  # 去掉 "/踢人"
     group = event.get_group_id()
-
-    if args and args[0] in ("记录", "历史", "history"):
-        limit = 10
-        if len(args) > 1 and str(args[1]).isdigit():
-            limit = int(args[1])
-        rows = kick_record.recent(host, group, limit)
-        if not rows:
-            await host._reply(event, host._render("msg_kick_history_empty"))
-            return
-        await host._reply(event, host._render("msg_kick_history_title", count=len(rows),
-                                                   lines="\n".join(_fmt_line(r) for r in rows)))
-        return
 
     targets = _mentions(event)
     if not targets:
