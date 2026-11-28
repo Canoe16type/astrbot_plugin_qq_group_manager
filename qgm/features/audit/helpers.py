@@ -153,6 +153,10 @@ async def _mod_variant_action(host, event, group, rep, settings, variant, result
         mode = str(variant.get("mode") or "shadow")
         if mode == "shadow":
             result["variant_note"] = "变体 shadow 模式：仅记录，不撤回"
+            host.logger.info(
+                f"[审核][变体] shadow 命中，仅记录：group={group}, "
+                f"method={variant.get('method')}, count={variant.get('count')}"
+            )
             return
         if settings.get("dry_run", True):
             result["variant_note"] = "试运行模式，未实际撤回"
@@ -296,7 +300,8 @@ async def _mod_auto_variant_only(host, event, group, rep, settings, variant):
             "model": "variant",
             "variant_hit": True,
             "variant": {"method": variant["method"], "strength": variant["strength"],
-                        "count": variant["count"], "source": variant["source"]},
+                        "count": variant["count"], "source": variant["source"],
+                        "mode": variant.get("mode", "")},
             "variant_recalled": bool(result.get("variant_recalled")),
             "variant_note": result.get("variant_note", ""),
             "todo_state": "" if settings.get("todo_enabled", True) else "disabled",
