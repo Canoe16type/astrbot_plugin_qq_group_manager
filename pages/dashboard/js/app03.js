@@ -402,6 +402,11 @@ async function loadRecords() {
     return;
   }
   const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
+  const vu = $("verdictUsage");
+  const us = res.usage_summary || {};
+  if (vu) vu.textContent = us.calls
+    ? `模型用量：调用 ${us.calls} 次 · 输入 ${us.input} · 缓存 ${us.cached}（${Math.round((us.cache_rate || 0) * 100)}%）· 输出 ${us.output} · 平均 ${us.avg_latency_ms || 0}ms`
+    : "模型用量：暂无数据（旧记录或模型未返回 usage）";
   rows.innerHTML = "";
   (res.items || []).forEach((v) => {
     const tr = document.createElement("tr");
@@ -616,6 +621,12 @@ function showVerdictDetail(v) {
     ["动作", v.executed ? "已禁言 " + fmtDur(v.ban_seconds) : (v.skipped_reason || (v.violation ? "未执行" : "-"))],
     ["执行模式", v.dry_run ? "试运行" : "真实执行"],
     ["模型", v.model || "-"],
+    ...(v.usage && v.usage.total ? [[
+      "Token",
+      `输入 ${v.usage.input || 0} / 缓存 ${v.usage.cached || 0} / 输出 ${v.usage.output || 0} / 合计 ${v.usage.total || 0}`
+    ], [
+      "模型耗时", v.latency_ms ? `${v.latency_ms} ms` : "-"
+    ]] : []),
     ["人工标注", v.feedback === "false_positive" ? "误判" : (v.feedback === "true_positive" ? "正确" : "-")],
     ["判定依据", (v.policy_trace && v.policy_trace.source)
       ? `${v.policy_trace.source === "rule" ? "群规" : v.policy_trace.source === "smart" ? "智能分级" : "通用阶梯"}`

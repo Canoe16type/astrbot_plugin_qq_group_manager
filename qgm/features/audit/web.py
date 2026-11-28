@@ -10,6 +10,7 @@ from astrbot.api.web import json_response, request
 from ...kernel.timefmt import fmt_duration, fmt_ts
 from ...kernel.text import _recall_hint, _refresh_hint
 from . import record as audit_record
+from ..records.query import usage_summary
 
 try:
     from .... import moderation
@@ -308,7 +309,10 @@ async def web_mod_verdicts(host):
         g = request.query.get("group", "")
         host._bind_log_group(str(g or ""))
         limit = request.query.get("limit", 100, type=int)
-        return json_response({"items": host.mod.list_verdicts(g, limit)})
+        return json_response({
+            "items": host.mod.list_verdicts(g, limit),
+            "usage_summary": usage_summary(host, str(g or ""), ["verdict"]),
+        })
 
 async def web_mod_feedback(host):
         payload = await request.json(default={})
