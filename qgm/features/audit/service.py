@@ -174,9 +174,6 @@ async def report_violation(host, event, parts):
             f"档位={rec.get('severity') or '-'} 置信度={float(rec.get('confidence') or 0):.2f} "
             f"执行={rec.get('executed')} 试运行={rec.get('dry_run')}"
         )
-        # 变体累计升级：窗口内同一人疑似变体累计到阈值 → 提醒（默认）/ 自动禁言（默认关）
-        if variant:
-            await host._mod_variant_strike(event, g, rep, settings, variant, result, rec)
         # 只缓存「过了置信度阈值」或试运行下的违规判定：
         # 置信度不足被放过的判定绝不能进缓存，否则它会在 TTL 内绕过阈值直接执行
         if result["violation"] and "置信度" not in str(result["skipped_reason"]):

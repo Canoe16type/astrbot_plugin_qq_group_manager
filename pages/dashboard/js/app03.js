@@ -316,9 +316,6 @@ const S_KEYS = ["enabled", "dry_run", "auto_scan", "auto_scan_llm", "enable_keyw
   "llm_queue_limit", "llm_timeout",
   "recall_max_age_seconds",
   "variant_mode", "variant_confusable", "variant_abbr", "variant_fuzzy", "variant_min_chars",
-  "variant_strike_enabled", "variant_strike_window_days", "variant_strike_threshold",
-  "variant_strike_notify", "variant_strike_mute", "variant_strike_mute_threshold",
-  "variant_strike_mute_seconds", "variant_strike_require_confirm", "variant_strike_cooldown_hours",
   "todo_enabled", "report_ack_enabled", "smart_penalty", "rule_floor_high", "smart_tier_bump_at", "warn_confidence_threshold", "smart_force_mute_priors", "smart_max_multiplier",
   "escalate_enabled", "escalate_window_days", "escalate_step", "escalate_max_multiplier"];
 
@@ -328,8 +325,13 @@ function renderSettings() {
     const el = $("s-" + k);
     if (!el) return;
     if (el.type === "checkbox") el.checked = !!st[k];
+    else if (k === "variant_mode") {
+      const v = String(st[k] == null ? "auto" : st[k]);
+      el.value = ["auto", "off", "shadow", "recall"].includes(v) ? v : "auto";
+    }
     else el.value = st[k] == null ? "" : st[k];
   });
+  updateVariantEff();
   $("s-whitelist").value = (st.whitelist || []).join("\n");
   const kws = st.keywords || {};
   $("s-keywords").value = Object.keys(kws)
@@ -338,12 +340,25 @@ function renderSettings() {
     .join("\n");
 }
 
+function updateVariantEff() {
+  const el = $("s-variant_mode");
+  const out = $("variantEff");
+  if (!el || !out) return;
+  const mode = ["auto", "off", "shadow", "recall"].includes(el.value) ? el.value : "auto";
+  const model = !!($("s-enable_model") && $("s-enable_model").checked);
+  let eff = mode;
+  if (mode === "auto") eff = model ? "shadow" : "recall";
+  const label = { off: "关闭（不扫描变体）", shadow: "仅记录（shadow，不撤回）", recall: "撤回 + 记录" }[eff] || eff;
+  out.textContent = `当前生效：${label}${mode === "auto" ? `（模型${model ? "已开启" : "已关闭"}）` : ""}；变体不会禁言`;
+}
+
 function collectSettings() {
   const out = {};
   S_KEYS.forEach((k) => {
     const el = $("s-" + k);
     if (!el) return;
     if (el.type === "checkbox") out[k] = el.checked;
+    else if (k === "variant_mode") out[k] = ["auto", "off", "shadow", "recall"].includes(el.value) ? el.value : "auto";
     else out[k] = parseFloat(el.value || 0) || 0;
   });
   out.whitelist = $("s-whitelist").value.split("\n").map((s) => s.trim()).filter(Boolean);
@@ -363,11 +378,6 @@ function collectSettings() {
   out.llm_queue_limit = Math.max(0, Math.min(parseInt(out.llm_queue_limit || 3, 10), 20));
   out.llm_timeout = Math.max(0, Math.min(parseInt(out.llm_timeout || 45, 10), 300));
   out.variant_min_chars = Math.max(2, Math.min(parseInt(out.variant_min_chars || 3, 10), 12));
-  out.variant_strike_window_days = Math.max(1, Math.min(parseInt(out.variant_strike_window_days || 7, 10), 90));
-  out.variant_strike_threshold = Math.max(1, Math.min(parseInt(out.variant_strike_threshold || 3, 10), 50));
-  out.variant_strike_mute_threshold = Math.max(1, Math.min(parseInt(out.variant_strike_mute_threshold || 5, 10), 50));
-  out.variant_strike_mute_seconds = Math.max(60, Math.min(parseInt(out.variant_strike_mute_seconds || 600, 10), 86400));
-  out.variant_strike_cooldown_hours = Math.max(0, Math.min(parseInt(out.variant_strike_cooldown_hours || 0, 10), 168));
   out.escalate_window_days = Math.max(1, Math.min(parseInt(out.escalate_window_days || 30, 10), 365));
   out.smart_tier_bump_at = Math.max(1, Math.min(parseInt(out.smart_tier_bump_at || 2, 10), 20));
   out.warn_confidence_threshold = Math.max(0, Math.min(parseFloat(out.warn_confidence_threshold || 0.6), 1));
@@ -965,6 +975,10 @@ async function saveSettings() {
 
 /* ---------------- 初始化（并入 dashboard 页：点 tab 才拉数据，懒加载） ---------------- */
 let modInited = false;
+
+document.addEventListener("change", (e) => {
+  if (e.target && (e.target.id === "s-variant_mode" || e.target.id === "s-enable_model")) updateVariantEff();
+});
 
 async function initModeration() {
   if (modInited) return;

@@ -103,6 +103,8 @@ def _mod_variant_scan(host, group, rep, settings):
         只用于「撤回 + 记录 + 进待办」。所以即使误报，代价也限于一条撤回，不会误禁言。
         """
         mode = str(settings.get("variant_mode") or "auto").strip().lower()
+        if mode not in ("auto", "off", "shadow", "recall"):
+            mode = "auto"
         if mode == "auto":
             mode = "shadow" if settings.get("enable_model", True) else "recall"
         if mode == "off":
@@ -299,7 +301,6 @@ async def _mod_auto_variant_only(host, event, group, rep, settings, variant):
             "variant_note": result.get("variant_note", ""),
             "todo_state": "" if settings.get("todo_enabled", True) else "disabled",
         })
-        await host._mod_variant_strike(event, group, rep, settings, variant, result, rec)
 
 def _mod_group_entry(host, group):
         meta = host.mod.get_group_meta(group)

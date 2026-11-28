@@ -1011,9 +1011,7 @@ class ModerationStore:
         "whitelist": [],              # 豁免成员 openid（管理员自动豁免）
         "keywords": {},               # 群自定义关键词 {category: [pattern]}
         # ---- 变体检测（谐音/形近/插符号绕过）----
-        # 定位：只产出「疑似」信号，单次命中只做 撤回 + 记录 + 进待办，本身不禁言；
-        # 唯一的禁言出口是下面独立开关的「变体累计升级」L2（默认关）。
-        # 默认关：先灰度看记录，确认误报率可接受再开自动撤回。
+        # 定位：只产出「疑似」信号；模式 auto/off/shadow/recall，绝不自动禁言。
         "variant_mode": "auto",        # auto=模型开 shadow / 模型关 recall
         "variant_min_chars": 3,        # 谐音匹配的最小音节数（2 会明显增加误报）
         "variant_fuzzy": False,        # 允许「多/少/替换 1 个音节」的模糊匹配
@@ -1026,19 +1024,6 @@ class ModerationStore:
         "escalate_window_days": 30,    # 前科统计窗口（天）
         "escalate_step": 1.0,          # 每次前科增加的倍率（1.0 = 每次翻倍）
         "escalate_max_multiplier": 4.0,  # 倍率上限
-        # ---- 变体累计升级（variant strike）：窗口内疑似变体次数 → 提醒 / 自动禁言 ----
-        # L1（提醒）默认开：零风险，只在被动消息里 @ 已登记管理员 + 待办置顶。
-        # L2（禁言）默认关：变体匹配是启发式（谐音/形近/插符号），误判率高于关键词层，
-        #    误禁的代价远大于晚禁一分钟，必须由群管自行开启。
-        "variant_strike_enabled": True,
-        "variant_strike_window_days": 7,       # 累计窗口（天）
-        "variant_strike_threshold": 3,         # 提醒阈值（窗口内第几次开始提醒）
-        "variant_strike_notify": True,         # 达阈值时被动消息 @ 已登记管理员（无人登记则不发）
-        "variant_strike_mute": False,          # L2 自动禁言（默认关）
-        "variant_strike_mute_threshold": 5,    # L2 阈值
-        "variant_strike_mute_seconds": 600,    # L2 禁言时长（秒）
-        "variant_strike_require_confirm": True,  # L2 前需窗口内至少 1 次人工确认过的变体记录
-        "variant_strike_cooldown_hours": 6,    # 触发一次 L2 后的冷却（小时，0=不冷却）
     }
 
     def get_settings(self, group: str) -> dict:

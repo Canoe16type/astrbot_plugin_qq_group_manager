@@ -85,8 +85,6 @@ async def _maybe_auto_scan(host, event):
                 "variant_note": result.get("variant_note", ""),
                 "todo_state": "" if st.get("todo_enabled", True) else "disabled",
             })
-            if variant:
-                await host._mod_variant_strike(event, g, rep, st, variant, result, rec)
             if result["executed"]:
                 await host._reply(event, host._mod_tpl(
                     g, "mod_hit",
