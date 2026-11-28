@@ -10,7 +10,7 @@ from astrbot.api.web import json_response, request
 from ...kernel.timefmt import fmt_duration, fmt_ts
 from ...kernel.text import _recall_hint, _refresh_hint
 from . import record as audit_record
-from ..records.query import usage_summary
+from ..records.query import usage_summary, verdict_day_stats
 
 try:
     from .... import moderation
@@ -312,6 +312,7 @@ async def web_mod_verdicts(host):
         return json_response({
             "items": host.mod.list_verdicts(g, limit),
             "usage_summary": usage_summary(host, str(g or ""), ["verdict"]),
+            "day_summary": verdict_day_stats(host, str(g or "")),
         })
 
 async def web_mod_feedback(host):

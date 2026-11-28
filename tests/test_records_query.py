@@ -1,6 +1,7 @@
 """统一记录查询层。"""
 
 import sys
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -92,6 +93,18 @@ class RecordsQueryTest(unittest.TestCase):
         self.assertEqual(u["calls"], 1)
         self.assertEqual(u["cache_rate"], 0.333)
         self.assertEqual(u["avg_latency_ms"], 300)
+
+    def test_verdict_day_stats(self):
+        self.host.mod.list_verdicts = lambda group="", limit=100: [{
+            "id": 10, "group": "g", "target": "u1", "created_at": time.time(),
+            "executed": True, "violation": True, "action": "mute",
+            "usage": {"input": 10, "cached": 20, "output": 5, "total": 35},
+            "latency_ms": 100,
+        }]
+        query.invalidate(self.host)
+        d = query.verdict_day_stats(self.host, "g")
+        self.assertEqual((d["judged"], d["confirmed"], d["executed"], d["calls"]), (1, 1, 1, 1))
+        self.assertEqual(d["cache_rate"], 0.667)
 
     def test_cache_invalidates_when_status_changes(self):
         row = query.get(self.host, "M1", group="g")

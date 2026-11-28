@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import time
 from dataclasses import dataclass, field
 from typing import Any, Iterable, Optional
 
@@ -93,6 +94,7 @@ def _verdict_row(rec: dict) -> RecordRow:
             "model": rec.get("model") or "",
             "usage": rec.get("usage") or {},
             "latency_ms": rec.get("latency_ms") or 0,
+            "violation": bool(rec.get("violation")),
         },
         legacy=not bool(target),
     )
@@ -275,6 +277,42 @@ def query_page(host, group: str = "", kinds: Optional[Iterable[str]] = None,
     page = max(1, int(page or 1))
     start = (page - 1) * per_page
     return rows[start:start + per_page], total
+
+
+def day_start(ts: float | None = None) -> float:
+    now = time.localtime(ts if ts is not None else time.time())
+    return time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 0, 0, 0, 0, 0, -1))
+
+
+def verdict_day_stats(host, group: str = "") -> dict:
+    """当前群今日判定/违规/处罚与 usage 汇总。"""
+    rows = _filtered(host, group, ["verdict"], "", "", day_start())
+    judged = len(rows)
+    confirmed = sum(1 for r in rows if (r.detail or {}).get("violation"))
+    executed = sum(1 for r in rows if r.result == "已执行")
+    actions = {}
+    for r in rows:
+        key = str(r.action or "none")
+        actions[key] = actions.get(key, 0) + 1
+    calls = input_tokens = cached_tokens = output_tokens = latency = 0
+    for r in rows:
+        usage = (r.detail or {}).get("usage") or {}
+        if not usage:
+            continue
+        calls += 1
+        input_tokens += int(usage.get("input") or 0)
+        cached_tokens += int(usage.get("cached") or 0)
+        output_tokens += int(usage.get("output") or 0)
+        latency += int((r.detail or {}).get("latency_ms") or 0)
+    prompt = input_tokens + cached_tokens
+    return {
+        "judged": judged, "confirmed": confirmed, "executed": executed,
+        "actions": actions, "calls": calls,
+        "input": input_tokens, "cached": cached_tokens,
+        "output": output_tokens, "total": prompt + output_tokens,
+        "cache_rate": round(cached_tokens / prompt, 3) if prompt else 0.0,
+        "avg_latency_ms": round(latency / calls) if calls else 0,
+    }
 
 
 def usage_summary(host, group: str = "", kinds: Optional[Iterable[str]] = None,

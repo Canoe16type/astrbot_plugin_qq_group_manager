@@ -402,11 +402,19 @@ async function loadRecords() {
     return;
   }
   const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
+  const ds = res.day_summary || {};
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set("vdJudged", ds.judged || 0);
+  set("vdConfirmed", ds.confirmed || 0);
+  set("vdExecuted", ds.executed || 0);
+  set("vdCalls", ds.calls || 0);
+  set("vdInput", ds.input || 0);
+  set("vdCached", ds.cached || 0);
+  set("vdOutput", ds.output || 0);
+  set("vdRate", `${Math.round((ds.cache_rate || 0) * 100)}%`);
+  set("vdLatency", `${ds.avg_latency_ms || 0}ms`);
   const vu = $("verdictUsage");
-  const us = res.usage_summary || {};
-  if (vu) vu.textContent = us.calls
-    ? `模型用量：调用 ${us.calls} 次 · 输入 ${us.input} · 缓存 ${us.cached}（${Math.round((us.cache_rate || 0) * 100)}%）· 输出 ${us.output} · 平均 ${us.avg_latency_ms || 0}ms`
-    : "模型用量：暂无数据（旧记录或模型未返回 usage）";
+  if (vu) vu.title = ds.calls ? "" : "今日暂无模型 usage 数据（旧记录或模型未返回）";
   rows.innerHTML = "";
   (res.items || []).forEach((v) => {
     const tr = document.createElement("tr");
