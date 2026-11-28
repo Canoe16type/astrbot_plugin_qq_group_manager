@@ -86,9 +86,11 @@ def main() -> int:
             continue
         text = open(path, encoding="utf-8").read()
         m = re.search(r"img\.shields\.io/badge/version-([0-9][0-9.]*)-", text)
-        check(bool(m), f"{rel} 有 version 徽章")
+        if not m and rel.endswith("GUIDE.md"):
+            m = re.search(r"当前版本[：:]\s*([0-9][0-9.]*)", text)
+        check(bool(m), f"{rel} 有版本标识")
         if m:
-            check(m.group(1) == ver, f"{rel} 徽章版本 = {ver}（当前 {m.group(1)}）")
+            check(m.group(1) == ver, f"{rel} 版本 = {ver}（当前 {m.group(1)}）")
 
     print()
     if FAILED:

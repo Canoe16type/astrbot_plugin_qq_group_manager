@@ -17,6 +17,15 @@
 
 ## 二、分层规则（硬约束，测试守护）
 
+```mermaid
+flowchart TD
+    MAIN[main.py<br/>入口与薄壳] --> PLUGIN[plugin.py<br/>装配]
+    PLUGIN --> FEATURES[features/<br/>垂直业务切片]
+    FEATURES --> INTEGRATIONS[integrations/<br/>QQ API / 日志]
+    FEATURES --> KERNEL[kernel/<br/>存储 / 文本 / 基础设施]
+    INTEGRATIONS --> KERNEL
+```
+
 ```
 main.py            # 入口与薄壳：装饰器 + 生命周期，不写业务
 qgm/

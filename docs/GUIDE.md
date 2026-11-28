@@ -3,14 +3,7 @@
 
 # QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
-<img src="logo.png" width="96" align="right" alt="插件图标">
-
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](../LICENSE)
-[![version](https://img.shields.io/badge/version-1.10.0-blue.svg)](../CHANGELOG.md)
-[![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#快速开始)
-[![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#快速开始)
-[![deps](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](#安装与升级)
-[![CI](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/actions/workflows/ci.yml/badge.svg)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/actions/workflows/ci.yml)
+> 当前版本：1.10.0
 
 > **免责**
 >
@@ -36,7 +29,7 @@
 
 1. [快速开始](#快速开始)
 2. [功能总览](#功能总览)
-3. [界面预览](#界面预览)
+3. [面板页签](#面板页签)
 4. [安装与升级](#安装与升级)
 5. [权限说明](#权限说明)
 6. [指令手册](#指令手册)
@@ -56,10 +49,22 @@
 
 ---
 
-## 新入口速查
+## 按任务查找
 
-- **插件处理记录**：面板 → 记录 → **插件处理记录**（判定/禁言/撤回/踢人）
-- **消息模板**：面板 → 设置 → **消息模板**（审核话术也在这里）
+| 我想…… | 先看 |
+| --- | --- |
+| 第一次安装、设权限 | [快速开始](#快速开始) → [权限说明](#权限说明) |
+| 配举报、模型、变体 | [群规审核](#群规审核群管-举报) |
+| 处理入群申请 | [入群申请](#入群申请事件--轮询--按钮审批) |
+| 查判定/禁言/撤回/踢人 | [指令手册](#指令手册) → [管理面板](#管理面板) |
+| 看模型 Token/耗时 | [管理面板](#管理面板) → 判定与试跑 |
+| 排障、看日志 | [常见问题](#常见问题faq) → [数据与日志位置](#数据与日志位置) |
+| 开发/改代码 | [ARCHITECTURE](ARCHITECTURE.md) |
+
+常用入口：
+
+- **插件处理记录**：面板 → 记录 → **插件处理记录**
+- **消息模板**：面板 → 设置 → **消息模板**
 - **试跑 / 待办 / 管理员名单**：面板 → 群规审核 → **判定与试跑**
 
 ## 快速开始
@@ -68,6 +73,9 @@
 2. **群主**在手机 QQ → 群设置 → 机器人 → 把「机器人可获取的群聊消息范围」设为**获取群内全部消息**；
 3. **群主**把机器人设为群管理员（否则无法撤回他人消息）；
 4. 群里发 `/群管` 验证。
+
+> [!WARNING]
+> 不把机器人设为群管理员，撤回/禁言会失败，面板禁言列表会报 `11703`。撤回时限是官方硬限制 2 分钟，管理员身份也不能突破。
 
 这四项决定功能上限，每个群要分别设置：
 
@@ -100,7 +108,7 @@
 
 ---
 
-## 界面预览
+## 面板页签
 
 管理面板在 AstrBot 插件详情页打开，当前页签：**概览 / 群管 / 成员档案 / 群规审核 / 词典 / 记录 / 日志 / 设置**。
 
