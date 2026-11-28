@@ -1014,8 +1014,7 @@ class ModerationStore:
         # 定位：只产出「疑似」信号，单次命中只做 撤回 + 记录 + 进待办，本身不禁言；
         # 唯一的禁言出口是下面独立开关的「变体累计升级」L2（默认关）。
         # 默认关：先灰度看记录，确认误报率可接受再开自动撤回。
-        "variant_check": False,
-        "variant_recall": False,       # 命中变体时自动撤回（关＝只记录）
+        "variant_mode": "auto",        # auto=模型开 shadow / 模型关 recall
         "variant_min_chars": 3,        # 谐音匹配的最小音节数（2 会明显增加误报）
         "variant_fuzzy": False,        # 允许「多/少/替换 1 个音节」的模糊匹配
         "variant_confusable": True,    # 形近字通道（与谐音通道独立开关）

@@ -435,28 +435,24 @@ A1B2C3D4E5F6...  , 小红"></textarea>
 
  <div class="beta-box">
   <div class="beta-head">
-   <span class="beta-badge">测试中</span>
-   <b>变体检测（谐音 / 形近 / 插符号改写）</b>
-   <span class="hint">实验特性 · 按本群情况自行决定</span>
+   <span class="beta-badge">关键词增强</span>
+   <b>变体检测（谐音 / 形近 / 缩写）</b>
+   <span class="hint">默认只做关键词兜底，不单独当语义判定</span>
   </div>
-  <p class="beta-note">这一组靠「音近 / 形近 / 插符号」猜<b>疑似改写</b>，天然带启发式误差：命中只<b>撤回 + 进待办</b>，单次命中不会自动禁言（累计升级的自动禁言另需手动打开，默认关）。误报率跟群的说话风格强相关——越口语化、越爱玩梗的群越容易撞音。</p>
-  <p class="beta-note">所以这里<b>没有“推荐配置”，也没有默认全开</b>：请按本群的实际容忍度自行取舍。拿不准就只开总开关，并保持上面的<b>“试运行”</b>打开，先看几天记录（举报记录／待办里能看到变体疑似），再决定是否开启自动撤回。</p>
+  <p class="beta-note">变体只从关键词派生，用于抓拼音、形近、缩写等写法；<b>不会自动禁言</b>。模型开启时默认只记录（shadow），模型关闭时默认撤回 + 记录；缩写/模糊通道始终只记录。</p>
   <div class="beta-grid">
-  <label class="field check"><input type="checkbox" id="s-variant_check" /><span><b>变体检测</b>（谐音 / 形近 / 插符号绕过的疑似识别）</span></label>
-  <label class="field check"><input type="checkbox" id="s-variant_recall" /><span>变体疑似时<b>自动撤回</b>（变体单次命中只撤回、不禁言；需先开总开关）</span></label>
-  <label class="field check"><input type="checkbox" id="s-variant_confusable" /><span>变体：形近字通道（字形相近，如 末→未）</span></label>
-  <label class="field check"><input type="checkbox" id="s-variant_abbr" /><span>变体：拼音缩写通道（<code>jwx</code> / <code>jiaweixin</code> 这类写法；只记疑似、不进判定）</span></label>
-  <label class="field check"><input type="checkbox" id="s-variant_fuzzy" /><span>变体：允许 1 个音节的模糊差异（<b>误报会明显变多</b>）</span></label>
-  <label class="field"><span>变体：谐音匹配最小字数（默认 3；填 2 误报显著上升）</span><input type="number" id="s-variant_min_chars" min="2" max="12" /></label>
-  <label class="field check"><input type="checkbox" id="s-variant_strike_enabled" /><span><b>变体累计升级</b>：窗口内同一人疑似变体多次 → 进待办并提醒（默认开）</span></label>
-  <label class="field"><span>累计：统计窗口（天）</span><input type="number" id="s-variant_strike_window_days" min="1" max="90" /></label>
-  <label class="field"><span>累计：提醒阈值（次，默认 3；之后每满阈值再提醒一次）</span><input type="number" id="s-variant_strike_threshold" min="1" max="50" /></label>
-  <label class="field check"><input type="checkbox" id="s-variant_strike_notify" /><span>达阈值时：被动消息 @ 已登记管理员（<b>本群无人登记则不发</b>，见下方名单）</span></label>
-  <label class="field check"><input type="checkbox" id="s-variant_strike_mute" /><span><b>累计达阈值自动禁言</b>（默认关；变体匹配是启发式，误禁代价高）</span></label>
-  <label class="field"><span>自动禁言：阈值（次）</span><input type="number" id="s-variant_strike_mute_threshold" min="1" max="50" /></label>
-  <label class="field"><span>自动禁言：时长（秒）</span><input type="number" id="s-variant_strike_mute_seconds" min="60" max="86400" /></label>
-  <label class="field check"><input type="checkbox" id="s-variant_strike_require_confirm" /><span>自动禁言前需至少 1 次「人工确认过」的变体记录（建议保持开启）</span></label>
-  <label class="field"><span>自动禁言：冷却（小时，0＝不冷却）</span><input type="number" id="s-variant_strike_cooldown_hours" min="0" max="168" /></label>
+   <label class="field"><span>变体模式</span>
+    <select id="s-variant_mode" class="select">
+     <option value="auto">自动（模型开：只记录；模型关：撤回）</option>
+     <option value="off">关闭</option>
+     <option value="shadow">仅记录</option>
+     <option value="recall">撤回 + 记录</option>
+    </select>
+   </label>
+   <label class="field check"><input type="checkbox" id="s-variant_confusable" /><span>形近字通道（如 末→未）</span></label>
+   <label class="field check"><input type="checkbox" id="s-variant_abbr" /><span>拼音缩写通道（<code>jwx</code> / <code>jiaweixin</code>；只记录）</span></label>
+   <label class="field check"><input type="checkbox" id="s-variant_fuzzy" /><span>允许 1 个音节模糊差异（误报会明显增加）</span></label>
+   <label class="field"><span>谐音匹配最小字数（默认 3；填 2 误报显著上升）</span><input type="number" id="s-variant_min_chars" min="2" max="12" /></label>
   </div>
  </div>
  </details>

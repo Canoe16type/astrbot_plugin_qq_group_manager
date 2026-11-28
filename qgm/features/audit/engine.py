@@ -154,6 +154,8 @@ async def _mod_variant_strike(host, event, group, rep, settings, variant, result
         """
         info = {"count": 0, "confirmed": 0, "level": moderation.STRIKE_NONE,
                 "notified": False, "muted": False, "note": ""}
+        if str(variant.get("mode") or "") == "shadow":
+            return info
         if not settings.get("variant_strike_enabled", True):
             return info
         target = str(rep.get("sender") or "")

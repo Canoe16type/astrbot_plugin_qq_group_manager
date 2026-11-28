@@ -102,7 +102,10 @@ def _mod_variant_scan(host, group, rep, settings):
         定位：这是**疑似**信号，不参与「是否违规」的判定，也不影响置信度，
         只用于「撤回 + 记录 + 进待办」。所以即使误报，代价也限于一条撤回，不会误禁言。
         """
-        if not settings.get("variant_check", False):
+        mode = str(settings.get("variant_mode") or "auto").strip().lower()
+        if mode == "auto":
+            mode = "shadow" if settings.get("enable_model", True) else "recall"
+        if mode == "off":
             return None
         text = str(rep.get("text") or "")
         if not text.strip():
@@ -128,9 +131,13 @@ def _mod_variant_scan(host, group, rep, settings):
         order = {"high": 3, "medium": 2, "low": 1}
         best = max(hits, key=lambda h: order.get(str(h.get("strength")), 0))
         # 说明：命中词条本身一律不进日志/记录/面板（沿用「不展示词条内容」的既有约定）
+        method = str(best.get("method") or "")
+        if method == "abbr":
+            mode = "shadow"  # 缩写通道误报高，只记录，不撤回
         return {
             "count": len(hits),
-            "method": str(best.get("method") or ""),
+            "mode": mode,
+            "method": method,
             "strength": str(best.get("strength") or ""),
             "category": str(best.get("category") or ""),
             "source": str(best.get("source") or ""),
@@ -141,8 +148,9 @@ async def _mod_variant_action(host, event, group, rep, settings, variant, result
         """变体疑似命中后的动作：**只撤回 + 记录，绝不自动禁言**（惩罚性动作须人工复核）。"""
         result.setdefault("variant_recalled", False)
         result["variant_note"] = ""
-        if not settings.get("variant_recall", False):
-            result["variant_note"] = "本群未开启「疑似即撤回」，仅记录（可在面板举报设置里开启）"
+        mode = str(variant.get("mode") or "shadow")
+        if mode == "shadow":
+            result["variant_note"] = "变体 shadow 模式：仅记录，不撤回"
             return
         if settings.get("dry_run", True):
             result["variant_note"] = "试运行模式，未实际撤回"

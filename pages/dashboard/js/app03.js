@@ -315,7 +315,7 @@ const S_KEYS = ["enabled", "dry_run", "auto_scan", "auto_scan_llm", "enable_keyw
   "context_size", "confidence_threshold", "max_mute_seconds", "report_limit_per_hour", "daily_budget",
   "llm_queue_limit", "llm_timeout",
   "recall_max_age_seconds",
-  "variant_check", "variant_recall", "variant_confusable", "variant_abbr", "variant_fuzzy", "variant_min_chars",
+  "variant_mode", "variant_confusable", "variant_abbr", "variant_fuzzy", "variant_min_chars",
   "variant_strike_enabled", "variant_strike_window_days", "variant_strike_threshold",
   "variant_strike_notify", "variant_strike_mute", "variant_strike_mute_threshold",
   "variant_strike_mute_seconds", "variant_strike_require_confirm", "variant_strike_cooldown_hours",
@@ -767,7 +767,7 @@ async function runTest() {
           : "";
         return base + prior + capped + src + (r.action && r.action.smart ? "（智能分级已开启）" : "");
       })()}` ,
-      `变体层：${r.variant ? `疑似命中（${r.variant.hint}｜强度 ${r.variant.strength}｜${r.variant.count} 处）` : "未命中"}${r.variant && !(detail && detail.settings && detail.settings.variant_check) ? "（本群未开启变体检测，此处仅试跑）" : ""}`,
+      `变体层：${r.variant ? `疑似命中（${r.variant.hint}｜强度 ${r.variant.strength}｜${r.variant.count} 处）` : "未命中"}${r.variant && detail && detail.settings && detail.settings.variant_mode === "off" ? "（变体检测已关闭）" : ""}`,
       "",
       `群内会回复：${(() => {
         const a = (r.action && r.action.action) || "none";
