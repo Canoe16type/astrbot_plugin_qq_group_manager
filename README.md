@@ -1,4 +1,4 @@
-# QQ官机群管 · QQ 官方机器人群管理插件（astrbot_plugin_qq_group_manager）
+# QQ官机群管理 · QQ 官方机器人群管理插件（astrbot_plugin_qq_group_manager）
 
 <img src="logo.png" width="96" align="right" alt="插件图标">
 
@@ -107,7 +107,7 @@
 
 ## 安装与升级
 
-- **插件市场**：WebUI → 插件 → 插件市场 → 搜「QQ官机群管」→ 安装（自动处理版本与更新）；
+- **插件市场**：WebUI → 插件 → 插件市场 → 搜「QQ官机群管理」→ 安装（自动处理版本与更新）；
 - **手动**：把 `astrbot_plugin_qq_group_manager` 放进 `plugins/` → 重启或重载。
 
 **升级**：先备份插件目录与 `data/config/astrbot_plugin_qq_group_manager_config.json`，再覆盖。
@@ -328,7 +328,7 @@
 
 | 类型 | 怎么反馈 |
 | --- | --- |
-| 满意度 / 使用体验 | [QQ官机群管满意度问卷](https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX)（匿名，长期开放） |
+| 满意度 / 使用体验 | [QQ官机群管理满意度问卷](https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX)（匿名，长期开放） |
 | 功能建议 / 使用疑问 | [新建 Issue](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) |
 | 疑似 bug | [新建 Issue](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) 选「功能异常」，附插件版本、AstrBot 版本、复现步骤、日志 |
 | 安全漏洞 | **不要开公开 Issue**：[私密报告](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/security/advisories/new) 或邮件 **oc16games@outlook.com**（见 [SECURITY.md](SECURITY.md)） |

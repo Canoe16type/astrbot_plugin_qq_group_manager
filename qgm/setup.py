@@ -162,6 +162,6 @@ def init_plugin(host, context, config=None):
         host._register_web_apis()
         host._rebuild_mod_few_shot()
         host.logger.info(
-            f"QQ官机群管 已加载 (log_level={host._read_config_value(('log', 'log_level'), default='DEBUG', legacy_keys=('log_level',))}, "
+            f"QQ官机群管理 已加载 (log_level={host._read_config_value(('log', 'log_level'), default='DEBUG', legacy_keys=('log_level',))}, "
             f"poll={host._read_config_value(('approval', 'poll_interval'), default=30, legacy_keys=('poll_interval',))}s)"
         )

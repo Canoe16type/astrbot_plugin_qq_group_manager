@@ -1,7 +1,7 @@
 > 📖 **这是详细版手册**——完整配置项、指令边界、排障逻辑都在这里。
 > 只想快速上手，看 [README](../README.md)；只想看改了什么，看 [CHANGELOG](../CHANGELOG.md)。
 
-# QQ官机群管 · 完整手册（astrbot_plugin_qq_group_manager）
+# QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
 <img src="logo.png" width="96" align="right" alt="插件图标">
 
@@ -119,7 +119,7 @@
 
 **安装（两种方式，选一）**：
 
-- **插件市场**：AstrBot WebUI → 插件 → 插件市场 → 搜索「QQ官机群管」→ 安装（自动处理版本与更新）；
+- **插件市场**：AstrBot WebUI → 插件 → 插件市场 → 搜索「QQ官机群管理」→ 安装（自动处理版本与更新）；
 - **手动**：把 `astrbot_plugin_qq_group_manager` 目录放进 `plugins/` → 重启或重载。
 
 装完在 WebUI 插件设置按需修改，插件详情页打开管理面板。

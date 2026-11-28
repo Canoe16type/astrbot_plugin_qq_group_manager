@@ -1,5 +1,5 @@
 
-// QQ官机群管 WebUI 前端
+// QQ官机群管理 WebUI 前端
 /* ---------------- 宿主 bridge（惰性解析，兼容晚注入） ----------------
    宿主页（AstrBot）会把 bridge 挂到 window.AstrBotPluginPage，注入时机可能晚于本模块执行。
    以前这里直接写 `const bridge = window.AstrBotPluginPage`，等于把加载那一刻的 undefined

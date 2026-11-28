@@ -40,7 +40,6 @@ TEMPLATE_DEFAULTS: dict[str, str] = {'msg_not_admin': '抱歉，你没有权限�
              '\n'
              '#### 撤销\n'
              '- `/群管 撤销 @某人 [理由]`：撤销最近一次\n'
-             '- `/群管 撤销 列表 @某人 [条数]`\n'
              '- `/群管 撤销 #记录ID [理由]`\n'
              '\n'
              '#### 撤回 / 举报\n'
@@ -56,7 +55,7 @@ TEMPLATE_DEFAULTS: dict[str, str] = {'msg_not_admin': '抱歉，你没有权限�
              '- `/群管 管理登记`\n'
              '- `/群管 帮助`\n'
              '\n'
-             '> 面板同样能操作：AstrBot 面板 → 插件 → QQ官机群管 → 群规审核 / 成员档案。',
+             '> 面板同样能操作：AstrBot 面板 → 插件 → QQ官机群管理 → 群规审核 / 成员档案。',
  'msg_api_error': '调用 QQ 接口失败：{error}',
  'msg_mute_success': '**已禁言** {username} · {duration_text}\n- 理由：{reason}',
  'msg_unmute_success': '**已解除** {username} 的禁言',
