@@ -178,59 +178,6 @@ async def _mod_variant_strike(host, event, group, rep, settings, variant, result
         if crossed:
             info["level"] = moderation.STRIKE_TODO
 
-        # ---------------- L2：自动禁言（默认关） ----------------
-        if bool(settings.get("variant_strike_mute", False)) and not settings.get("dry_run", True):
-            try:
-                mute_thr = max(1, int(settings.get("variant_strike_mute_threshold") or 5))
-            except (TypeError, ValueError):
-                mute_thr = 5
-            try:
-                cool = max(0, int(settings.get("variant_strike_cooldown_hours") or 6)) * 3600
-            except (TypeError, ValueError):
-                cool = 6 * 3600
-            exempt = (target in [str(x) for x in (settings.get("whitelist") or [])]
-                      or host._is_qq_admin_openid(group, target))
-            if count >= mute_thr and not exempt:
-                if bool(settings.get("variant_strike_require_confirm", True)) and not summ["confirmed"]:
-                    info["note"] = "未自动禁言：需先有 1 次人工确认过的变体记录"
-                elif cool and (time.time() - int(summ["last_muted"] or 0)) < cool:
-                    info["note"] = f"未自动禁言：冷却中（{int(cool / 3600)} 小时内已处理过）"
-                else:
-                    try:
-                        cap = int(settings.get("max_mute_seconds") or 86400)
-                    except (TypeError, ValueError):
-                        cap = 86400
-                    try:
-                        secs = int(settings.get("variant_strike_mute_seconds") or 600)
-                    except (TypeError, ValueError):
-                        secs = 600
-                    secs = max(60, min(secs, cap))
-                    api = host._api_for_group_or_default(group, fallback_pid=event.get_platform_id())
-                    if api is None:
-                        info["note"] = "未自动禁言：无可用 API 客户端"
-                    else:
-                        expire_ts = time.time() + secs
-                        try:
-                            await api.set_mute(group, target,
-                                               mute_expire_at=QQApi.format_rfc3339(expire_ts), op="add")
-                            info["muted"] = True
-                            info["level"] = moderation.STRIKE_MUTE
-                            info["mute_seconds"] = secs
-                            host._add_mute_record(
-                                group_openid=group,
-                                platform_id=event.get_platform_id(),
-                                member_openid=target,
-                                username=str(rep.get("sender_name") or ""),
-                                reason=f"连续疑似变体 ×{count}（近 {win} 天）",
-                                seconds=secs, expire_ts=expire_ts,
-                                operator="", operator_name="变体累计升级",
-                            )
-                            host.logger.info(f"[审核][变体] 累计升级禁言：target={target} count={count} "
-                                             f"{secs}s group={group}")
-                        except Exception as e:
-                            info["note"] = f"未自动禁言：{e}"
-                            host.logger.warning(f"[审核][变体] 累计升级禁言失败：{e}")
-
         # ---------------- L1：被动消息 @ 已登记管理员 ----------------
         mentions = ""
         if info["muted"] or (crossed and bool(settings.get("variant_strike_notify", True))):
