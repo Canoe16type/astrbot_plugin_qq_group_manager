@@ -77,6 +77,22 @@ class RecordsQueryTest(unittest.TestCase):
         self.assertEqual([r.display_id for r in rows], ["K7"])
         self.assertEqual(total, 1)
 
+    def test_usage_summary_and_detail(self):
+        self.host.mod.list_verdicts = lambda group="", limit=100: [{
+            "id": 9, "group": "g", "target": "u1", "target_name": "小明",
+            "created_at": 900, "executed": True, "action": "mute", "reason": "广告",
+            "usage": {"input": 100, "cached": 50, "output": 20, "total": 170},
+            "latency_ms": 300, "model": "test-model",
+        }]
+        query.invalidate(self.host)
+        row = query.get(self.host, "V9", group="g")
+        self.assertEqual(row.detail["usage"]["total"], 170)
+        self.assertEqual(row.detail["model"], "test-model")
+        u = query.usage_summary(self.host, group="g")
+        self.assertEqual(u["calls"], 1)
+        self.assertEqual(u["cache_rate"], 0.333)
+        self.assertEqual(u["avg_latency_ms"], 300)
+
     def test_cache_invalidates_when_status_changes(self):
         row = query.get(self.host, "M1", group="g")
         self.assertEqual(row.result, "禁言中")

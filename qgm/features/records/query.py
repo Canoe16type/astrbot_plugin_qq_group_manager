@@ -90,6 +90,9 @@ def _verdict_row(rec: dict) -> RecordRow:
             "pending_review": bool(rec.get("pending_review")),
             "dry_run": dry,
             "match_by": rec.get("match_by") or "",
+            "model": rec.get("model") or "",
+            "usage": rec.get("usage") or {},
+            "latency_ms": rec.get("latency_ms") or 0,
         },
         legacy=not bool(target),
     )
@@ -272,6 +275,32 @@ def query_page(host, group: str = "", kinds: Optional[Iterable[str]] = None,
     page = max(1, int(page or 1))
     start = (page - 1) * per_page
     return rows[start:start + per_page], total
+
+
+def usage_summary(host, group: str = "", kinds: Optional[Iterable[str]] = None,
+                  target_text: str = "", since: float = 0.0) -> dict:
+    """当前筛选下模型调用用量（只统计有 usage 的判定记录）。"""
+    rows = _filtered(host, group, kinds or ["verdict"], "", target_text, since)
+    calls = input_tokens = cached_tokens = output_tokens = latency = 0
+    for row in rows:
+        usage = (row.detail or {}).get("usage") or {}
+        if not usage:
+            continue
+        calls += 1
+        input_tokens += int(usage.get("input") or 0)
+        cached_tokens += int(usage.get("cached") or 0)
+        output_tokens += int(usage.get("output") or 0)
+        latency += int((row.detail or {}).get("latency_ms") or 0)
+    prompt = input_tokens + cached_tokens
+    return {
+        "calls": calls,
+        "input": input_tokens,
+        "cached": cached_tokens,
+        "output": output_tokens,
+        "total": prompt + output_tokens,
+        "cache_rate": round(cached_tokens / prompt, 3) if prompt else 0.0,
+        "avg_latency_ms": round(latency / calls) if calls else 0,
+    }
 
 
 def get(host, display_id: str, group: str = "") -> Optional[RecordRow]:

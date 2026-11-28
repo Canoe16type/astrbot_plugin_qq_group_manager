@@ -830,6 +830,7 @@ document.addEventListener('keydown',e=>{
   let page = 1;
   let total = 0;
   let loadSeq = 0;
+  let usage = {};
 
   function groupValue() {
     const el = $("recFilterGroup");
@@ -867,6 +868,12 @@ document.addEventListener('keydown',e=>{
     if (info) info.textContent = total ? `第 ${page} / ${pages} 页` : "";
     if ($("btnRecPrev")) $("btnRecPrev").disabled = page <= 1;
     if ($("btnRecNext")) $("btnRecNext").disabled = page >= pages;
+    const u = $("recUsage");
+    if (u) {
+      u.textContent = usage.calls
+        ? `模型用量（当前筛选）：调用 ${usage.calls} 次 · 输入 ${usage.input} · 缓存 ${usage.cached}（${Math.round((usage.cache_rate || 0) * 100)}%）· 输出 ${usage.output} · 平均 ${usage.avg_latency_ms || 0}ms`
+        : "";
+    }
   }
   async function load() {
     const box = $("recRows");
@@ -887,6 +894,7 @@ document.addEventListener('keydown',e=>{
       if (seq !== loadSeq) return;
       rows = r.items || [];
       total = Number(r.total || 0);
+      usage = r.usage_summary || {};
       render();
     } catch (e) {
       if (box) box.innerHTML = `<tr><td colspan="7"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;
@@ -907,6 +915,12 @@ document.addEventListener('keydown',e=>{
       if (it.detail && it.detail.rule_name) lines.push(["依据", it.detail.rule_name]);
       if (it.detail && it.detail.category_public) lines.push(["类别", it.detail.category_public]);
       if (it.detail && it.detail.error_code) lines.push(["错误码", it.detail.error_code]);
+      if (it.detail && it.detail.model) lines.push(["模型", it.detail.model]);
+      if (it.detail && it.detail.usage && it.detail.usage.total) {
+        const u = it.detail.usage;
+        lines.push(["Token", `输入 ${u.input || 0} / 缓存 ${u.cached || 0} / 输出 ${u.output || 0} / 合计 ${u.total || 0}`]);
+      }
+      if (it.detail && it.detail.latency_ms) lines.push(["耗时", `${it.detail.latency_ms} ms`]);
       if (it.legacy) lines.push(["备注", "历史记录缺少目标 ID，仅管理员可按群查看"]);
       let html = lines.map(([k, v]) =>
         `<div style="display:flex;gap:8px;padding:3px 0"><b style="min-width:56px;color:#667">${esc(k)}</b><span style="word-break:break-word">${esc(v)}</span></div>`

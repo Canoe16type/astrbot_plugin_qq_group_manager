@@ -243,6 +243,23 @@ async def review_llm(host, event, group: str, rep: dict, context_lines: list[str
         verdict["category_desc"] = categories.describe(code)
         verdict["category_public"] = categories.public_text(code)
         verdict["model"] = pid
+        usage = getattr(resp, "usage", None)
+        if usage is not None:
+            def _u(name):
+                try:
+                    return int(getattr(usage, name, 0) or 0)
+                except (TypeError, ValueError):
+                    return 0
+            inp, cached, out = _u("input_other"), _u("input_cached"), _u("output")
+            verdict["usage"] = {
+                "input": inp,
+                "cached": cached,
+                "output": out,
+                "total": inp + cached + out,
+            }
+        last = getattr(host, "_mod_last_llm", None) or {}
+        if last.get("ms") is not None:
+            verdict["latency_ms"] = int(last["ms"])
         verdict["from_cache"] = False
         # P0：高危语义判定必须带原文证据；证据不在原文中则按未违规处理，避免注入/幻觉直接处罚。
         evidence = str(verdict.get("evidence") or "")
