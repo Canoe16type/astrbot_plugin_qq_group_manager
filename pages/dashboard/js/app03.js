@@ -255,7 +255,6 @@ async function selectGroup(g) {
   renderNameHint(item);
   renderRules();
   renderSettings();
-  renderStats();
   await loadRecords();
   await loadTodo();
   await loadAdmins();
@@ -389,18 +388,6 @@ if (btnVerdictClearOne) btnVerdictClearOne.addEventListener("click", () => clear
 const btnVerdictClearAll = $("btnVerdictClearAll");
 if (btnVerdictClearAll) btnVerdictClearAll.addEventListener("click", () => clearVerdicts("all"));
 
-function renderStats() {
-  const s = (detail && detail.stats) || {};
-  $("stat-row").innerHTML = [
-    ["累计判定", s.total || 0],
-    ["判定违规", s.hit || 0],
-    ["今日违规", s.today_hit || 0],
-    ["今日判定", s.today_total || 0],
-    ["变体疑似", s.variant_hits || 0],
-    ["变体累计禁言", s.variant_strike_muted || 0],
-    ["待办", s.todo_open || 0],
-  ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
-}
 
 async function loadRecords() {
   const rows = $("verdict-rows");
@@ -411,6 +398,9 @@ async function loadRecords() {
   const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
   const ds = res.day_summary || {};
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set("vdJudged", ds.judged || 0);
+  set("vdConfirmed", ds.confirmed || 0);
+  set("vdExecuted", ds.executed || 0);
   set("vdCalls", ds.calls || 0);
   set("vdInput", ds.input || 0);
   set("vdCached", ds.cached || 0);
