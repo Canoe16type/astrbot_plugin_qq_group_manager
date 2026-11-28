@@ -164,6 +164,8 @@ class GateTest(unittest.TestCase):
         self.assertTrue(v["violation"])
         self.assertEqual(p.context.calls, 1)
         self.assertEqual(p._mod_llm_pending["g1"], 2)   # 计数必须归还原位
+        self.assertEqual(v["usage"]["total"], 15)
+        self.assertGreaterEqual(v["latency_ms"], 0)
 
     def test_timeout_fails_fast_and_releases_slot(self):
         p = _plugin(settings={"llm_timeout": 0.05}, ctx=_SlowCtx(delay=0.5))

@@ -165,6 +165,8 @@ async def report_violation(host, event, parts):
             # 待办状态：本群关掉待办时直接标 disabled，不进队列（记录本身照常留痕）
             "todo_state": "" if settings.get("todo_enabled", True) else "disabled",
             "model": verdict.get("model") or "keyword",
+            "usage": verdict.get("usage") or {},
+            "latency_ms": int(verdict.get("latency_ms") or 0),
         })
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
