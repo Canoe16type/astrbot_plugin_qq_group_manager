@@ -411,9 +411,6 @@ async function loadRecords() {
   const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
   const ds = res.day_summary || {};
   const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-  set("vdJudged", ds.judged || 0);
-  set("vdConfirmed", ds.confirmed || 0);
-  set("vdExecuted", ds.executed || 0);
   set("vdCalls", ds.calls || 0);
   set("vdInput", ds.input || 0);
   set("vdCached", ds.cached || 0);
