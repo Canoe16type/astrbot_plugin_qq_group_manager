@@ -1539,3 +1539,18 @@ body{
   #setGroups{flex-direction:column;gap:12px}
   #setGroups .set-col{width:100%;flex:none}
 }
+
+
+/* 单分组设置页（消息模板）占满整行 */
+#setGroups.single{display:block!important}
+#setGroups.single .set-group{width:100%!important;max-width:none!important;flex:none!important}
+#setGroups .set-group[data-group="templates"] .set-group-body{padding:0 14px 12px}
+#setGroups .set-group[data-group="templates"] .set-sub-details{padding:2px 0 4px;margin-top:2px}
+#setGroups .set-group[data-group="templates"] .set-subtitle{padding:10px 2px 6px;font-size:10px;letter-spacing:.02em}
+#setGroups .set-group[data-group="templates"] .set-items{gap:9px;padding:2px 0 10px}
+#setGroups .set-group[data-group="templates"] .set-item{padding:10px 11px;border-radius:9px;align-items:flex-start}
+#setGroups .set-group[data-group="templates"] .set-item textarea{min-height:70px;font-size:11px;line-height:1.65}
+@media(max-width:760px){
+  #setGroups.single .set-group{width:100%!important}
+  #setGroups .set-group[data-group="templates"] .set-items{grid-template-columns:1fr}
+}
