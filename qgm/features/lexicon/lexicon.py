@@ -60,6 +60,7 @@ MAX_FILE_BYTES = 6 * 1024 * 1024      # 单个词库 6 MB
 MAX_PATTERNS = 200000                 # 单库最多规则条数
 MAX_NAME_LEN = 60
 MAX_PATTERN_LEN = 200
+MAX_MATCH_TEXT = 4000          # 正则匹配前截断的超长文本，防 ReDoS
 MAX_ERRORS_REPORTED = 30
 MAX_PREVIEW = 200                     # 页面预览时每库最多回传的规则条数
 RAW_KEEP_BYTES = 400 * 1024           # 超过这个大小就不缓存原文，省内存
@@ -123,8 +124,16 @@ def split_pattern(raw: str, mode: str = MATCH_AUTO) -> tuple[str, bool, Optional
     return (p, True, None) if REGEX_HINT.search(p) else (p, False, None)
 
 
+def nested_quantifier(pattern: str) -> bool:
+    """检测常见的嵌套量词（(a+)+ / (a*)* / (a{1,})* 等）。"""
+    return bool(
+        re.search(r"\((?:[^()\\]|\\.)*[*+}]\s*\)\s*[*+{]", pattern)
+        or re.search(r"(\.\*|\.\+)\s*[*+{]", pattern)
+    )
+
+
 def risk_of(pattern: str, is_regex: bool) -> Optional[str]:
-    """粗查误伤风险，只提示不拦截。"""
+    """粗查误伤风险；嵌套量词由上层直接拒绝。"""
     if not pattern:
         return "空规则"
     if is_regex:
@@ -132,7 +141,7 @@ def risk_of(pattern: str, is_regex: bool) -> Optional[str]:
             return "匹配一切内容，会让所有消息都判违规"
         if len(pattern.strip("^$()[]\\")) <= 1:
             return "规则太短（1 个字符），极容易误伤"
-        if re.search(r"\((?:[^()\\]|\\.)*[*+]\)[*+]", pattern) or re.search(r"(\.\*|\.\+)[*+]", pattern):
+        if nested_quantifier(pattern):
             return "存在嵌套量词，长文本下可能卡顿"
         return None
     if len(pattern) == 1:
@@ -254,6 +263,9 @@ class _Pool:
             return
         self._seen.add(key)
         if is_re:
+            if nested_quantifier(pat):
+                self._note_error(f"{where}拒绝嵌套量词正则：{pat[:60]}")
+                return
             try:
                 re.compile(pat, FLAGS)
             except re.error as e:
@@ -784,6 +796,8 @@ class LexiconManager:
                     index.add(w, (cat, w, e["id"], e["name"]))
             for cat, pats in (e.get("regexes") or {}).items():
                 for p in pats:
+                    if len(p) > MAX_PATTERN_LEN or nested_quantifier(p):
+                        continue
                     try:
                         regexes.append((re.compile(p, FLAGS), cat, p, e["id"], e["name"]))
                     except re.error:
@@ -810,6 +824,8 @@ class LexiconManager:
                     continue
                 src = f"本群自定义（{'正则' if is_re else '词'}）"
                 if is_re:
+                    if len(pat) > MAX_PATTERN_LEN or nested_quantifier(pat):
+                        continue
                     try:
                         items.append((re.compile(pat, FLAGS), normalize_category(cat), pat, "group", src))
                     except re.error:
@@ -826,7 +842,7 @@ class LexiconManager:
              limit: int = 20, include_disabled: bool = False,
              use_allow: bool = True) -> list[dict]:
         """返回全部命中（用于页面命中测试），按位置排序。"""
-        t = str(text or "")
+        t = str(text or "")[:MAX_MATCH_TEXT]
         if not t:
             return []
         if include_disabled:
@@ -889,6 +905,8 @@ class LexiconManager:
                     index.add(w, (cat, w, e["id"], f"{e['name']}{'' if self.is_enabled(e) else '（已停用）'}"))
             for cat, pats in (e.get("regexes") or {}).items():
                 for p in pats:
+                    if len(p) > MAX_PATTERN_LEN or nested_quantifier(p):
+                        continue
                     try:
                         regexes.append((re.compile(p, FLAGS), cat, p, e["id"], e["name"]))
                     except re.error:
