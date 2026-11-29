@@ -1,6 +1,6 @@
 """成员入群 / 退群事件处理。
 
-从 main.py 机械搬迁；依赖通过 host 注入，行为与 1.6.0 一致。
+成员事件处理；依赖通过 host 注入。
 """
 
 from __future__ import annotations

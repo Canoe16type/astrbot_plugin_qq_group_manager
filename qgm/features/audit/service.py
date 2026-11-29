@@ -1,6 +1,6 @@
 """举报审核编排：resolve → judge → plan → execute → record → reply。
 
-从 main.py 机械搬迁，行为与 1.6.0 完全一致；后续再按阶段拆成 collect/judge/apply。
+这里是审核主链路；具体维度、处罚计划和记录分别由同一切片内的模块负责。
 """
 
 from __future__ import annotations

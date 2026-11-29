@@ -68,7 +68,7 @@ async def _cmd_mod(host, event, parts):
                 return
             d = host._mod_predict_action(g, v, rep, prior_override=prior_override)
             try:
-                vh = host._mod_variant_scan(g, rep, {**st, "variant_check": True})
+                vh = host._mod_variant_scan(g, rep, {**st, "variant_mode": "shadow"})
             except Exception:
                 vh = None
             vh_text = (f"变体层：疑似命中（{vh['hint']}｜强度 {vh['strength']}｜{vh['count']} 处）"
@@ -92,8 +92,8 @@ async def _cmd_mod(host, event, parts):
             f"｜巡检：{'开' if st.get('auto_scan') else '关'}" + chr(10) + ""
             f"群规：{len(host.mod.get_rules(g))} 条｜阈值：{st.get('confidence_threshold')}｜上限：{fmt_duration(int(st.get('max_mute_seconds') or 0))}" + chr(10) + ""
             f"累计：{s['total']} 次（违规 {s['hit']}）｜今日：{s['today_total']} 次（违规 {s['today_hit']}）" + chr(10) + ""
-            f"变体检测：{'开' if st.get('variant_check') else '关'}"
-            f"（命中即撤回：{'开' if st.get('variant_recall') else '关'}）"
+            f"变体检测：{({'off':'关','shadow':'仅记录','recall':'撤回','auto':'自动'}).get(str(st.get('variant_mode') or 'auto'), '自动')}"
+            f"（auto：模型{'开' if st.get('enable_model', True) else '关'}）"
             f"｜待办：{s.get('todo_open', 0)} 条｜复犯累进：{'开' if st.get('escalate_enabled') else '关'}" + chr(10) + ""
             f"用法：/群管 审核 试跑 开|关 ｜ /群管 审核 巡检 开|关 ｜ /群管 审核 测试 <内容> ｜ /群管 审核 自我介绍"
         ))

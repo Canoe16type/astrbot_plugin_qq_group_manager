@@ -498,7 +498,7 @@ async def web_mod_test(host):
         d = host._mod_predict_action(g, v, rep, prior_override=prior_override)
         # 变体层也一起试跑：不看本群开关（页面测试就是要看效果），只借本群的阈值配置
         try:
-            vopts = {**host._mod_settings(g), "variant_check": True}
+            vopts = {**host._mod_settings(g), "variant_mode": "shadow"}
             variant = host._mod_variant_scan(g, rep, vopts)
         except Exception:
             variant = None

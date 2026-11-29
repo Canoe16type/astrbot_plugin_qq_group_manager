@@ -8,13 +8,12 @@ import time
 
 
 async def _maybe_auto_scan(host, event):
-        """隐藏开关：本群自动巡检（每群独立，互不影响，默认关）。
+        """本群自动巡检（每群独立，默认关）。
 
         成本控制：默认只跑零成本的「关键词维度」；需要 AI 巡检时，
         在插件页面把该群的 auto_scan_llm 打开（会按 daily_budget 熔断）。
-        变体检测（variant_check，默认关）在这里与判定并行、互不影响：
-        命中只是「疑似」，只撤回 + 记录 + 进待办，绝不禁言。
-        整条链路完全由本群的 auto_scan 开关控制，关了就连变体层一起不跑。
+        变体检测按 variant_mode 执行：auto 时模型开 shadow、模型关 recall；
+        命中只是「疑似」，不会自动禁言。整条链路由本群 auto_scan 控制。
         """
         try:
             g = event.get_group_id()
@@ -37,7 +36,7 @@ async def _maybe_auto_scan(host, event):
                 "images": images,
                 "ts": time.time(),
             }
-            # 变体疑似信号：与「是否违规」的判定并行、互不影响（variant_check 默认关，关着就不扫）
+            # 变体疑似信号：按 variant_mode 执行，与主判定并行、互不影响
             variant = host._mod_variant_scan(g, rep, st)
             if variant:
                 host.logger.info(

@@ -272,7 +272,7 @@ async def _mod_auto_variant_only(host, event, group, rep, settings, variant):
 
         与 /举报 的区别：巡检没有举报人可以答复，所以这里**不在群里发言**
         （只有「累计升级」真达阈值时，才按既有规则 @ 已登记管理员），避免自动巡检刷屏。
-        定位同前：疑似信号，绝不禁言（L2 自动禁言仍受 variant_strike_mute 默认关约束）。
+        定位同前：疑似信号，绝不禁言；变体只记录/撤回/提醒。
         """
         result = {
             "violation": False, "executed": False,
