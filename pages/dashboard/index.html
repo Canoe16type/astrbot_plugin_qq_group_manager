@@ -71,16 +71,19 @@
 
   <div class="main">
     <header class="top">
-      <div>
-        <h1 id="topTitle">概览</h1>
-        <div class="sub" id="topSub">机器人平台、功能开关与全局设置一览</div>
+      <div class="top-left">
+        <h1 id="topTitle">工作台 / 概览</h1>
+        <div class="sub" id="topSub" hidden></div>
       </div>
-      <div class="chip"><span class="led pulse"></span><span class="ctxt mono" id="tzChip" title="时间按 AstrBot 全局配置 timezone 显示">UTC+8</span></div>
-      <button class="iconbtn" id="themeToggle" title="切换深浅主题">
-        <svg class="ico only-light"><use href="#i-moon"/></svg>
-        <svg class="ico only-dark"><use href="#i-sun"/></svg>
-      </button>
-      <button class="hbtn" id="helpBtn"><svg class="ico s"><use href="#i-help"/></svg><span>帮助</span> <kbd>Ctrl+K</kbd></button>
+      <div class="top-right">
+        <div class="chip"><span class="led pulse"></span><span>运行正常</span><span class="ctxt mono" id="tzChip" title="时间按 AstrBot 全局配置 timezone 显示">UTC+8</span></div>
+        <button class="iconbtn" id="themeToggle" title="切换深浅主题">
+          <svg class="ico only-light"><use href="#i-moon"/></svg>
+          <svg class="ico only-dark"><use href="#i-sun"/></svg>
+        </button>
+        <button class="hbtn" id="helpBtn" style="display:none"><svg class="ico s"><use href="#i-help"/></svg><span>帮助</span> <kbd>Ctrl+K</kbd></button>
+        <div class="avatar" aria-hidden="true"></div>
+      </div>
     </header>
     <div class="scroll">
 
