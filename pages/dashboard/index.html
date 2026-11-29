@@ -764,6 +764,13 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  </nav>
 
  <div class="rec-pane active" id="rec-pane-all">
+  <div class="stat-strip records-kpis">
+   <div class="stat-cell"><span>全部记录</span><b id="rec-kpi-total">0</b></div>
+   <div class="stat-cell"><span>判定</span><b id="rec-kpi-verdict">0</b></div>
+   <div class="stat-cell"><span>禁言</span><b id="rec-kpi-mute">0</b></div>
+   <div class="stat-cell"><span>撤回</span><b id="rec-kpi-recall">0</b></div>
+   <div class="stat-cell"><span>踢人</span><b id="rec-kpi-kick">0</b></div>
+  </div>
   <div class="card">
    <div class="card-head">
     <h3>插件处理记录 <span class="hint">（仅记录本插件执行的操作 · 表格可左右滑动）</span></h3>
@@ -801,6 +808,10 @@ A1B2C3D4E5F6...  , 小红"></textarea>
     <span class="hint" id="recPageInfo" style="margin:0 8px"></span>
     <button id="btnRecNext" class="btn ghost small">下一页</button>
    </div>
+  </div>
+  <div class="records-lower">
+   <section class="card panel"><h3>记录说明</h3><p>记录 ID 前缀区分类型，方便直接搜索。</p><div class="mini-list"><div class="mini-row"><span>V · 判定<small>审核结果与模型用量</small></span><span class="badge bad">判定</span></div><div class="mini-row"><span>M · 禁言<small>操作人、时长、原因</small></span><span class="badge warn">禁言</span></div><div class="mini-row"><span>R · 撤回<small>消息 ID、发送者</small></span><span class="badge ice">撤回</span></div><div class="mini-row"><span>K · 踢人<small>理由、成功/失败明细</small></span><span class="badge bad">踢人</span></div></div></section>
+   <section class="card panel"><h3>模型用量</h3><p>今日与累计，仅统计有 usage 的判定记录。</p><div class="usage-block"><div class="usage-label">今日</div><div class="usage" id="rec-usage-today"></div></div><div class="usage-block"><div class="usage-label">累计</div><div class="usage" id="rec-usage-total"></div></div></section>
   </div>
  </div>
 

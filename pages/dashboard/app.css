@@ -1712,3 +1712,28 @@ body{
  #tab-records .card-head .log-controls .btn{width:100%}
  #tab-records .rec-tabs{width:100%;overflow:auto}
 }
+
+
+/* 记录页 KPI / 副卡 */
+#tab-records .records-kpis{grid-template-columns:repeat(5,1fr);margin:0 0 10px}
+#tab-records .records-kpis .stat-cell b{font-size:19px}
+#tab-records .records-lower{display:grid;grid-template-columns:.78fr 1.22fr;gap:10px;margin-top:10px}
+#tab-records .records-lower .card{margin:0;border-radius:12px}
+#tab-records .records-lower .panel{padding:13px 14px}
+#tab-records .records-lower h3{font-size:13px;margin:0 0 3px;color:var(--tx)}
+#tab-records .records-lower p{font-size:10px;color:var(--dim);margin:0 0 9px}
+#tab-records .mini-list{display:grid;gap:0}
+#tab-records .mini-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:10px}
+#tab-records .mini-row:last-child{border-bottom:0}
+#tab-records .mini-row small{display:block;color:var(--dim);font-size:9px;margin-top:2px}
+#tab-records .usage-block{margin-top:9px}
+#tab-records .usage-block + .usage-block{border-top:1px solid var(--line);padding-top:8px}
+#tab-records .usage-label{font-size:9px;letter-spacing:.08em;color:var(--mint-deep);font-weight:700;margin-bottom:5px}
+#tab-records .usage{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+#tab-records .usage div{background:var(--soft2);border:1px solid var(--line);border-radius:8px;padding:8px}
+#tab-records .usage span{display:block;font-size:9px;color:var(--dim)}
+#tab-records .usage b{display:block;font:700 13px/1.4 var(--mono);color:var(--tx);margin-top:3px}
+@media(max-width:760px){
+ #tab-records .records-kpis{grid-template-columns:repeat(2,1fr)}
+ #tab-records .records-lower{grid-template-columns:1fr}
+}

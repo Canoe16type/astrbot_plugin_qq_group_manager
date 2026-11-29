@@ -282,6 +282,16 @@ def query_page(host, group: str = "", kinds: Optional[Iterable[str]] = None,
     return rows[start:start + per_page], total
 
 
+def kind_counts(host, group: str = "", target_text: str = "", since: float = 0.0) -> dict:
+    """当前筛选下各类型记录数量。"""
+    rows = _filtered(host, group, None, "", target_text, since)
+    counts = {k: 0 for k in KINDS}
+    for row in rows:
+        counts[row.kind] = counts.get(row.kind, 0) + 1
+    counts["total"] = len(rows)
+    return counts
+
+
 def day_start(ts: float | None = None) -> float:
     now = time.localtime(ts if ts is not None else time.time())
     return time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 0, 0, 0, 0, 0, -1))

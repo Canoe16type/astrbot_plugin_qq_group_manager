@@ -871,6 +871,23 @@ document.addEventListener('keydown',e=>{
       <td title="${esc(r.actor_name || "")}">${esc(r.actor_name || "-")}</td>
     </tr>`;
   }
+  function renderRecordExtras(r) {
+    const c = r.counts || {};
+    const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v ?? 0); };
+    set("rec-kpi-total", c.total); set("rec-kpi-verdict", c.verdict);
+    set("rec-kpi-mute", c.mute); set("rec-kpi-recall", c.recall); set("rec-kpi-kick", c.kick);
+    const usage = (id, u) => {
+      const box = $(id);
+      if (!box) return;
+      u = u || {};
+      box.innerHTML = `<div><span>输入</span><b>${Number(u.input || 0).toLocaleString()}</b></div>` +
+        `<div><span>缓存</span><b>${Number(u.cached || 0).toLocaleString()}</b></div>` +
+        `<div><span>输出</span><b>${Number(u.output || 0).toLocaleString()}</b></div>`;
+    };
+    const m = r.model_usage || {};
+    usage("rec-usage-today", m.today); usage("rec-usage-total", m.total);
+  }
+
   function render() {
     const box = $("recRows");
     if (!box) return;
@@ -906,6 +923,7 @@ document.addEventListener('keydown',e=>{
       if (seq !== loadSeq) return;
       rows = r.items || [];
       total = Number(r.total || 0);
+      renderRecordExtras(r);
       render();
     } catch (e) {
       if (box) box.innerHTML = `<tr><td colspan="7"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;

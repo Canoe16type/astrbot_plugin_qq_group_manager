@@ -6,7 +6,7 @@ import time
 from astrbot.api.web import json_response, request
 
 from ..kick import record as kick_record
-from .query import get as get_record, query_page as query_records_page, usage_summary
+from .query import get as get_record, query_page as query_records_page, usage_summary, kind_counts, verdict_stats, day_start
 
 
 def _time_text(ts) -> str:
@@ -71,6 +71,11 @@ async def web_records(host):
         "items": [_item(r) for r in rows],
         "total": total, "page": max(1, page), "per_page": limit,
         "usage_summary": usage_summary(host, group, ["verdict"] if not kind else [kind], target, since),
+        "counts": kind_counts(host, group, target, since),
+        "model_usage": {
+            "today": verdict_stats(host, group, day_start()),
+            "total": verdict_stats(host, group, 0),
+        },
         "coverage": "仅记录本插件执行的操作；其他管理员的撤回/禁言不在此列。",
     })
 
