@@ -483,7 +483,20 @@ function renderSettings() {
 
   wrap.innerHTML = "";
   wrap.appendChild(frag);
-  wrap.classList.toggle("single", wrap.children.length === 1);
+  const groups = Array.from(wrap.children);
+  wrap.innerHTML = "";
+  if (groups.length <= 1) {
+    groups.forEach((g) => wrap.appendChild(g));
+    wrap.classList.add("single");
+  } else {
+    const left = document.createElement("div");
+    const right = document.createElement("div");
+    left.className = right.className = "set-col";
+    groups.forEach((g, i) => (i % 2 === 0 ? left : right).appendChild(g));
+    wrap.appendChild(left);
+    wrap.appendChild(right);
+    wrap.classList.remove("single");
+  }
   setState.loaded = true;
   updateDirtyBar();
   applyVisibility();

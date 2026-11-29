@@ -1528,3 +1528,14 @@ body{
  #setGroups .switch-row .set-item{grid-template-columns:1fr;grid-template-areas:"label" "widget" "hint"}
  #setGroups .switch-row .set-item .switch{justify-self:start;margin-top:5px!important}
 }
+
+
+/* 两列独立堆叠：不按行等高，不产生空白 */
+#setGroups{display:flex!important;align-items:flex-start;gap:12px}
+#setGroups .set-col{display:flex;flex-direction:column;gap:12px;flex:1 1 0;min-width:0}
+#setGroups.single .set-col{flex:1}
+#setGroups .set-group{margin:0!important;width:auto!important;min-width:0}
+@media(max-width:900px){
+  #setGroups{flex-direction:column;gap:12px}
+  #setGroups .set-col{width:100%;flex:none}
+}
