@@ -235,7 +235,15 @@ async function saveName(alias) {
 }
 
 /* ---------------- 单群详情 ---------------- */
+function closeGroupPicker() {
+  const side = document.querySelector(".mod-sidebar");
+  const mask = document.getElementById("mod-group-backdrop");
+  if (side) side.classList.remove("open");
+  if (mask) mask.hidden = true;
+}
+
 async function selectGroup(g) {
+  closeGroupPicker();
   current = g;
   try { localStorage.setItem("qgm.modGroup", g); } catch (e) {}
   renderGroups();
@@ -1064,6 +1072,22 @@ async function saveSettings() {
 
 /* ---------------- 初始化（并入 dashboard 页：点 tab 才拉数据，懒加载） ---------------- */
 let modInited = false;
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("#btn-group-picker");
+  if (btn) {
+    const side = document.querySelector(".mod-sidebar");
+    const mask = document.getElementById("mod-group-backdrop");
+    if (!side) return;
+    side.classList.add("open");
+    if (mask) mask.hidden = false;
+    return;
+  }
+  if (e.target && (e.target.id === "mod-group-backdrop")) closeGroupPicker();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeGroupPicker();
+});
 
 document.addEventListener("change", (e) => {
   if (e.target && (e.target.id === "s-variant_mode" || e.target.id === "s-enable_model")) updateVariantEff();
