@@ -118,7 +118,7 @@ class ArchitectureGuardTest(unittest.TestCase):
             "_cmd_admin_register", "_cmd_list_requests",
             "_cmd_recall", "_cmd_member", "_cmd_member_sync", "_cmd_presence",
             "_cmd_group_name", "_cmd_mod", "_cmd_rules",
-            "_mod_execute", "_mod_variant_strike", "_send_group_proactive",
+            "_mod_execute", "_send_group_proactive",
             "_maybe_auto_scan", "_on_group_join_request", "_notify_join_requests",
             "_welcome_member_on_join", "_mod_resolve_reported", "_extract_quote_from_raw",
             "_purge_group_data", "_handle_button_interaction", "_register_web_apis",

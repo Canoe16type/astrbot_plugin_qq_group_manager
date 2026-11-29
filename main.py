@@ -2528,10 +2528,6 @@ class QQGroupManager(Star):
         """薄壳：见 qgm/features/audit/helpers.py。"""
         return await audit_helpers._mod_variant_action(self, event, group, rep, settings, variant, result)
 
-    async def _mod_variant_strike(self, event: AstrMessageEvent, group: str, rep: dict, settings: dict, variant: dict, result: dict, rec: Optional[dict]):
-        """薄壳：见 qgm.features.audit.engine。"""
-        return await audit_engine._mod_variant_strike(self, event, group, rep, settings, variant, result, rec)
-
     def _mod_keyword_hit(self, text: str, settings: dict):
         """薄壳：见 qgm/features/audit/helpers.py。"""
         return audit_helpers._mod_keyword_hit(self, text, settings)

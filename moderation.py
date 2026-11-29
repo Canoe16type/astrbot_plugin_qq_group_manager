@@ -70,19 +70,6 @@ STRIKE_MUTE = "mute"
 #: 人工标注过的「误判」feedback 取值：统计前科 / 变体累计时一律排除
 FALSE_POSITIVE_FEEDBACK = ("false_positive", "mistake", "误判")
 
-#: 变体累计升级相关设置键（面板渲染、后端校验共用一份，避免两边漏改）
-VARIANT_STRIKE_KEYS = (
-    "variant_strike_enabled",
-    "variant_strike_window_days",
-    "variant_strike_threshold",
-    "variant_strike_notify",
-    "variant_strike_mute",
-    "variant_strike_mute_threshold",
-    "variant_strike_mute_seconds",
-    "variant_strike_require_confirm",
-    "variant_strike_cooldown_hours",
-)
-
 
 def is_revoked(v: dict) -> bool:
     """处罚是否已被管理员撤销；撤销的记录永久留档，但不再计入前科。"""
@@ -632,47 +619,6 @@ class ModerationStore:
         return True
 
     # ---------------- 变体累计升级（strike） ----------------
-    def variant_strike_summary(self, group: str, member: str, *,
-                               window_days: int = 7,
-                               exclude_id: Optional[int] = None) -> dict:
-        """窗口内某成员的「疑似变体」累计情况（派生统计，不额外落盘）。
-
-        口径：variant_hit 命中 + 非试运行 + 未被人工标误判。
-        特意**不要求** executed（变体命中本来就不执行禁言），也不看撤回是否成功
-        ——撤不掉（超 2 分钟时限）依然是一次疑似规避。
-        只要把记录删掉或标成误判，累计值立刻回落，可回溯、可撤销。
-        """
-        out = {"count": 0, "confirmed": 0, "last_notified": 0, "last_muted": 0}
-        if not group or not member:
-            return out
-        try:
-            win = max(1, int(window_days)) * 86400
-        except (TypeError, ValueError):
-            win = 7 * 86400
-        since = int(time.time()) - win
-        for v in self._iter_verdicts(reverse=False):
-            if v.get("group") != group or str(v.get("target") or "") != str(member):
-                continue
-            if not v.get("variant_hit") or v.get("dry_run"):
-                continue
-            if int(v.get("created_at") or 0) < since:
-                continue
-            if exclude_id is not None and int(v.get("id") or 0) == int(exclude_id):
-                continue
-            if is_false_positive(v):
-                continue
-            out["count"] += 1
-            # 人工在待办里处理过（todo_state == "done"）＝ 已确认；标「忽略」的不算
-            if str(v.get("todo_state") or "") == "done":
-                out["confirmed"] += 1
-            st = v.get("variant_strike") or {}
-            created = int(v.get("created_at") or 0)
-            if st.get("notified"):
-                out["last_notified"] = max(out["last_notified"], created)
-            if st.get("level") == STRIKE_MUTE or is_strike_muted(v):
-                out["last_muted"] = max(out["last_muted"], created)
-        return out
-
     # ---------------- 基础 IO ----------------
     def _load(self, path: str, default):
         try:

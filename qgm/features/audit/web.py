@@ -222,23 +222,10 @@ async def web_mod_settings_save(host):
             except (TypeError, ValueError):
                 patches.pop("confidence_threshold", None)
         for k in ("context_size", "max_mute_seconds", "report_limit_per_hour", "recall_max_age_seconds",
-                  "escalate_window_days", "variant_strike_window_days", "variant_strike_threshold",
-                  "variant_strike_mute_threshold", "variant_strike_mute_seconds",
-                  "variant_strike_cooldown_hours"):
+                  "escalate_window_days"):
             if k in patches:
                 try:
                     patches[k] = max(0, int(patches[k]))
-                except (TypeError, ValueError):
-                    patches.pop(k, None)
-        # 变体累计升级：把越界值夹到合理区间（阈值 1~50、窗口 1~90 天、冷却 0~168 小时）
-        for k, lo, hi in (("variant_strike_window_days", 1, 90),
-                          ("variant_strike_threshold", 1, 50),
-                          ("variant_strike_mute_threshold", 1, 50),
-                          ("variant_strike_mute_seconds", 60, 86400),
-                          ("variant_strike_cooldown_hours", 0, 168)):
-            if k in patches:
-                try:
-                    patches[k] = max(lo, min(int(patches[k]), hi))
                 except (TypeError, ValueError):
                     patches.pop(k, None)
         if "variant_min_chars" in patches:
