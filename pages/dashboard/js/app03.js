@@ -399,10 +399,39 @@ const btnVerdictClearAll = $("btnVerdictClearAll");
 if (btnVerdictClearAll) btnVerdictClearAll.addEventListener("click", () => clearVerdicts("all"));
 
 
+function renderVariantStats(vs) {
+  const rowsEl = $("variantStatsRows");
+  const sumEl = $("variantStatsSummary");
+  if (!rowsEl) return;
+  const map = { pinyin: "拼音", confusable: "形近", abbr: "缩写", fuzzy: "模糊", literal: "字面" };
+  const channels = (vs && vs.channels) || [];
+  if (sumEl) {
+    sumEl.textContent = vs
+      ? ` · 扫描 ${vs.scans || 0} · 命中 ${vs.hits || 0} · shadow ${vs.shadow || 0} · 撤回 ${vs.recall || 0}`
+      : "";
+  }
+  rowsEl.innerHTML = "";
+  if (!channels.length) {
+    rowsEl.innerHTML = '<tr><td colspan="5" style="color:var(--sub)">暂无统计（还没有变体命中）</td></tr>';
+    return;
+  }
+  channels.forEach((c) => {
+    const tr = document.createElement("tr");
+    [map[c.channel] || c.channel || "未知", c.hits || 0, c.shadow || 0, c.recall || 0, c.recall_failed || 0].forEach((v) => {
+      const td = document.createElement("td");
+      td.textContent = v;
+      tr.appendChild(td);
+    });
+    rowsEl.appendChild(tr);
+  });
+}
+
 async function loadRecords() {
   const rows = $("verdict-rows");
   if (!current) {
     rows.innerHTML = '<tr><td colspan="10" style="color:var(--sub)">先在左侧选择要查看的群</td></tr>';
+    const vr = $("variantStatsRows");
+    if (vr) vr.innerHTML = '<tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr>';
     return;
   }
   const res = await bridge.apiGet("mod/verdicts", { group: current, limit: 80 });
@@ -419,6 +448,11 @@ async function loadRecords() {
   set("vdLatency", `${ds.avg_latency_ms || 0}ms`);
   const vu = $("verdictUsage");
   if (vu) vu.title = ds.calls ? "" : "今日暂无模型 usage 数据（旧记录或模型未返回）";
+  try {
+    renderVariantStats(await bridge.apiGet("mod/variant/stats", { group: current }));
+  } catch (e) {
+    renderVariantStats(null);
+  }
   rows.innerHTML = "";
   (res.items || []).forEach((v) => {
     const tr = document.createElement("tr");

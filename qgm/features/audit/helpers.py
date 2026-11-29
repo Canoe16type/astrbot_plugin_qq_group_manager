@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 
 from ...kernel.text import _recall_hint
+from ..lexicon import variant_stats
 
 try:
     from .... import lexicon as lexicon_lib, moderation, variant as variant_lib
@@ -109,6 +110,7 @@ def _mod_variant_scan(host, group, rep, settings):
             mode = "shadow" if settings.get("enable_model", True) else "recall"
         if mode == "off":
             return None
+        variant_stats.bump(host, group, "", "scan")
         text = str(rep.get("text") or "")
         if not text.strip():
             return None
@@ -134,6 +136,7 @@ def _mod_variant_scan(host, group, rep, settings):
         best = max(hits, key=lambda h: order.get(str(h.get("strength")), 0))
         # 说明：命中词条本身一律不进日志/记录/面板（沿用「不展示词条内容」的既有约定）
         method = str(best.get("method") or "")
+        variant_stats.bump(host, group, method, "hit")
         if method == "abbr":
             mode = "shadow"  # 缩写通道误报高，只记录，不撤回
         return {
@@ -153,6 +156,7 @@ async def _mod_variant_action(host, event, group, rep, settings, variant, result
         mode = str(variant.get("mode") or "shadow")
         if mode == "shadow":
             result["variant_note"] = "变体 shadow 模式：仅记录，不撤回"
+            variant_stats.bump(host, group, str(variant.get("method") or ""), "shadow")
             host.logger.info(
                 f"[审核][变体] shadow 命中，仅记录：group={group}, "
                 f"method={variant.get('method')}, count={variant.get('count')}"
@@ -164,6 +168,7 @@ async def _mod_variant_action(host, event, group, rep, settings, variant, result
         mid = str(rep.get("id") or "")
         if not mid:
             result["variant_note"] = "无法定位被举报消息，未撤回"
+            variant_stats.bump(host, group, str(variant.get("method") or ""), "recall_failed")
             return
         try:
             max_age = float(settings.get("recall_max_age_seconds", 110) or 0)
@@ -173,14 +178,17 @@ async def _mod_variant_action(host, event, group, rep, settings, variant, result
         if max_age > 0 and age > max_age:
             result["variant_note"] = (f"消息已发出 {int(age)} 秒，超出官方 2 分钟撤回时限，未撤回"
                                       f"（可将本群 recall_max_age_seconds 设为 0 强制尝试）")
+            variant_stats.bump(host, group, str(variant.get("method") or ""), "recall_failed")
             return
         api = host._api_for_group_or_default(group, fallback_pid=event.get_platform_id())
         if api is None:
             result["variant_note"] = "无可用 API 客户端，未撤回"
+            variant_stats.bump(host, group, str(variant.get("method") or ""), "recall_failed")
             return
         try:
             await api.recall_group_message(group, mid)
             result["variant_recalled"] = True
+            variant_stats.bump(host, group, str(variant.get("method") or ""), "recall")
             host._add_recall_record(
                 group_openid=group,
                 platform_id=event.get_platform_id(),
@@ -195,6 +203,7 @@ async def _mod_variant_action(host, event, group, rep, settings, variant, result
             )
         except Exception as e:
             result["variant_note"] = _recall_hint(e)
+            variant_stats.bump(host, group, str(variant.get("method") or ""), "recall_failed")
             host.logger.warning(f"[审核][变体] 撤回失败：{result['variant_note']}")
 
 def _mod_keyword_hit(host, text, settings):

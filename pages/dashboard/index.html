@@ -489,6 +489,13 @@ A1B2C3D4E5F6...  , 小红"></textarea>
    <tbody><tr><td id="vdInput">0</td><td id="vdCached">0</td><td id="vdOutput">0</td><td id="vdRate">0%</td><td id="vdLatency">0ms</td></tr></tbody>
   </table>
  </div>
+ <div class="verdict-stats-grid" id="variantStats">
+  <div class="hint">变体通道统计（累计）<span id="variantStatsSummary"></span></div>
+  <table class="lex-tbl rec-usage-tbl">
+   <thead><tr><th>通道</th><th>命中</th><th>shadow</th><th>撤回</th><th>撤回失败</th></tr></thead>
+   <tbody id="variantStatsRows"><tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr></tbody>
+  </table>
+ </div>
  <button class="btn ghost small" id="btnVerdictRefresh">↻ 刷新记录</button>
  <button class="btn ghost small" id="btnVerdictExport">⭳ 导出 CSV</button>
  <span class="hint" style="margin-left:10px">删除</span>

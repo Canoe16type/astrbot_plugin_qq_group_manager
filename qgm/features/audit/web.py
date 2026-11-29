@@ -11,6 +11,7 @@ from ...kernel.timefmt import fmt_duration, fmt_ts
 from ...kernel.text import _recall_hint, _refresh_hint
 from . import record as audit_record
 from ..records.query import usage_summary, verdict_day_stats
+from ..lexicon import variant_stats
 
 try:
     from .... import moderation
@@ -462,6 +463,12 @@ async def web_mod_todo_handle(host):
                          f"禁言={muted} 撤回={recalled}")
         return json_response({"handled": len(done), "muted": muted, "recalled": recalled,
                               "items": done, "count": host.mod.todo_count(g)})
+
+async def web_mod_variant_stats(host):
+    """GET /mod/variant/stats?group=...：变体通道扫描/命中/撤回统计。"""
+    g = str(request.query.get("group", "") or "")
+    host._bind_log_group(g)
+    return json_response(variant_stats.summary(host, g))
 
 async def web_mod_stats(host):
         g = request.query.get("group", "")
