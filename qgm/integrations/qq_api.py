@@ -111,43 +111,80 @@ class QQApi:
     # ---------- 通用请求 ----------
     async def _request(self, method: str, path: str, params: dict | None = None,
                        body: dict | None = None) -> dict:
-        token = await self.get_access_token()
-        session = await self._get_session()
         url = f"{API_BASE}{path}"
-        headers = {
-            "Authorization": f"QQBot {token}",
-            "Content-Type": "application/json",
-        }
-        t0 = time.time()
-        self._log(
-            "DEBUG",
-            f"[api] {method} {path} params={json.dumps(params or {}, ensure_ascii=False)[:300]} "
-            f"body={json.dumps(body or {}, ensure_ascii=False)[:500]}",
-        )
-        try:
-            async with session.request(method, url, params=params, json=body, headers=headers) as resp:
-                text = await resp.text()
-                cost = (time.time() - t0) * 1000
-                self._log(
-                    "DEBUG",
-                    f"[api] {method} {path} -> HTTP {resp.status} 耗时{cost:.0f}ms resp={text[:800]}",
-                )
-                if resp.status == 204 or not text:
-                    return {}
-                try:
-                    data = json.loads(text)
-                except json.JSONDecodeError:
+        auth_retried = False
+        last_error: Exception | None = None
+        for attempt in range(3):
+            token = await self.get_access_token()
+            session = await self._get_session()
+            headers = {
+                "Authorization": f"QQBot {token}",
+                "Content-Type": "application/json",
+            }
+            t0 = time.time()
+            self._log(
+                "DEBUG",
+                f"[api] {method} {path} params={json.dumps(params or {}, ensure_ascii=False)[:300]} "
+                f"body={json.dumps(body or {}, ensure_ascii=False)[:500]}",
+            )
+            try:
+                async with session.request(method, url, params=params, json=body, headers=headers) as resp:
+                    text = await resp.text()
+                    cost = (time.time() - t0) * 1000
+                    self._log(
+                        "DEBUG",
+                        f"[api] {method} {path} -> HTTP {resp.status} 耗时{cost:.0f}ms resp={text[:800]}",
+                    )
+                    if resp.status == 204 or not text:
+                        return {}
+                    try:
+                        data = json.loads(text)
+                    except json.JSONDecodeError:
+                        if resp.status >= 400:
+                            raise QQApiError(f"接口返回非 JSON: {text[:200]}", status=resp.status)
+                        return {"raw": text}
+                    if resp.status == 401 and not auth_retried:
+                        auth_retried = True
+                        self._token = None
+                        self._token_expire_at = 0.0
+                        self._log("WARNING", f"[api] {method} {path} 返回 401，清理 token 后重试")
+                        continue
+                    if resp.status == 429 or resp.status >= 500:
+                        last_error = QQApiError(
+                            str(data.get("message") or data.get("msg") or text[:200]),
+                            code=data.get("code"), status=resp.status,
+                        )
+                        if attempt < 2:
+                            delay = self._retry_after(resp, attempt)
+                            self._log("WARNING", f"[api] {method} {path} HTTP {resp.status}，{delay:.1f}s 后重试")
+                            await asyncio.sleep(delay)
+                            continue
                     if resp.status >= 400:
-                        raise QQApiError(f"接口返回非 JSON: {text[:200]}", status=resp.status)
-                    return {"raw": text}
-                if resp.status >= 400:
-                    code = data.get("code")
-                    message = data.get("message") or data.get("msg") or text[:200]
-                    raise QQApiError(f"{message}", code=code, status=resp.status)
-                return data
-        except aiohttp.ClientError as e:
-            self._log("ERROR", f"[api] {method} {path} 网络错误: {e}")
-            raise QQApiError(f"网络请求失败: {e}") from e
+                        code = data.get("code")
+                        message = data.get("message") or data.get("msg") or text[:200]
+                        raise QQApiError(f"{message}", code=code, status=resp.status)
+                    return data
+            except aiohttp.ClientError as e:
+                last_error = e
+                if attempt < 2:
+                    delay = 0.5 * (2 ** attempt)
+                    self._log("WARNING", f"[api] {method} {path} 网络错误，{delay:.1f}s 后重试: {e}")
+                    await asyncio.sleep(delay)
+                    continue
+                self._log("ERROR", f"[api] {method} {path} 网络错误: {e}")
+                raise QQApiError(f"网络请求失败: {e}") from e
+        if isinstance(last_error, QQApiError):
+            raise last_error
+        raise QQApiError(f"网络请求失败: {last_error}") from last_error
+
+    def _retry_after(self, resp, attempt: int) -> float:
+        """429/5xx 退避：优先 Retry-After，其次指数退避，最多 10s。"""
+        raw = str(resp.headers.get("Retry-After") or "").strip()
+        try:
+            delay = float(raw)
+        except ValueError:
+            delay = 0.5 * (2 ** attempt)
+        return max(0.0, min(delay, 10.0))
 
     def _log(self, level: str, msg: str) -> None:
         if self.logger is not None:
