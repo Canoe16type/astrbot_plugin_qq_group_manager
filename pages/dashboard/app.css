@@ -1863,3 +1863,18 @@ body{
 #tab-status .overview-mascot span{font-size:10px;color:var(--dim);line-height:1.55}
 #tab-status .overview-mascot b{display:block;color:var(--ink);font-size:11px;margin-bottom:2px}
 @media(max-width:760px){#tab-status .overview-mascot{width:100%}}
+
+
+/* 品牌位 / 吉祥物位置 / 侧栏底部状态 */
+.page-head{position:relative;padding-right:230px}
+.page-mascot{position:absolute;right:0;bottom:8px;display:flex;align-items:center;gap:8px;background:var(--soft2);border:1px solid var(--line);border-radius:10px;padding:6px 9px;max-width:220px}
+.page-mascot img{width:32px;height:32px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+.page-mascot span{font-size:9px;line-height:1.45;color:var(--dim)}
+.page-mascot b{display:block;color:var(--ink);font-size:10px;margin-bottom:1px}
+#tab-status .overview-head{padding-right:230px}
+#tab-status .overview-head .page-mascot{bottom:8px}
+.side-status{margin:10px 8px 8px;padding:9px 10px;border:1px solid rgba(220,236,248,.12);border-radius:9px;background:rgba(10,25,42,.26);font-size:10px;color:#9dbed4;line-height:1.5}
+.side-status .dot{width:6px;height:6px;margin-right:5px}
+.side-status .side-sub{color:#7697ad;font-size:9px}
+@media(max-width:1000px){.page-head,#tab-status .overview-head{padding-right:0}.page-mascot{display:none}}
+@media(max-width:760px){.side-status{display:none}}

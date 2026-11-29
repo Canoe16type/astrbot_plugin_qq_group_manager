@@ -343,6 +343,14 @@ document.querySelectorAll(".tab").forEach((btn) => {
 });
 
 // ---------------- 「记录」页内的子页签 ----------------
+document.querySelectorAll(".page-head").forEach((head) => {
+  if (head.querySelector(".page-mascot")) return;
+  const m = document.createElement("div");
+  m.className = "page-mascot";
+  m.innerHTML = '<img src="logo.png" alt=""><span><b>今天也要好好群管</b>先看状态，再做设置。</span>';
+  head.appendChild(m);
+});
+
 document.querySelectorAll("[data-go-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     const tab = document.querySelector('.tab[data-tab="' + btn.dataset.goTab + '"]');
