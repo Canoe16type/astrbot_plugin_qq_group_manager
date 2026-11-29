@@ -1973,3 +1973,13 @@ body{
 #mod-pane-verdicts .verdict-lower .test-box textarea{min-height:64px!important}
 #mod-pane-verdicts .verdict-lower .test-result:empty{display:none}
 #mod-pane-verdicts .verdict-lower .test-result{margin-top:8px}
+
+
+/* 移动端底部导航避让：内容滚动容器补足高度 */
+@media(max-width:760px){
+  .scroll{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important;scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .main{padding-bottom:calc(96px + env(safe-area-inset-bottom))!important}
+  .rail{min-height:64px;padding-bottom:calc(6px + env(safe-area-inset-bottom))!important}
+  .rail .nav{padding-bottom:0}
+  .toast{bottom:calc(96px + env(safe-area-inset-bottom))!important}
+}
