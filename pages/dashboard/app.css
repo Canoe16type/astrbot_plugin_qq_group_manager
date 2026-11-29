@@ -1822,3 +1822,23 @@ body{
 #tab-logs .log-line .lt{color:var(--dim)}
 #tab-logs .log-line .msg{color:var(--ink2)}
 #tab-logs .log-line .lv{letter-spacing:.02em}
+
+
+/* 概览页收口 */
+#tab-status .kpi{display:flex;flex-direction:column;gap:2px}
+#tab-status .kpi-label{order:-1;font-size:10px;color:var(--dim);letter-spacing:.02em}
+#tab-status .kpi-val{font-size:22px;line-height:1.2;margin:2px 0 0;color:var(--tx)}
+#tab-status .kpi-val small{font-size:11px;color:var(--dim);font-weight:500}
+#tab-status .overview-statusline{border-color:var(--line);background:var(--soft2)}
+#tab-status .card-grid{gap:10px;margin-bottom:10px}
+#tab-status .card h3{font-size:13px;color:var(--tx);padding:12px 14px;margin:0;border-bottom:1px solid var(--line)}
+#tab-status .card h3 .hint{font-size:9px;color:var(--dim);font-weight:400}
+#tab-status #groupList{border-top:0}
+#tab-status .group-table{min-width:620px}
+#tab-status .group-table th{background:var(--soft2);color:var(--dim);font-size:10px;padding:9px 10px;border-bottom:1px solid var(--line)}
+#tab-status .group-table td{padding:10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink2)}
+#tab-status .group-table tbody tr:hover{background:var(--hover)}
+#tab-status .gname{color:var(--tx);font-weight:600}
+#tab-status .gtag{font-size:9px;color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:0 3px;margin-left:4px}
+@media(max-width:1100px){#tab-status .card-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){#tab-status .card-grid{grid-template-columns:1fr}#tab-status .kpi-val{font-size:20px}}
