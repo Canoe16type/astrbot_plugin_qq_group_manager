@@ -1914,3 +1914,22 @@ body{
 /* 吉祥物参照页头定位，不要跑到卡片区 */
 .overview-head{position:relative}
 .page-head{position:relative}
+
+
+/* 判定详情 demo 卡 */
+.rec-detail-box{width:min(620px,94vw)!important;padding:18px 20px 16px!important}
+.rec-detail-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.rec-detail-time{color:var(--dim);font-size:10px;font-family:var(--mono)}
+.rec-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 12px;padding:10px;background:var(--soft2);border:1px solid var(--line);border-radius:9px}
+.rec-detail-item{min-width:0;padding:4px 0;border-bottom:1px solid var(--line)}
+.rec-detail-item:nth-last-child(-n+2){border-bottom:0}
+.rec-detail-item span{display:block;font-size:9px;color:var(--dim);margin-bottom:2px}
+.rec-detail-item b{display:block;font-size:11px;color:var(--ink);font-weight:600;line-height:1.5;word-break:break-word}
+.rec-detail-section{margin-top:10px}
+.rec-detail-label{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--dim);font-size:10px;margin-bottom:5px}
+.rec-detail-content{white-space:pre-wrap;word-break:break-word;max-height:26vh;overflow:auto;background:var(--soft2);border:1px solid var(--line);border-radius:8px;padding:9px;margin:0;color:var(--ink2);font-size:11px;line-height:1.65}
+.rec-detail-muted{color:var(--dim);font-size:10px}
+.modal-msg{white-space:normal}
+.mod-head .page-mascot{position:static!important;transform:none!important;margin-left:auto;max-width:230px!important;flex:0 1 230px}
+.mod-head{flex-wrap:wrap;gap:8px}
+@media(max-width:760px){.rec-detail-grid{grid-template-columns:1fr}.mod-head .page-mascot{display:none!important}}

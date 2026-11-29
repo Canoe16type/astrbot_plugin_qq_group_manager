@@ -966,17 +966,16 @@ document.addEventListener('keydown',e=>{
         lines.push(["Token", "无数据（旧记录，或模型未返回 usage）"]);
       }
       if (it.legacy) lines.push(["备注", "历史记录缺少目标 ID，仅管理员可按群查看"]);
-      let html = lines.map(([k, v]) =>
-        `<div style="display:flex;gap:8px;padding:3px 0"><b style="min-width:56px;color:#667">${esc(k)}</b><span style="word-break:break-word">${esc(v)}</span></div>`
+      const kindLabel = KIND[it.kind] || it.kind || "记录";
+      const head = `<div class="rec-detail-head"><span class="badge ${it.kind === "verdict" || it.kind === "kick" ? "bad" : it.kind === "recall" ? "ice" : "warn"}">${esc(kindLabel)}</span><span class="rec-detail-time">${esc(it.time_text || "-")}</span></div>`;
+      const fields = lines.map(([k, v]) =>
+        `<div class="rec-detail-item"><span>${esc(k)}</span><b>${esc(v)}</b></div>`
       ).join("");
+      let html = `${head}<div class="rec-detail-grid">${fields}</div>`;
       if (r.content) {
-        html += `<div style="margin-top:10px;border-top:1px solid #eee;padding-top:8px">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b>原文</b>
-          <button class="btn ghost small" id="recCopyContent">复制</button></div>
-          <pre style="white-space:pre-wrap;word-break:break-word;max-height:24vh;overflow:auto;background:#f7f8fa;padding:8px;border-radius:6px;margin:6px 0 0">${esc(r.content)}</pre>
-        </div>`;
+        html += `<div class="rec-detail-section"><div class="rec-detail-label"><span>被举报消息（${(r.content || "").length} 字）</span><button class="btn small" id="recCopyContent">复制原文</button></div><pre class="rec-detail-content">${esc(r.content)}</pre></div>`;
       } else if (it.kind === "recall") {
-        html += `<div style="margin-top:10px;color:#888">旧记录未保存原文</div>`;
+        html += `<div class="rec-detail-section rec-detail-muted">旧记录未保存原文</div>`;
       }
       $("recDetailBody").innerHTML = html;
       const cp = $("recCopyContent");

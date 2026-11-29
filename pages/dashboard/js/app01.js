@@ -354,10 +354,11 @@ const MASCOT_COPY = {
   records: ["操作留痕", "按 ID 查详情，误判可以撤销。"],
   logs: ["先看日志，再猜问题", "错误码和上下文都在这里。"],
 };
-document.querySelectorAll(".page-head, .overview-head").forEach((head) => {
+document.querySelectorAll(".page-head, .overview-head, .mod-head").forEach((head) => {
   if (head.querySelector(".page-mascot")) return;
   const panel = head.closest(".panel");
-  const key = panel ? panel.id.replace("tab-", "") : "status";
+  let key = panel ? panel.id.replace("tab-", "") : "status";
+  if (head.classList.contains("mod-head")) key = "moderation";
   const copy = MASCOT_COPY[key] || MASCOT_COPY.status;
   const m = document.createElement("div");
   m.className = "page-mascot";
