@@ -297,7 +297,7 @@ function showToast(msg) {
 // ---------------- Tab 切换（一级页签，切页即按需拉数据） ----------------
 const TAB_LOADERS = {
   status: () => loadStatus(),
-  ops: () => { fillOpsGroupSelect(); loadRequests(); loadMutes(); },
+  ops: () => { fillOpsGroupSelect(); loadOpsGroups(); loadRequests(); loadMutes(); },
   moderation: () => { if (window.__qqgmModerationLoad) window.__qqgmModerationLoad(); },
   members: () => { if (window.__qqgmMembersLoad) window.__qqgmMembersLoad(); },
   lexicons: () => loadLexicons(),
@@ -529,6 +529,44 @@ $("btnPollNow").addEventListener("click", async () => {
   }
 });
 
+// ---------------- 群列表 ----------------
+async function loadOpsGroups() {
+  const rows = $("ops-group-rows");
+  if (!rows) return;
+  rows.innerHTML = '<tr><td colspan="5" style="color:var(--dim)">加载中…</td></tr>';
+  try {
+    const r = await bridge.apiGet("mod/groups");
+    rememberGroups(r.items || []);
+    const groups = r.items || [];
+    const k = $("ops-kpi-groups"); if (k) k.textContent = String(groups.length);
+    if (!groups.length) {
+      rows.innerHTML = `<tr><td colspan="5">${emptyBox("groups", "还没有已知群。机器人加入群后，这里会自动出现。")}</td></tr>`;
+      return;
+    }
+    rows.innerHTML = groups.map((g) => {
+      const name = g.alias || g.name || g.display || String(g.group || "").slice(0, 10);
+      const gid = String(g.group || "");
+      const bot = g.bot || g.platform_display || g.platform_id || "—";
+      return `<tr>
+        <td><span class="who">${esc(name)}${g.alias ? ' <span class="tag">备注</span>' : ""}</span></td>
+        <td class="mono" style="font-size:10px">${esc(gid.slice(0, 12))}${gid.length > 12 ? "…" : ""}</td>
+        <td>${esc(bot)}</td><td><span class="tag">已加入</span></td>
+        <td><a href="#" class="row-link" data-ops-group="${esc(gid)}">查看</a></td>
+      </tr>`;
+    }).join("");
+    rows.querySelectorAll("[data-ops-group]").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      const sel = $("opsGroup"); if (!sel) return;
+      sel.value = a.dataset.opsGroup;
+      sel.dispatchEvent(new Event("change"));
+      showToast("已切换到该群");
+    }));
+  } catch (e) {
+    rows.innerHTML = `<tr><td colspan="5">${emptyBox("warn", "群列表加载失败：" + esc(e.message))}</td></tr>`;
+  }
+}
+$("btnRefreshOpsGroups") && $("btnRefreshOpsGroups").addEventListener("click", loadOpsGroups);
+
 // ---------------- 待审批 ----------------
 async function loadRequests() {
   const box = $("requestList");
@@ -541,6 +579,8 @@ async function loadRequests() {
     rememberGroups(r.groups);
     fillGroupSelect("opsGroup", "全部群（汇总）");
     const list = r.requests || [];
+    const pc = $("ops-kpi-pending"); if (pc) pc.textContent = String(list.length);
+    const pl = $("ops-pending-label"); if (pl) pl.textContent = list.length ? `${list.length} 条` : "";
     const all = (r.scope || (g && g !== "all" ? "group" : "all")) === "all";
     if (all) {
       const badge = $("reqBadge");
@@ -582,6 +622,8 @@ async function loadMutes() {
     rememberGroups(r.groups);
     fillGroupSelect("opsGroup", "全部群（汇总）");
     const members = r.members || [];
+    const mc = $("ops-kpi-mutes"); if (mc) mc.textContent = String(members.length);
+    const ml = $("ops-mute-label"); if (ml) ml.textContent = members.length ? `${members.length} 人` : "";
     const all = (r.scope || (g && g !== "all" ? "group" : "all")) === "all";
     let html = "";
     // 单群模式：显示该群的全员禁言状态；汇总模式：逐群列出
@@ -616,6 +658,8 @@ $("opsGroup") && $("opsGroup").addEventListener("change", () => {
   const sel = $("opsGroup");
   const hint = $("opsScopeHint");
   if (hint) hint.textContent = sel.value === "all" ? "汇总所有已知群，逐群查询实时状态" : "";
+  const scope = $("ops-kpi-scope");
+  if (scope) scope.textContent = sel.value === "all" ? "全部群" : "当前群";
   loadRequests(); loadMutes();
 });
 

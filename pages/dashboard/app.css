@@ -1554,3 +1554,21 @@ body{
   #setGroups.single .set-group{width:100%!important}
   #setGroups .set-group[data-group="templates"] .set-items{grid-template-columns:1fr}
 }
+
+
+/* 群管页 */
+#tab-ops .ops-kpis{margin:8px 0 10px}
+#tab-ops .verdict-toolbar{margin:0 0 10px}
+#tab-ops .verdict-card{margin-bottom:12px}
+#tab-ops .ops-tbl{min-width:720px}
+#tab-ops .row-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 13px;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink2)}
+#tab-ops .row-item:last-child{border-bottom:0}
+#tab-ops .row-item:hover{background:var(--hover)}
+#tab-ops .row-item .left{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+#tab-ops .row-item .sub{color:var(--dim);font-size:10px;white-space:nowrap}
+#tab-ops .row-link{color:var(--acc);text-decoration:none;font-size:11px}
+@media(max-width:760px){
+ #tab-ops .ops-kpis{grid-template-columns:repeat(2,1fr)}
+ #tab-ops .verdict-lower{grid-template-columns:1fr}
+ #tab-ops .row-item{align-items:flex-start;flex-direction:column}
+}

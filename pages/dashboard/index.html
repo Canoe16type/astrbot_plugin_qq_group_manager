@@ -137,33 +137,49 @@
 <!-- ============ 群管（待审批 + 当前禁言） ============ -->
  <section id="tab-ops" class="panel">
  <div class="page-head">
- <h2> 群管</h2>
- <p>入群申请与当前禁言状态一览；审批用 <code>/群管 审批</code>，禁言用 <code>/群管 禁言</code>。</p>
+  <div class="eyebrow">GROUP MANAGEMENT</div>
+  <h2>群管</h2>
+  <p>群列表、当前禁言和入群申请一览；审批后结果会写入处理记录。</p>
  </div>
 
- <!-- 分机器人 / 分群查看：多群时卡片只显示范围里的那几个群 -->
- <div class="log-controls">
- <span class="hint">查看范围</span>
- <select id="opsGroup" class="select"><option value="all">全部群（汇总）</option></select>
- <span class="hint" id="opsScopeHint"></span>
+ <div class="stat-strip ops-kpis">
+  <div class="stat-cell"><span>已知群</span><b id="ops-kpi-groups">0</b></div>
+  <div class="stat-cell"><span>待处理申请</span><b id="ops-kpi-pending">0</b></div>
+  <div class="stat-cell"><span>当前禁言</span><b id="ops-kpi-mutes">0</b></div>
+  <div class="stat-cell"><span>当前范围</span><b id="ops-kpi-scope" style="font-size:13px">全部群</b></div>
  </div>
 
- <div class="card">
- <div class="card-head">
- <h3> 待处理的入群申请</h3>
- <button id="btnRefreshRequests" class="btn ghost small">↻ 刷新</button>
- </div>
- <div id="requestList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-door"/></svg><span>加载中…</span></div></div>
- </div>
-
- <div class="card">
- <div class="card-head">
- <h3> 当前禁言中的成员</h3>
- <button id="btnRefreshMutes" class="btn ghost small">↻ 刷新</button>
- </div>
- <div id="muteList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-mute"/></svg><span>加载中…</span></div></div>
+ <div class="verdict-toolbar">
+  <div class="verdict-actions">
+   <span class="hint">查看范围</span>
+   <select id="opsGroup" class="select"><option value="all">全部群（汇总）</option></select>
+   <span class="hint" id="opsScopeHint"></span>
+   <button id="btnRefreshOpsGroups" class="btn ghost small">↻ 刷新群列表</button>
+   <button id="btnRefreshRequests" class="btn ghost small">↻ 刷新申请</button>
+   <button id="btnRefreshMutes" class="btn ghost small">↻ 刷新禁言</button>
+  </div>
  </div>
 
+ <div class="verdict-card">
+  <div class="section-line"><h3>群列表</h3><span class="hint">仅显示机器人已加入的 QQ 群</span></div>
+  <div class="table-wrap">
+   <table class="tbl ops-tbl">
+    <thead><tr><th>群名称</th><th>群号 / openid</th><th>机器人</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody id="ops-group-rows"><tr><td colspan="5" style="color:var(--dim)">加载中…</td></tr></tbody>
+   </table>
+  </div>
+ </div>
+
+ <div class="verdict-lower">
+  <div class="verdict-card">
+   <div class="section-line"><h3>待处理的入群申请 <span class="hint" id="ops-pending-label"></span></h3></div>
+   <div id="requestList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-door"/></svg><span>加载中…</span></div></div>
+  </div>
+  <div class="verdict-card">
+   <div class="section-line"><h3>当前禁言中的成员 <span class="hint" id="ops-mute-label"></span></h3></div>
+   <div id="muteList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-mute"/></svg><span>加载中…</span></div></div>
+  </div>
+ </div>
  </section>
 
 <!-- ============ 成员档案（openid -> 昵称/备注） ============ -->
