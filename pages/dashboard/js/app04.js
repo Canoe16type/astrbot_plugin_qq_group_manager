@@ -495,6 +495,8 @@ function updateDirtyBar() {
   if (info) info.innerHTML = `已改动 <b>${n}</b> 项`;
   const bar = $("setSaveBar");
   if (bar) bar.classList.toggle("show", n > 0);
+  const panel = $("tab-settings");
+  if (panel) panel.classList.toggle("has-dirty", n > 0);
   const c = $("setDirtyCount");
   if (c) c.textContent = n;
   // 分组头部的改动计数
