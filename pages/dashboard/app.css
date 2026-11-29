@@ -1791,3 +1791,14 @@ body{
 #tab-logs .log-line .lv{font-weight:700;font-size:10px;letter-spacing:.02em}
 #tab-logs .log-line .msg{color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
 @media(max-width:760px){#tab-logs .log-line{grid-template-columns:56px 52px 1fr;gap:6px;white-space:normal}}
+
+
+/* 日志三列：时间列必须能容纳完整日期时间 */
+#tab-logs .log-line{grid-template-columns:150px 64px minmax(0,1fr)!important;gap:10px;align-items:start}
+#tab-logs .log-line .lt{white-space:nowrap;font-variant-numeric:tabular-nums}
+#tab-logs .log-line .lv{white-space:nowrap}
+#tab-logs .log-line .msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){
+ #tab-logs .log-line{grid-template-columns:126px 52px minmax(0,1fr)!important;gap:6px}
+ #tab-logs .log-line .msg{white-space:normal}
+}
