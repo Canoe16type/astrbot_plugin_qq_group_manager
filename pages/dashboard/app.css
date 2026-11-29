@@ -1686,3 +1686,29 @@ body{
  #tab-lexicons .lex-actions{padding:9px}
  #tab-lexicons .lex-grid{grid-template-columns:1fr}
 }
+
+
+/* 记录页 */
+#tab-records .page-head{margin-bottom:10px}
+#tab-records .rec-tabs{margin:0 0 10px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--soft2);width:max-content;max-width:100%}
+#tab-records .rec-tab{border:0;background:transparent;border-radius:7px;padding:6px 11px;font-size:11px;color:var(--dim)}
+#tab-records .rec-tab.active{background:var(--pan);color:var(--tx);box-shadow:var(--sh1);font-weight:700}
+#tab-records .card{border-radius:12px}
+#tab-records .card-head{padding:11px 14px;align-items:flex-start}
+#tab-records .card-head .log-controls{gap:6px;justify-content:flex-end}
+#tab-records .card-head .select,#tab-records .card-head .input{font-size:10px;padding:6px 8px;background:var(--soft2);border:1px solid var(--line);border-radius:7px;color:var(--ink2)}
+#tab-records .card-head .btn{font-size:10px;padding:6px 8px}
+#tab-records .card > .desc{padding:0 14px 8px;font-size:10px;line-height:1.6;color:var(--dim)}
+#tab-records .rec-tbl{min-width:860px}
+#tab-records .rec-tbl th{background:var(--soft2);color:var(--dim);font-size:10px;padding:9px 10px;border-bottom:1px solid var(--line)}
+#tab-records .rec-tbl td{padding:10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink2)}
+#tab-records .rec-tbl tbody tr:hover{background:var(--hover)}
+#tab-records #recCount{padding:7px 14px 0;font-size:10px}
+#tab-records .modal-box{background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh2)}
+@media(max-width:760px){
+ #tab-records .card-head{display:block}
+ #tab-records .card-head .log-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+ #tab-records .card-head .log-controls .input{grid-column:1/-1;width:100%!important}
+ #tab-records .card-head .log-controls .btn{width:100%}
+ #tab-records .rec-tabs{width:100%;overflow:auto}
+}
