@@ -1737,3 +1737,11 @@ body{
  #tab-records .records-kpis{grid-template-columns:repeat(2,1fr)}
  #tab-records .records-lower{grid-template-columns:1fr}
 }
+
+
+/* 记录页 KPI 吸顶，滚动表格时仍可见 */
+#tab-records .records-kpis{
+  position:sticky;top:0;z-index:8;
+  background:var(--bg);padding:8px 0 6px;margin-bottom:6px;
+  box-shadow:0 8px 12px -12px rgba(8,25,45,.5);
+}
