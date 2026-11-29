@@ -1887,3 +1887,10 @@ body{
 .railfoot .iconbtn{align-self:flex-end;width:30px;height:30px}
 .railfoot small{display:block;text-align:right;font-size:9px;line-height:1.5}
 @media(max-width:760px){.railfoot{display:none!important}}
+
+
+/* 侧栏底部与 demo 对齐：只保留机器人状态 */
+.railfoot{display:block!important;border-top:1px solid rgba(220,236,248,.12);padding-top:0}
+.railfoot .side-status{width:auto;margin:22px 8px 0;padding:11px}
+.railfoot .iconbtn,.railfoot small{display:none!important}
+@media(min-width:1025px){.app{grid-template-columns:218px 1fr}}
