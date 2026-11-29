@@ -149,11 +149,13 @@
   <div class="stat-cell"><span>当前范围</span><b id="ops-kpi-scope" style="font-size:13px">全部群</b></div>
  </div>
 
- <div class="verdict-toolbar">
-  <div class="verdict-actions">
+ <div class="verdict-toolbar ops-toolbar">
+  <div class="ops-filter">
    <span class="hint">查看范围</span>
    <select id="opsGroup" class="select"><option value="all">全部群（汇总）</option></select>
    <span class="hint" id="opsScopeHint"></span>
+  </div>
+  <div class="verdict-actions">
    <button id="btnRefreshOpsGroups" class="btn ghost small">↻ 刷新群列表</button>
    <button id="btnRefreshRequests" class="btn ghost small">↻ 刷新申请</button>
    <button id="btnRefreshMutes" class="btn ghost small">↻ 刷新禁言</button>
