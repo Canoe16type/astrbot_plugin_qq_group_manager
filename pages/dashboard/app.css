@@ -1508,3 +1508,23 @@ body{
   #setGroups .set-group:not([data-group="templates"]) .set-item > textarea,
   #setGroups .set-group:not([data-group="templates"]) .set-item > .switch{justify-self:start;margin-top:5px;max-width:none}
 }
+
+
+/* switch-row 不再把多个设置并排 */
+#setGroups .switch-row{display:block!important;margin:0!important}
+#setGroups .switch-row .set-item{
+  width:100%!important;flex:none!important;margin:0!important;
+  display:grid!important;grid-template-columns:minmax(180px,1.15fr) minmax(150px,.85fr);
+  grid-template-areas:"label widget" "hint widget";column-gap:18px;
+  align-items:center;padding:11px 0;border:0;border-bottom:1px solid var(--line);
+  border-radius:0;background:transparent;
+}
+#setGroups .switch-row .set-item:last-child{border-bottom:0}
+#setGroups .switch-row .set-item .set-label{grid-area:label;flex:none}
+#setGroups .switch-row .set-item .set-hint{display:block!important;grid-area:hint;margin-top:1px}
+#setGroups .switch-row .set-item .switch{grid-area:widget;justify-self:end;margin:0!important}
+#setGroups .switch-row .set-item .set-reset{opacity:1}
+@media(max-width:760px){
+ #setGroups .switch-row .set-item{grid-template-columns:1fr;grid-template-areas:"label" "widget" "hint"}
+ #setGroups .switch-row .set-item .switch{justify-self:start;margin-top:5px!important}
+}
