@@ -1310,3 +1310,44 @@ body{
   .page-head h2{font-size:20px}.page-head p{font-size:10px}
   .card-head{padding:10px 11px}.tbl th,.tbl td,.group-table th,.group-table td,.lex-tbl th,.lex-tbl td{padding:8px 7px}
 }
+
+
+/* 页面级视觉：设置 / 群管 / 记录 / 日志 */
+#tab-settings .page-head,#tab-ops .page-head,#tab-records .page-head,#tab-logs .page-head{margin-bottom:12px}
+.seg{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--line);background:var(--soft2);border-radius:9px}
+.seg button{border:0;background:transparent;color:var(--dim);border-radius:7px;padding:6px 11px;font-size:11px;cursor:pointer}
+.seg button.on{background:var(--pan);color:var(--tx);box-shadow:var(--sh1);font-weight:700}
+.set-toolbar{margin-bottom:10px;border-radius:9px;background:var(--soft2)}
+.set-group{border:1px solid var(--line);border-radius:11px;background:var(--pan);margin-bottom:9px;box-shadow:none}
+.set-group-head{padding:11px 13px;background:var(--soft2);border-bottom:1px solid var(--line)}
+.set-group-head b{font-size:12px}.set-group-head .set-subtitle{font-size:10px;color:var(--dim)}
+.set-group-body{padding:10px 12px 12px}
+.set-items{gap:8px}.set-item{border:1px solid var(--line);background:var(--soft2);border-radius:8px;padding:9px 10px}
+.set-item.dirty{border-color:var(--acc);box-shadow:0 0 0 2px rgba(91,215,208,.10)}
+.set-label{font-size:11px}.set-hint{font-size:10px}
+.set-savebar{background:var(--rail-bg);border-color:var(--rail-bg);box-shadow:var(--sh2)}
+.set-savebar .set-dirty{color:#b9d3e5}.set-savebar .set-dirty b{color:#fff}
+#tab-ops .card,#tab-records .card,#tab-logs .card{margin-bottom:10px}
+#tab-ops .card-head h3,#tab-records .card-head h3,#tab-logs .card-head h3{font-size:13px}
+#tab-ops .log-controls{margin-bottom:9px;background:var(--soft2);padding:7px 9px;border:1px solid var(--line);border-radius:8px}
+.rec-tabs{display:flex;gap:3px;padding:3px;background:var(--soft2);border:1px solid var(--line);border-radius:9px;margin-bottom:10px;width:max-content;max-width:100%}
+.rec-tab{border:0;background:transparent;color:var(--dim);border-radius:7px;padding:6px 10px;font-size:11px;cursor:pointer}
+.rec-tab.active{background:var(--pan);color:var(--tx);box-shadow:var(--sh1);font-weight:700}
+#tab-records .card-head .log-controls{row-gap:5px}
+#tab-records .log-controls .select,#tab-records .log-controls .input{font-size:10px;padding:6px 7px}
+#tab-records .table-wrap{border-top:1px solid var(--line)}
+#tab-records .rec-tbl{min-width:880px}
+#tab-logs .log-controls{gap:6px}
+#tab-logs .log-toolbar{margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--soft2);font-size:10px}
+#tab-logs .log-list{background:var(--pan);font-family:var(--mono);font-size:10px;max-height:560px}
+#tab-logs .log-line{padding:7px 12px;border-bottom:1px solid var(--line)}
+#tab-logs .log-line:hover{background:var(--hover)}
+#tab-logs .log-list .empty{font-family:inherit}
+@media(max-width:760px){
+ .seg{max-width:none;width:100%}.seg button{flex:1}
+ .set-items{grid-template-columns:1fr}.set-group-body{padding:8px}
+ .rec-tabs{width:100%;overflow:auto}.rec-tab{white-space:nowrap}
+ #tab-records .card-head .log-controls{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ #tab-records .card-head .log-controls .input{grid-column:1/-1;width:100%!important}
+ #tab-records .log-controls .btn{width:100%}
+}
