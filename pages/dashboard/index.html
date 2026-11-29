@@ -474,87 +474,102 @@ A1B2C3D4E5F6...  , 小红"></textarea>
 
 <section class="mod-pane" id="mod-pane-verdicts">
  <div class="scope-bar" hidden style="display:none">
- <span> 当前作用群：<b id="recScopeGroup">未选择</b><span class="hint" id="recScopeHint">判定记录与试跑都作用于这个群</span></span>
- <button class="btn" id="btnRecScopeGo">切换群 →</button>
+  <span>当前作用群：<b id="recScopeGroup">未选择</b><span class="hint" id="recScopeHint">判定记录与试跑都作用于这个群</span></span>
+  <button class="btn" id="btnRecScopeGo">切换群 →</button>
  </div>
- <div class="log-controls verdict-toolbar" style="margin:10px 0 4px">
- <span class="hint" id="verdictScopeHint">当前群：未选择</span>
- <div class="verdict-actions">
- <button class="btn ghost small" id="btnVerdictRefresh">↻ 刷新记录</button>
- <button class="btn ghost small" id="btnVerdictExport">⭳ 导出 CSV</button>
- <button class="btn ghost small" id="btnVerdictStatsExport">⭳ 导出统计 CSV</button>
- <span class="hint" style="margin-left:10px">删除</span>
- <input type="number" id="prune-days" min="1" value="90" style="width:72px" title="只删判定记录，不动禁言/撤回记录" />
- <span class="hint">天以前的记录</span>
- <button class="btn ghost small" id="btnPruneVerdicts" title="手动清理，不会自动执行；可先导出 CSV 备份">清理</button>
- <button class="btn danger small" id="btnVerdictClearOne"> 清空本群记录</button>
- <button class="btn danger small" id="btnVerdictClearAll"> 清空全部群记录</button>
- <span class="hint" id="verdictClearMsg">清空会同步清空对应变体统计；按天数清理只删记录，不清累计统计；不会撤销已执行的禁言</span>
+
+ <div class="verdict-head">
+  <div>
+   <div class="eyebrow">MODERATION LOG</div>
+   <h2>判定记录</h2>
+   <p class="sub">每一次判断，都有依据可查。</p>
+  </div>
+  <span class="hint" id="verdictScopeHint">当前群：未选择</span>
  </div>
+
  <div class="verdict-stats-grid" id="verdictUsage">
-  <table class="lex-tbl rec-usage-tbl">
-   <thead><tr><th>今日判定</th><th>今日违规</th><th>今日处罚</th><th>今日调用</th></tr></thead>
-   <tbody><tr><td id="vdJudged">0</td><td id="vdConfirmed">0</td><td id="vdExecuted">0</td><td id="vdCalls">0</td></tr></tbody>
-   <thead><tr><th>累计判定</th><th>累计违规</th><th>累计处罚</th><th>累计调用</th></tr></thead>
-   <tbody><tr><td id="vdTotalJudged">0</td><td id="vdTotalConfirmed">0</td><td id="vdTotalExecuted">0</td><td id="vdTotalCalls">0</td></tr></tbody>
-  </table>
-  <table class="lex-tbl rec-usage-tbl">
-   <thead><tr><th>输入</th><th>缓存</th><th>输出</th><th>命中率</th><th>平均耗时</th></tr></thead>
-   <tbody><tr><td id="vdInput">0</td><td id="vdCached">0</td><td id="vdOutput">0</td><td id="vdRate">0%</td><td id="vdLatency">0ms</td></tr></tbody>
-  </table>
+  <div class="stat-strip today">
+   <div class="stat-cell"><span>今日判定</span><b id="vdJudged">0</b></div>
+   <div class="stat-cell"><span>今日违规</span><b id="vdConfirmed">0</b></div>
+   <div class="stat-cell"><span>今日处罚</span><b id="vdExecuted">0</b></div>
+   <div class="stat-cell"><span>今日调用</span><b id="vdCalls">0</b></div>
+  </div>
+  <div class="stat-strip total">
+   <div class="stat-cell"><span>累计判定</span><b id="vdTotalJudged">0</b></div>
+   <div class="stat-cell"><span>累计违规</span><b id="vdTotalConfirmed">0</b></div>
+   <div class="stat-cell"><span>累计处罚</span><b id="vdTotalExecuted">0</b></div>
+   <div class="stat-cell"><span>累计调用</span><b id="vdTotalCalls">0</b></div>
+  </div>
+  <div class="model-strip">
+   <div><span>输入</span><b id="vdInput">0</b></div>
+   <div><span>缓存</span><b id="vdCached">0</b></div>
+   <div><span>输出</span><b id="vdOutput">0</b></div>
+   <div><span>命中率</span><b id="vdRate">0%</b></div>
+   <div><span>平均耗时</span><b id="vdLatency">0ms</b></div>
+  </div>
  </div>
- <div class="verdict-stats-grid" id="variantStats">
-  <div class="hint">变体通道统计（累计）<span id="variantStatsSummary"></span></div>
-  <table class="lex-tbl rec-usage-tbl">
-   <thead><tr><th>通道</th><th>命中</th><th>shadow</th><th>撤回</th><th>撤回失败</th></tr></thead>
-   <tbody id="variantStatsRows"><tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr></tbody>
-  </table>
+
+ <div class="verdict-toolbar">
+  <div class="verdict-actions">
+   <button class="btn ghost small" id="btnVerdictRefresh">↻ 刷新记录</button>
+   <button class="btn ghost small" id="btnVerdictExport">⭳ 导出 CSV</button>
+   <button class="btn ghost small" id="btnVerdictStatsExport">⭳ 导出统计 CSV</button>
+   <span class="tool-sep"></span>
+   <span class="hint">删除</span>
+   <input type="number" id="prune-days" min="1" value="90" style="width:72px" title="只删判定记录，不动禁言/撤回记录" />
+   <span class="hint">天以前的记录</span>
+   <button class="btn ghost small" id="btnPruneVerdicts" title="手动清理，不会自动执行；可先导出 CSV 备份">清理</button>
+   <button class="btn danger small" id="btnVerdictClearOne">清空本群记录</button>
+   <button class="btn danger small" id="btnVerdictClearAll">清空全部群记录</button>
+  </div>
+  <span class="hint verdict-clear-note" id="verdictClearMsg">清空会同步清空对应变体统计；按天数清理只删记录，不清累计统计；不会撤销已执行的禁言</span>
  </div>
+
+ <div class="verdict-card">
+  <div class="section-line"><h3>最近判定记录</h3><span class="hint">仅显示本插件执行的操作</span></div>
+  <div class="table-wrap">
+   <table class="tbl">
+    <thead><tr><th>ID</th><th>时间</th><th>对象</th><th>原文</th><th>维度</th><th>类型</th><th>置信度</th><th>动作</th><th>缓存</th><th>操作</th></tr></thead>
+    <tbody id="verdict-rows"></tbody>
+   </table>
+  </div>
  </div>
- <h3 class="h3">待办（人工兜底）<span class="hint" id="todo-count">—</span></h3>
- <p class="desc">低置信未执行、变体疑似、变体累计达标的记录会进入待办，等人确认。变体默认只撤回、不自动禁言；只展示近 7 天，避免过期记录干扰。</p>
- <div class="table-wrap">
- <table class="tbl">
- <thead>
- <tr><th>时间</th><th>类型</th><th>对象</th><th>内容</th><th>建议时长</th><th>操作</th></tr>
- </thead>
- <tbody id="todo-rows"></tbody>
- </table>
+
+ <div class="verdict-lower">
+  <div class="verdict-card">
+   <div class="section-line"><h3>变体通道统计（累计）</h3><span class="hint" id="variantStatsSummary"></span></div>
+   <div class="table-wrap">
+    <table class="lex-tbl rec-usage-tbl">
+     <thead><tr><th>通道</th><th>命中</th><th>shadow</th><th>撤回</th><th>撤回失败</th></tr></thead>
+     <tbody id="variantStatsRows"><tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr></tbody>
+    </table>
+   </div>
+  </div>
+  <div class="verdict-card">
+   <div class="section-line"><h3>待办（人工兜底）<span class="hint" id="todo-count">—</span></h3><button class="btn ghost small" id="btnTodoRefresh">↻ 刷新</button></div>
+   <p class="desc">低置信未执行、变体疑似、累计达标会进入这里；只展示近 7 天。</p>
+   <div class="table-wrap">
+    <table class="tbl"><thead><tr><th>时间</th><th>类型</th><th>对象</th><th>建议时长</th><th>操作</th></tr></thead><tbody id="todo-rows"></tbody></table>
+   </div>
+  </div>
  </div>
- <div class="log-controls" style="margin:8px 0 0">
- <button class="btn ghost small" id="btnTodoRefresh">↻ 刷新待办</button>
- </div>
- <h3 class="h3">变体提醒名单<span class="hint" id="admin-count">—</span></h3>
- <p class="desc">变体累计达标时只 <b>@ 名单内的人</b>。发 <code>/群管 管理登记</code> 加入，<code>管理登记 取消</code> 退出，<code>管理登记 列表</code> 查看；名单为空则不提醒。</p>
- <div class="table-wrap">
- <table class="tbl">
- <thead>
- <tr><th>昵称</th><th>openid</th><th>身份来源</th><th>登记时间</th><th>操作</th></tr>
- </thead>
- <tbody id="admin-rows"></tbody>
- </table>
- </div>
- <div class="log-controls" style="margin:8px 0 0">
- <button class="btn ghost small" id="btnAdminRefresh">↻ 刷新名单</button>
- </div>
- <h3 class="h3">试跑（用当前提示词判一条，不执行动作）</h3>
- <div class="test-box">
- <textarea id="test-text" rows="2" placeholder="粘贴一条消息内容试试判定结果…"></textarea>
- <span class="hint">假设前科</span>
- <input type="number" id="test-prior" min="0" max="99" step="1" value="0" style="width:64px"
-        title="模拟该成员已有多少次前科，用于验证升档/加刑；只影响这次试跑，不写任何数据" />
- <span class="hint">次</span>
- <button class="btn btn-primary" id="btn-test">试跑</button>
- </div>
- <pre id="test-result" class="test-result"></pre>
- <h3 class="h3">最近判定记录</h3>
- <div class="table-wrap">
- <table class="tbl">
- <thead>
- <tr><th>ID</th><th>时间</th><th>对象</th><th>原文</th><th>维度</th><th>类型</th><th>置信度</th><th>动作</th><th>缓存</th><th>操作</th></tr>
- </thead>
- <tbody id="verdict-rows"></tbody>
- </table>
+
+ <div class="verdict-lower">
+  <div class="verdict-card">
+   <div class="section-line"><h3>变体提醒名单<span class="hint" id="admin-count">—</span></h3><button class="btn ghost small" id="btnAdminRefresh">↻ 刷新</button></div>
+   <p class="desc">累计达标时只 @ 名单成员；<code>/群管 管理登记</code> 加入。</p>
+   <div class="table-wrap">
+    <table class="tbl"><thead><tr><th>昵称</th><th>openid</th><th>身份来源</th><th>登记时间</th><th>操作</th></tr></thead><tbody id="admin-rows"></tbody></table>
+   </div>
+  </div>
+  <div class="verdict-card">
+   <div class="section-line"><h3>试跑</h3><span class="hint">不执行动作，不写数据</span></div>
+   <div class="test-box">
+    <textarea id="test-text" rows="2" placeholder="粘贴一条消息内容试试判定结果…"></textarea>
+    <div class="test-row"><span class="hint">假设前科</span><input type="number" id="test-prior" min="0" max="99" step="1" value="0" style="width:64px" title="模拟该成员已有多少次前科，用于验证升档/加刑；只影响这次试跑，不写任何数据" /><span class="hint">次</span><button class="btn btn-primary" id="btn-test">试跑</button></div>
+   </div>
+   <pre id="test-result" class="test-result"></pre>
+  </div>
  </div>
  </section>
 
@@ -563,7 +578,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div id="modToast" class="mod-toast"></div>
  </section>
 
- <!-- ============ 记录（禁言 / 撤回 / 判定记录） ============ -->
+<!-- ============ 记录（禁言 / 撤回 / 判定记录） ============ -->
  <section id="tab-lexicons" class="panel">
  <div class="page-head">
  <h2> 词典</h2>
