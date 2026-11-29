@@ -1603,3 +1603,35 @@ body{
  #tab-ops .ops-toolbar .verdict-actions{display:flex;flex-wrap:wrap;gap:6px;margin-left:0}
  #tab-ops .ops-toolbar .verdict-actions .btn{flex:1 1 30%}
 }
+
+
+/* 入群自动审批 */
+#tab-approval .ops-kpis{margin:8px 0 10px}
+#tab-approval .verdict-toolbar.ops-toolbar{display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px}
+#tab-approval .ops-filter{display:flex;align-items:center;gap:7px;flex:1 1 320px;min-width:260px}
+#tab-approval #appr-platform{width:220px!important;flex:0 0 220px!important;max-width:220px!important;font-size:11px;padding:7px 9px}
+#tab-approval .ops-filter .lex-hint{font-size:9px;color:var(--dim)}
+#tab-approval .verdict-actions{display:flex;gap:6px;margin-left:auto}
+#tab-approval .card{border-radius:12px}
+#tab-approval .table-wrap{border-top:1px solid var(--line)}
+#tab-approval table{min-width:900px}
+#tab-approval .appr-form{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 14px}
+#tab-approval .appr-form label{display:flex;flex-direction:column;gap:4px;font-size:10px;color:var(--dim)}
+#tab-approval .appr-form label.wide,#tab-approval .appr-form label.chk{grid-column:1/-1}
+#tab-approval .appr-form input,#tab-approval .appr-form select,#tab-approval .appr-form textarea{background:var(--soft2);border:1px solid var(--line);border-radius:8px;color:var(--tx);padding:7px 9px;font:inherit;font-size:11px}
+#tab-approval .appr-form label.chk{flex-direction:row;align-items:center;gap:6px}
+#tab-approval .appr-form + .row-actions{padding:0 14px 14px}
+#tab-approval .appr-groups{display:flex;gap:3px;flex-wrap:wrap}
+#tab-approval .appr-ops{display:flex;gap:3px;flex-wrap:wrap}
+#tab-approval .appr-ops .btn{padding:4px 6px;font-size:10px}
+#tab-approval .lex-tag{border:1px solid var(--line);background:var(--soft2);border-radius:5px;padding:1px 5px;font-size:9px}
+#tab-approval .lex-tag.ok{color:var(--acc);background:var(--acc-soft);border-color:var(--acc)}
+#tab-approval .lex-tag.warn{color:var(--warn);background:var(--warn-soft)}
+@media(max-width:760px){
+ #tab-approval .ops-toolbar{display:block!important}
+ #tab-approval .ops-filter{display:grid;grid-template-columns:auto 1fr;margin-bottom:7px}
+ #tab-approval #appr-platform{width:100%!important;flex:auto!important;max-width:none!important}
+ #tab-approval .ops-filter .lex-hint{grid-column:1/-1}
+ #tab-approval .verdict-actions{margin:0}
+ #tab-approval .appr-form{grid-template-columns:1fr}
+}

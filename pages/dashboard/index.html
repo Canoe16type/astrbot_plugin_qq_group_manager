@@ -187,6 +187,7 @@
 <!-- ============ 成员档案（openid -> 昵称/备注） ============ -->
  <section id="tab-approval" class="panel">
  <div class="page-head">
+ <div class="eyebrow">JOIN POLICY</div>
  <h2>入群自动审批</h2>
  <p>
  用 QQ 官方的「入群自动审批策略」管白名单：<b>白名单里的号码申请入群会自动通过</b>，其余照旧走人工审核。
@@ -195,16 +196,29 @@
  </p>
  </div>
 
+ <div class="stat-strip ops-kpis" id="appr-kpis">
+  <div class="stat-cell"><span>策略数</span><b id="appr-kpi-count">0</b></div>
+  <div class="stat-cell"><span>启用中</span><b id="appr-kpi-enabled">0</b></div>
+  <div class="stat-cell"><span>关联群</span><b id="appr-kpi-groups">0</b></div>
+  <div class="stat-cell"><span>白名单号码</span><b id="appr-kpi-users">0</b></div>
+ </div>
+
+ <div class="verdict-toolbar ops-toolbar">
+  <div class="ops-filter">
+   <span class="hint">机器人</span>
+   <select class="sel" id="appr-platform" title="策略按机器人（AppID）维度管理"></select>
+   <span class="lex-hint">60 QPM · 创建/删除后有 1~3 秒延迟</span>
+  </div>
+  <div class="verdict-actions">
+   <button class="btn small" id="btn-appr-refresh">↻ 刷新</button>
+   <button class="btn small btn-primary" id="btn-appr-new">＋ 新建策略</button>
+  </div>
+ </div>
+
  <div class="card">
  <div class="card-head">
  <h3>策略列表</h3>
  <span class="sub" id="appr-count"></span>
- </div>
- <div class="row-actions">
- <select class="sel" id="appr-platform" title="策略按机器人（AppID）维度管理"></select>
- <button class="btn small" id="btn-appr-refresh">↻ 刷新</button>
- <button class="btn small" id="btn-appr-new">＋ 新建策略</button>
- <span class="lex-hint">官方接口 60 QPM；列表按创建时间倒序。创建/删除后官方列表有 1~3 秒延迟，若没立刻变化点「↻ 刷新」。</span>
  </div>
  <div class="table-wrap">
  <table>

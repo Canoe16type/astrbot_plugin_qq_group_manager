@@ -539,9 +539,25 @@ document.addEventListener('keydown',e=>{
       }
     }
     renderPlatforms();
+    updateApprovalKpis();
     renderStrategies();
   }
   window.loadApprovalStrategies = loadApprovalStrategies;
+
+  function updateApprovalKpis() {
+    const list = S.list || [];
+    let groups = 0;
+    let users = 0;
+    list.forEach((s) => {
+      groups += (s.group_ids || s.group_openids || []).length;
+      users += Number(s.whitelist_user_count || 0);
+    });
+    const set = (id, val) => { const el = $(id); if (el) el.textContent = String(val); };
+    set("appr-kpi-count", list.length);
+    set("appr-kpi-enabled", list.filter((s) => s.is_enable).length);
+    set("appr-kpi-groups", groups);
+    set("appr-kpi-users", users);
+  }
 
   function renderPlatforms() {
     const sel = $("appr-platform");
