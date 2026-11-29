@@ -1269,3 +1269,44 @@ body{
   .mod-scope .mod-tabs::-webkit-scrollbar{display:none}
   .mod-scope .mod-tab{white-space:nowrap}
 }
+
+
+/* 全站组件层：页头 / 卡片 / 表单 / 表格 / 工具栏 */
+.panel > .page-head{display:block;margin:8px 0 12px}
+#tab-status > .page-head,#tab-moderation > .page-head{display:none}
+.page-head h2{font-size:23px;line-height:1.25;margin:0 0 5px;color:var(--tx);font-weight:700;letter-spacing:.01em}
+.page-head p{font-size:11px;line-height:1.7;color:var(--dim);margin:0;max-width:860px}
+.page-head p code{background:var(--soft2);border:1px solid var(--line);border-radius:4px;padding:1px 4px;color:var(--mint-deep)}
+.card{border:1px solid var(--line);border-radius:12px;box-shadow:none}
+.card-head{padding:11px 14px;margin:0;border-bottom:1px solid var(--line)}
+.card-head h3{font-size:13px;font-weight:700;color:var(--tx)}
+.card-head .hint{font-size:10px;color:var(--dim)}
+.card > .empty{margin:10px}
+.card > .table-wrap,.card > .group-table-wrap{border:0;border-radius:0}
+.tbl,.group-table,.lex-tbl{border-collapse:collapse}
+.tbl th,.group-table th,.lex-tbl th{background:var(--soft2);color:var(--dim);font-size:10px;font-weight:600;letter-spacing:.03em;border-bottom:1px solid var(--line);padding:9px 10px}
+.tbl td,.group-table td,.lex-tbl td{border-bottom:1px solid var(--line);padding:10px;color:var(--ink2);font-size:12px}
+.tbl tbody tr:hover,.group-table tbody tr:hover,.lex-tbl tbody tr:hover{background:var(--hover)}
+.field>span,.field>label{font-size:10px;color:var(--dim);line-height:1.5}
+.field input[type="text"],.field input[type="number"],.field input[type="url"],.field select,.field textarea,
+.lex-grid input,.lex-grid select,.lex-grid textarea,.log-controls input,.log-controls select{
+  background:var(--soft2);color:var(--tx);border:1px solid var(--line);border-radius:8px;
+  padding:7px 9px;font:inherit;font-size:11px;outline:none;transition:border-color .15s,box-shadow .15s;
+}
+.field input:focus,.field select:focus,.field textarea:focus,
+.lex-grid input:focus,.lex-grid select:focus,.log-controls input:focus,.log-controls select:focus{
+  border-color:var(--acc);box-shadow:0 0 0 3px rgba(91,215,208,.12);
+}
+.field.check{background:var(--soft2);border:1px solid transparent;border-radius:8px;padding:8px 10px}
+.field.check:hover{background:var(--soft);border-color:var(--line)}
+.btn{border-radius:8px;font-size:11px}
+.btn.primary,.btn-primary{background:var(--rail-bg);border-color:var(--rail-bg);color:#fff;border-radius:8px}
+.btn.primary:hover,.btn-primary:hover{background:var(--rail-bg2);border-color:var(--rail-bg2)}
+.log-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.set-toolbar,.set-savebar,.log-toolbar{border:1px solid var(--line);background:var(--pan);border-radius:10px;padding:8px 10px}
+.settings-title{font-size:13px;font-weight:700;color:var(--tx)}
+.log-list .log-line,.log-list > div{border-bottom:1px solid var(--line)}
+@media(max-width:760px){
+  .page-head h2{font-size:20px}.page-head p{font-size:10px}
+  .card-head{padding:10px 11px}.tbl th,.tbl td,.group-table th,.group-table td,.lex-tbl th,.lex-tbl td{padding:8px 7px}
+}
