@@ -1949,3 +1949,27 @@ body{
 .rec-detail-section{margin-top:10px}.rec-detail-label{font-size:10px}
 .rec-detail-content{max-height:24vh;font-size:11px;background:var(--ice2)}
 @media(max-width:760px){.rec-detail-box{padding:14px!important}.rec-detail-grid{grid-template-columns:1fr}.vd-detail-mask{padding:10px}}
+
+
+/* 判定页下半区：紧凑卡片，禁止横向滚动 */
+#mod-pane-verdicts .verdict-lower{align-items:start}
+#mod-pane-verdicts .verdict-lower .verdict-card{min-height:0;height:auto}
+#mod-pane-verdicts .verdict-lower .table-wrap{overflow:hidden!important}
+#mod-pane-verdicts .verdict-lower .tbl,
+#mod-pane-verdicts .verdict-lower .rec-usage-tbl{min-width:0!important;width:100%!important;table-layout:fixed}
+#mod-pane-verdicts .verdict-lower .tbl th,
+#mod-pane-verdicts .verdict-lower .tbl td,
+#mod-pane-verdicts .verdict-lower .rec-usage-tbl th,
+#mod-pane-verdicts .verdict-lower .rec-usage-tbl td{
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#mod-pane-verdicts .verdict-lower .tbl th:nth-child(1){width:20%}
+#mod-pane-verdicts .verdict-lower .tbl th:nth-child(2){width:16%}
+#mod-pane-verdicts .verdict-lower .tbl th:nth-child(3){width:24%}
+#mod-pane-verdicts .verdict-lower .tbl th:nth-child(4){width:18%}
+#mod-pane-verdicts .verdict-lower .tbl th:nth-child(5){width:22%}
+#mod-pane-verdicts .verdict-lower .empty{min-height:0!important;padding:16px 10px!important;margin:6px!important}
+#mod-pane-verdicts .verdict-lower .empty .eico{width:28px!important;height:28px!important;padding:6px!important;margin-bottom:5px!important}
+#mod-pane-verdicts .verdict-lower .test-box textarea{min-height:64px!important}
+#mod-pane-verdicts .verdict-lower .test-result:empty{display:none}
+#mod-pane-verdicts .verdict-lower .test-result{margin-top:8px}
