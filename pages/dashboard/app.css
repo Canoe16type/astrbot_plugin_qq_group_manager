@@ -1745,3 +1745,7 @@ body{
   background:var(--bg);padding:8px 0 6px;margin-bottom:6px;
   box-shadow:0 8px 12px -12px rgba(8,25,45,.5);
 }
+
+
+/* records-lower 的内层卡片不能继承页面级 .panel{display:none} */
+#tab-records .records-lower > .panel{display:block!important}
