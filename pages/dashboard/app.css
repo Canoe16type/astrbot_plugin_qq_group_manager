@@ -1430,13 +1430,13 @@ body{
 
 
 /* 设置页瀑布流，避免不同高度分组拉出空白 */
-#setGroups{display:block!important;columns:2;column-gap:12px}
-#setGroups.single{columns:1}
-#setGroups .set-group{break-inside:avoid;margin:0 0 12px!important;display:inline-block;width:100%}
+#setGroups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+#setGroups.single{grid-template-columns:1fr}
+#setGroups .set-group{margin:0!important;display:block;width:auto;min-width:0}
 #tab-settings{padding-bottom:76px}
 #tab-settings .set-savebar{bottom:14px}
 [data-theme="dark"]{--dim:#a2b8ca;--soft2:#172d45;--line:#2c4660}
-@media(max-width:900px){#setGroups{columns:1}}
+@media(max-width:900px){#setGroups{grid-template-columns:1fr}}
 @media(max-width:760px){#tab-settings{padding-bottom:16px}#tab-settings .set-savebar{position:static}}
 
 

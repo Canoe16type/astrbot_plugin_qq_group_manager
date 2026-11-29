@@ -556,6 +556,12 @@ async function loadSettings(force) {
       bridge.apiGet("templates/formats").catch(() => ({ templates: [] })),
     ]);
     setState.groups = r.groups || [];
+    const order = ["basic", "admin", "recall", "approval", "moderation", "templates", "member_event", "log"];
+    setState.groups.sort((a, b) => {
+      const ia = order.indexOf(String(a.key));
+      const ib = order.indexOf(String(b.key));
+      return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+    });
     setState.providers = r.providers || [];
     setState.reload = r.reload_required || {};
     setState.tplFormats = {};
