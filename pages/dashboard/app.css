@@ -1470,3 +1470,41 @@ body{
 @media(max-width:760px){
   #setGroups .set-group[data-group="templates"] .set-items{grid-template-columns:1fr}
 }
+
+
+/* 设置项行布局：左文本 / 右控件 */
+#setGroups .set-group:not([data-group="templates"]) .set-item{
+  display:grid!important;
+  grid-template-columns:minmax(180px,1.15fr) minmax(150px,.85fr);
+  grid-template-areas:"label widget" "hint widget";
+  align-items:center;
+  column-gap:18px;
+  row-gap:2px;
+  padding:11px 0;
+}
+#setGroups .set-group:not([data-group="templates"]) .set-label{grid-area:label;display:flex;align-items:center;gap:6px;min-width:0}
+#setGroups .set-group:not([data-group="templates"]) .set-hint{grid-area:hint;margin-top:1px;max-width:100%}
+#setGroups .set-group:not([data-group="templates"]) .set-item > input,
+#setGroups .set-group:not([data-group="templates"]) .set-item > select,
+#setGroups .set-group:not([data-group="templates"]) .set-item > textarea,
+#setGroups .set-group:not([data-group="templates"]) .set-item > .switch,
+#setGroups .set-group:not([data-group="templates"]) .set-item > .tpl-fmt-bar{
+  grid-area:widget;
+  justify-self:end;
+  width:100%;
+  min-width:0;
+}
+#setGroups .set-group:not([data-group="templates"]) .set-item > .switch{width:auto;justify-self:end}
+#setGroups .set-group:not([data-group="templates"]) .set-item > textarea{min-height:64px;resize:vertical}
+#setGroups .set-group:not([data-group="templates"]) .set-item > input[type="number"]{max-width:130px}
+#setGroups .set-group:not([data-group="templates"]) .set-item > select{max-width:220px}
+#setGroups .set-group:not([data-group="templates"]) .set-label .set-reset{margin-left:auto}
+@media(max-width:760px){
+  #setGroups .set-group:not([data-group="templates"]) .set-item{
+    grid-template-columns:1fr;grid-template-areas:"label" "widget" "hint";padding:10px 0;
+  }
+  #setGroups .set-group:not([data-group="templates"]) .set-item > input,
+  #setGroups .set-group:not([data-group="templates"]) .set-item > select,
+  #setGroups .set-group:not([data-group="templates"]) .set-item > textarea,
+  #setGroups .set-group:not([data-group="templates"]) .set-item > .switch{justify-self:start;margin-top:5px;max-width:none}
+}
