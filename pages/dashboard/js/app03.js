@@ -720,7 +720,10 @@ function showVerdictDetail(v) {
 
 /* 导出判定记录：服务端筛选，前端拼 CSV（带 BOM，Excel 打开不乱码） */
 function csvCell(v) {
-  const s = v == null ? "" : String(v);
+  let s = v == null ? "" : String(v);
+  // 防止 Excel/WPS 把用户可控文本解释为公式（CSV injection）。
+  // 只处理字符串，数字统计值保持数字。
+  if (typeof v === "string" && /^\s*[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 async function exportVerdicts() {
