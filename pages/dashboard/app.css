@@ -1351,3 +1351,34 @@ body{
  #tab-records .card-head .log-controls .input{grid-column:1/-1;width:100%!important}
  #tab-records .log-controls .btn{width:100%}
 }
+
+
+/* 统一契约：不同页面组件共享同一套视觉规则 */
+.card,.verdict-card,.set-group{
+  background:var(--pan);border:1px solid var(--line);border-radius:12px;
+  box-shadow:none;
+}
+.card-head,.set-group-head,.section-line{
+  background:var(--soft2);border-bottom:1px solid var(--line);
+}
+.card-head h3,.set-group-head b,.section-line h3,.settings-title{
+  color:var(--tx);font-size:13px;font-weight:700;
+}
+.page-head h2,.overview-head h2,.verdict-head h2,.mod-head h1{
+  color:var(--tx);font-size:23px;line-height:1.25;font-weight:700;letter-spacing:.01em;
+}
+.page-head p,.overview-head .sub,.verdict-head .sub,.mod-head .sub{
+  color:var(--dim);font-size:11px;line-height:1.7;
+}
+.tbl,.lex-tbl,.group-table,.rec-tbl{width:100%;border-collapse:collapse}
+.tbl th,.lex-tbl th,.group-table th,.rec-tbl th{
+  background:var(--soft2);color:var(--dim);font-size:10px;font-weight:600;
+  padding:9px 10px;border-bottom:1px solid var(--line);
+}
+.tbl td,.lex-tbl td,.group-table td,.rec-tbl td{
+  color:var(--ink2);font-size:12px;padding:10px;border-bottom:1px solid var(--line);
+}
+.btn,.hbtn,.mod-tab,.rec-tab{font-family:inherit}
+.btn-primary,.hbtn{background:var(--rail-bg);border-color:var(--rail-bg);color:#fff}
+.btn-primary:hover,.hbtn:hover{background:var(--rail-bg2);border-color:var(--rail-bg2)}
+.btn.danger,.danger{color:var(--bad)}
