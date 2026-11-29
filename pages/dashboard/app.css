@@ -1220,3 +1220,22 @@ body{
  .stat-strip{grid-template-columns:repeat(2,1fr)}.stat-cell b{font-size:19px}.model-strip{grid-template-columns:repeat(3,1fr)}.model-strip div:nth-child(4),.model-strip div:nth-child(5){grid-column:span 1}
  .verdict-toolbar{padding:8px}.verdict-lower{grid-template-columns:1fr}.tool-sep{display:none}.section-line{padding:10px 11px}.verdict-card > .desc{padding-left:11px;padding-right:11px}
 }
+
+
+/* 概览页结构 */
+.overview-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin:12px 0 8px;flex-wrap:wrap}
+.overview-head .eyebrow{font-size:9px;letter-spacing:.18em;color:var(--acc);font-weight:700;margin-bottom:5px}
+.overview-head h2{font-size:24px;line-height:1.2;margin:0 0 5px;color:var(--tx);font-weight:700}
+.overview-head .sub{font-size:11px;color:var(--dim);margin:0}
+.overview-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.overview-actions .hero-badge{margin-right:2px}
+.overview-statusline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:7px 10px;margin:0 0 10px;border:1px solid var(--line);background:var(--soft2);border-radius:8px;font-size:10px;color:var(--dim)}
+.overview-statusline #heroDesc{color:var(--ink2)}
+.overview-statusline .tnote{margin:0;padding:0;background:none;border:0;font-size:9px;color:var(--dim)}
+#tab-status .card-grid{grid-template-columns:1.1fr 1.25fr .9fr;gap:10px;margin-bottom:10px}
+#tab-status .card{border-radius:12px}
+#tab-status .card > h3{padding:12px 14px;font-size:13px;border-bottom:1px solid var(--line);margin:0}
+#tab-status .card > h3 .hint{font-size:10px}
+#tab-status .card-head{padding:11px 14px}
+@media(max-width:1100px){#tab-status .card-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){.overview-head{align-items:flex-start;margin:8px 0}.overview-head h2{font-size:21px}.overview-actions{width:100%}.overview-statusline{display:block;line-height:1.6}.overview-statusline .tnote{display:none}#tab-status .card-grid{grid-template-columns:1fr}}

@@ -85,23 +85,25 @@
 
 <!-- ============ 概览 ============ -->
  <section id="tab-status" class="panel active">
- <div class="hero">
- <div class="hero-left">
- <div class="hero-title"> 运行概览</div>
- <div class="hero-sub">
- <span class="hero-badge on" id="heroState">● --</span>
- <span id="heroDesc">加载中…</span>
+ <div class="overview-head">
+  <div>
+   <div class="eyebrow">OVERVIEW</div>
+   <h2>运行概览</h2>
+   <p class="sub">机器人平台、功能开关与全局设置一览。</p>
+  </div>
+  <div class="overview-actions">
+   <span class="hero-badge on" id="heroState">● --</span>
+   <button id="btnPollNow" class="btn btn-primary">立即轮询</button>
+   <button id="btnRefreshStatus" class="btn ghost">↻ 刷新</button>
+   <button id="btnGoSettings" class="btn ghost">插件设置</button>
+  </div>
  </div>
- </div>
- <div class="hero-actions">
- <button id="btnPollNow" class="btn"> 立即轮询</button>
- <button id="btnRefreshStatus" class="btn ghost">↻ 刷新</button>
- <button id="btnGoSettings" class="btn ghost"> 插件设置</button>
- </div>
+ <div class="overview-statusline">
+  <span id="heroDesc">加载中…</span>
+  <span class="tnote" id="tzNote">时间统一按 AstrBot <span class="mono">timezone</span>：<span class="mono" id="tzCur">Asia/Shanghai</span>（<span id="tzLbl">UTC+8</span>）；后台时长单位为秒</span>
  </div>
 
  <div class="kpi-row" id="kpiRow"></div>
-      <div class="tnote" id="tzNote">时间统一按 AstrBot 全局 <span class="mono">timezone</span> 渲染，当前 <span class="mono" id="tzCur">Asia/Shanghai</span>（<span id="tzLbl">UTC+8</span>）；后台时长单位为秒（600＝10 分钟）。</div>
 
  <div class="card-grid">
  <div class="card">
