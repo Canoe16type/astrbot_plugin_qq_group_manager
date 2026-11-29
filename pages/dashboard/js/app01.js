@@ -354,6 +354,24 @@ const MASCOT_COPY = {
   records: ["操作留痕", "按 ID 查详情，误判可以撤销。"],
   logs: ["先看日志，再猜问题", "错误码和上下文都在这里。"],
 };
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("#mobileNavToggle");
+  if (t) {
+    const rail = document.querySelector(".rail");
+    const mask = document.getElementById("mobileNavMask");
+    rail && rail.classList.toggle("open");
+    if (mask) mask.hidden = !rail.classList.contains("open");
+    return;
+  }
+  if (e.target && e.target.id === "mobileNavMask") {
+    document.querySelector(".rail")?.classList.remove("open");
+    e.target.hidden = true;
+  }
+});
+document.querySelectorAll(".nav .tab").forEach((tab) => tab.addEventListener("click", () => {
+  document.querySelector(".rail")?.classList.remove("open");
+  const mask = document.getElementById("mobileNavMask"); if (mask) mask.hidden = true;
+}));
 document.querySelectorAll(".page-head, .overview-head, .mod-head").forEach((head) => {
   if (head.querySelector(".page-mascot")) return;
   const panel = head.closest(".panel");

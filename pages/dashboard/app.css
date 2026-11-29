@@ -1983,3 +1983,32 @@ body{
   .rail .nav{padding-bottom:0}
   .toast{bottom:calc(96px + env(safe-area-inset-bottom))!important}
 }
+
+
+/* 移动端：取消底部常驻条，改为抽屉导航 */
+.mobile-nav-toggle{display:none}
+.mobile-nav-mask{position:fixed;inset:0;z-index:78;background:rgba(8,20,35,.38);backdrop-filter:blur(2px)}
+@media(max-width:760px){
+  .app{grid-template-rows:1fr!important;height:100dvh}
+  .main{order:1!important;padding-bottom:16px!important}
+  .scroll{padding-bottom:16px!important}
+  .rail{
+    position:fixed;z-index:80;top:0;left:0;bottom:0;width:min(280px,86vw);
+    display:flex;flex-direction:column;align-items:stretch;
+    padding:18px 12px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg,var(--rail-bg),var(--rail-bg2));
+    color:#e9f6ff;border-top:0;box-shadow:12px 0 30px rgba(8,25,45,.28);
+    transform:translateX(-105%);transition:transform .22s ease;
+  }
+  .rail.open{transform:none}
+  .brand,.railfoot{display:flex!important}
+  .railfoot{display:block!important}
+  .nav,.nav.tabs{flex-direction:column;align-items:stretch;gap:3px}
+  .nav .tab{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:10px;padding:10px 12px;font-size:12px}
+  .nav .tab .ico{width:18px;height:18px}
+  .mobile-nav-toggle{display:grid;place-items:center;margin-right:2px}
+  .top{flex-wrap:nowrap}
+  .top-left h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top-right .chip .ctxt{display:none}
+  .top-right .avatar{display:none}
+}
