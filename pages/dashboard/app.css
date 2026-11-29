@@ -1659,3 +1659,30 @@ body{
  #tab-members .mem-toolbar .btn{width:100%}
  #tab-members .mem-toolbar .hint{display:none}
 }
+
+
+/* 词典页 */
+#tab-lexicons .page-head{margin-bottom:10px}
+#tab-lexicons .lex-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:12px 14px}
+#tab-lexicons .lex-stat{background:var(--soft2);border:1px solid var(--line);border-radius:9px;padding:10px 11px;position:relative;overflow:hidden}
+#tab-lexicons .lex-stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--acc)}
+#tab-lexicons .lex-stat b{display:block;font:700 19px/1.2 var(--mono);color:var(--tx);letter-spacing:-.03em}
+#tab-lexicons .lex-stat span{display:block;color:var(--dim);font-size:10px;margin-top:3px}
+#tab-lexicons .lex-actions{padding:0 14px 12px;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+#tab-lexicons .lex-actions .lex-hint{font-size:9px;color:var(--dim);flex:1 1 100%}
+#tab-lexicons .card{border-radius:12px;margin-bottom:10px}
+#tab-lexicons .lex-tbl{min-width:760px}
+#tab-lexicons .lex-tbl th{background:var(--soft2);color:var(--dim);font-size:10px;padding:9px 10px;border-bottom:1px solid var(--line)}
+#tab-lexicons .lex-tbl td{padding:10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--ink2)}
+#tab-lexicons .lex-tbl tbody tr:hover{background:var(--hover)}
+#tab-lexicons .lex-grid{gap:9px}
+#tab-lexicons .lex-grid .field input,#tab-lexicons .lex-grid .field select,#tab-lexicons .lex-grid textarea{font-size:11px}
+#tab-lexicons .lex-chips{gap:5px}
+#tab-lexicons #lex-test-result{margin-top:9px}
+@media(max-width:900px){#tab-lexicons .lex-stats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){
+ #tab-lexicons .lex-stats{padding:9px;gap:6px}
+ #tab-lexicons .lex-stat b{font-size:17px}
+ #tab-lexicons .lex-actions{padding:9px}
+ #tab-lexicons .lex-grid{grid-template-columns:1fr}
+}
