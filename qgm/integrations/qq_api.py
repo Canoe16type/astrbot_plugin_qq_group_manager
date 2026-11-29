@@ -378,11 +378,17 @@ class QQApi:
     # ---------- 工具 ----------
     @staticmethod
     def format_rfc3339(ts: float) -> str:
-        """unix 时间戳 -> RFC3339（+08:00 时区）。"""
+        """unix 时间戳 -> 按 AstrBot 配置时区的 RFC3339。"""
         import datetime as _dt
+        from zoneinfo import ZoneInfo
 
-        dt = _dt.datetime.fromtimestamp(ts, tz=_dt.timezone(_dt.timedelta(hours=8)))
-        return dt.strftime("%Y-%m-%dT%H:%M:%S+08:00")
+        from ..kernel.timefmt import active_timezone_name
+
+        try:
+            tz = ZoneInfo(active_timezone_name())
+        except Exception:
+            tz = _dt.timezone(_dt.timedelta(hours=8))
+        return _dt.datetime.fromtimestamp(ts, tz=tz).isoformat(timespec="seconds")
 
     # ---------- 入群自动审批策略 ----------
     # 官方文档：/v2/groups/join_approval_strategy

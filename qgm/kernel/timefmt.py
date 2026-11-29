@@ -16,9 +16,10 @@ def active_timezone_name() -> str:
 
 
 def fmt_ts(ts: float, fmt: str = "%Y-%m-%d %H:%M") -> str:
-    """unix 时间戳 -> 本地可读时间。"""
+    """unix 时间戳 -> 按 AstrBot 配置时区渲染。"""
     try:
-        return datetime.fromtimestamp(ts).strftime(fmt)
+        tz = _active_tz()
+        return datetime.fromtimestamp(ts, tz=tz).strftime(fmt) if tz else datetime.fromtimestamp(ts).strftime(fmt)
     except Exception:
         return str(ts)
 

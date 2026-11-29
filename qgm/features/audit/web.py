@@ -310,8 +310,13 @@ async def web_mod_verdicts(host):
         g = request.query.get("group", "")
         host._bind_log_group(str(g or ""))
         limit = request.query.get("limit", 100, type=int)
+        items = host.mod.list_verdicts(g, limit)
+        for it in items:
+            ts = it.get("created_at") or 0
+            it["created_at_text"] = fmt_ts(ts, "%m-%d %H:%M")
+            it["created_at_csv"] = fmt_ts(ts, "%Y-%m-%d %H:%M:%S")
         return json_response({
-            "items": host.mod.list_verdicts(g, limit),
+            "items": items,
             "usage_summary": usage_summary(host, str(g or ""), ["verdict"]),
             "day_summary": verdict_day_stats(host, str(g or "")),
             "total_summary": verdict_stats(host, str(g or ""), 0),

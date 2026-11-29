@@ -475,7 +475,7 @@ async function loadRecords() {
     const cats = (detail && detail.cat_names) || CAT_LABELS;
     tr.innerHTML =
       `<td>#${v.id == null ? "-" : v.id}</td>` +
-      `<td>${ts2str(v.created_at)}</td>` +
+      `<td>${(v.created_at_text || ts2str(v.created_at))}</td>` +
       `<td>${esc((v.target_name || v.target || "-").slice(0, 12))}</td>` +
       `<td class="vtext" title="${esc(v.text || "")}">${esc((v.text || "—").slice(0, 24))}${(v.text || "").length > 24 ? "…" : ""}` +
       (v.images ? ` <span class="hint">🖼${v.images}</span>` : "") + `</td>` +
@@ -730,13 +730,13 @@ async function exportVerdicts() {
     if (!items.length) return showToast("没有可导出的记录");
     const dim = (detail && detail.dim_names) || DIM_LABELS;
     const cats = (detail && detail.cat_names) || CAT_LABELS;
-    const head = ["时间（本地）", "群", "消息ID", "来源", "对象", "原文", "原文总长", "是否截断", "图片数",
+    const head = ["时间（AstrBot 时区）", "群", "消息ID", "来源", "对象", "原文", "原文总长", "是否截断", "图片数",
       "维度", "类型", "是否违规", "严重度", "置信度", "理由", "命中规则",
       "动作", "已执行", "试运行", "模型", "缓存命中", "人工标注", "标注备注"];
     const lines = [head.join(",")];
     items.forEach((v) => {
       lines.push([
-        ts2csv(v.created_at), v.group, v.msg_id, v.reporter === "auto_scan" ? "自动巡检" : v.reporter,
+        (v.created_at_csv || ts2csv(v.created_at)), v.group, v.msg_id, v.reporter === "auto_scan" ? "自动巡检" : v.reporter,
         v.target_name || v.target, v.text, v.text_len != null ? v.text_len : (v.text || "").length,
         v.text_truncated ? "是" : "否", v.images || 0,
         dim[v.basis] || v.basis, v.violation ? (cats[v.category] || v.category || "违规") : "未违规",
