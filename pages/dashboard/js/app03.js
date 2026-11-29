@@ -667,6 +667,13 @@ function showVerdictDetail(v) {
     ["动作", v.executed ? "已禁言 " + fmtDur(v.ban_seconds) : (v.skipped_reason || (v.violation ? "未执行" : "-"))],
     ["执行模式", v.dry_run ? "试运行" : "真实执行"],
     ["模型", v.model || "-"],
+    ...(v.variant ? [[
+      "变体",
+      `通道 ${({pinyin:"拼音",confusable:"形近",abbr:"缩写",fuzzy:"模糊",literal:"字面"})[v.variant.method] || v.variant.method || "-"}`
+      + ` / 模式 ${({auto:"自动",shadow:"仅记录",recall:"撤回"})[v.variant.mode] || v.variant.mode || "未记录"}`
+      + ` / 命中 ${v.variant.count || 0}`
+    ]] : []),
+    ...(v.variant_note ? [["变体说明", v.variant_note]] : []),
     ...(v.usage && v.usage.total ? [[
       "Token",
       `输入 ${v.usage.input || 0} / 缓存 ${v.usage.cached || 0} / 输出 ${v.usage.output || 0} / 合计 ${v.usage.total || 0}`

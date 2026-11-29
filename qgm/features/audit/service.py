@@ -159,7 +159,8 @@ async def report_violation(host, event, parts):
             # 变体检测：只记「方法/强度/条数」，不记命中的具体词（沿用不展示词条的约定）
             "variant_hit": bool(variant),
             "variant": ({"method": variant["method"], "strength": variant["strength"],
-                         "count": variant["count"], "source": variant["source"]} if variant else None),
+                         "count": variant["count"], "source": variant["source"],
+                         "mode": variant.get("mode", "")} if variant else None),
             "variant_recalled": bool(result.get("variant_recalled")),
             "variant_note": result.get("variant_note", ""),
             # 待办状态：本群关掉待办时直接标 disabled，不进队列（记录本身照常留痕）

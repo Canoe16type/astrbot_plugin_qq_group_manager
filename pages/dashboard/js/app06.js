@@ -914,6 +914,13 @@ document.addEventListener('keydown',e=>{
         lines.push(["Token", `输入 ${u.input || 0} / 缓存 ${u.cached || 0} / 输出 ${u.output || 0} / 合计 ${u.total || 0}`]);
       }
       if (it.detail && it.detail.latency_ms) lines.push(["耗时", `${it.detail.latency_ms} ms`]);
+      if (it.detail && it.detail.variant && it.detail.variant.method) {
+        const vd = it.detail.variant;
+        const ch = ({pinyin:"拼音",confusable:"形近",abbr:"缩写",fuzzy:"模糊",literal:"字面"})[vd.method] || vd.method;
+        const mode = ({auto:"自动",shadow:"仅记录",recall:"撤回"})[vd.mode] || vd.mode || "未记录";
+        lines.push(["变体", `通道 ${ch} / 模式 ${mode} / 命中 ${vd.count || 0}`]);
+      }
+      if (it.detail && it.detail.variant_note) lines.push(["变体说明", it.detail.variant_note]);
       if (it.kind === "verdict" && !(it.detail && it.detail.usage && it.detail.usage.total)) {
         lines.push(["Token", "无数据（旧记录，或模型未返回 usage）"]);
       }

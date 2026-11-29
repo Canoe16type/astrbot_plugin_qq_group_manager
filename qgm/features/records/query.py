@@ -95,6 +95,9 @@ def _verdict_row(rec: dict) -> RecordRow:
             "usage": rec.get("usage") or {},
             "latency_ms": rec.get("latency_ms") or 0,
             "violation": bool(rec.get("violation")),
+            "variant": rec.get("variant") or {},
+            "variant_note": rec.get("variant_note") or "",
+            "variant_recalled": bool(rec.get("variant_recalled")),
         },
         legacy=not bool(target),
     )
