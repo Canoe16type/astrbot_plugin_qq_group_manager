@@ -343,6 +343,12 @@ document.querySelectorAll(".tab").forEach((btn) => {
 });
 
 // ---------------- 「记录」页内的子页签 ----------------
+document.querySelectorAll("[data-go-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tab = document.querySelector('.tab[data-tab="' + btn.dataset.goTab + '"]');
+    if (tab) tab.click();
+  });
+});
 document.querySelectorAll(".rec-tab[data-rec-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".rec-tab[data-rec-tab]").forEach((b) => b.classList.remove("active"));

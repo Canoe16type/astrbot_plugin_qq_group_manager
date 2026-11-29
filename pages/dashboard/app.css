@@ -1842,3 +1842,16 @@ body{
 #tab-status .gtag{font-size:9px;color:var(--acc);border:1px solid var(--acc);border-radius:4px;padding:0 3px;margin-left:4px}
 @media(max-width:1100px){#tab-status .card-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){#tab-status .card-grid{grid-template-columns:1fr}#tab-status .kpi-val{font-size:20px}}
+
+
+/* 概览快捷操作 */
+#tab-status .overview-quick{margin-bottom:10px}
+#tab-status .overview-quick .card-head{padding:10px 14px;background:var(--soft2);border-bottom:1px solid var(--line)}
+#tab-status .overview-quick h3{font-size:12px;margin:0}
+#tab-status .overview-quick .hint{font-size:9px;color:var(--dim)}
+#tab-status .quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;padding:10px 14px 12px}
+#tab-status .quick-grid button{display:flex;justify-content:space-between;align-items:center;gap:6px;text-align:left;background:var(--soft2);border:1px solid var(--line);border-radius:8px;padding:8px 9px;color:var(--ink2);font:inherit;font-size:10px;cursor:pointer}
+#tab-status .quick-grid button:hover{border-color:var(--acc);background:var(--acc-soft)}
+#tab-status .quick-grid button span{color:var(--mint-deep);font-size:9px;white-space:nowrap}
+@media(max-width:900px){#tab-status .quick-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:760px){#tab-status .quick-grid{grid-template-columns:1fr}}
