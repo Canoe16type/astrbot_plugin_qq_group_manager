@@ -712,18 +712,23 @@ function showVerdictDetail(v) {
   ];
   const wrap = document.createElement("div");
   wrap.id = "vd-modal";
-  wrap.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:24px";
-  wrap.innerHTML =
-    `<div style="background:var(--panel,#1b1b1f);color:var(--text,#eee);max-width:760px;width:100%;max-height:82vh;overflow:auto;border-radius:12px;padding:18px;line-height:1.7;box-shadow:0 12px 40px rgba(0,0,0,.4)">` +
-    `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">` +
-    `<b>判定详情 #${v.id}</b><button class="btn small" id="vd-close">关闭</button></div>` +
-    `<div>${rows.map(([k, val]) => `<div><span style="color:var(--sub,#999)">${k}：</span>${esc(val)}</div>`).join("")}</div>` +
-    `<div style="margin-top:12px;color:var(--sub,#999)">原文（${textLen} 字${v.text_truncated ? "，超出上限已截断" : ""}` +
-    `${v.images ? `｜含 ${v.images} 张图片（官方链接有时效，未存档）` : ""}）：</div>` +
-    `<pre style="white-space:pre-wrap;word-break:break-all;background:rgba(127,127,127,.14);padding:10px;border-radius:8px;margin:6px 0;font-size:12px">${esc(v.text || "（这条是旧版记录，当时只留了 200 字以内，且可能为空）")}</pre></div>`;
+  wrap.className = "vd-detail-mask";
+  const shortRows = rows.filter(([k]) => !["理由", "命中规则", "判定依据", "撤销", "变体说明"].includes(k));
+  const longRows = rows.filter(([k]) => ["理由", "命中规则", "判定依据", "撤销", "变体说明"].includes(k));
+  const field = ([k, val], wide = false) =>
+    `<div class="rec-detail-item${wide ? " wide" : ""}"><span>${esc(k)}</span><b>${esc(val)}</b></div>`;
+  const head = `<div class="rec-detail-head"><div><div class="rec-detail-kicker">JUDGEMENT DETAIL</div><h3>判定详情 <span>#${esc(v.id)}</span></h3></div><button class="rec-detail-close" id="vd-close" aria-label="关闭">×</button></div>`;
+  const grid = `<div class="rec-detail-grid">${shortRows.map((x) => field(x)).join("")}${longRows.map((x) => field(x, true)).join("")}</div>`;
+  const text = `<div class="rec-detail-section"><div class="rec-detail-label"><span>原文（${textLen} 字${v.text_truncated ? "，已截断" : ""}${v.images ? ` · 含 ${v.images} 张图片，未存档` : ""}）</span><button class="btn small" id="vd-copy">复制原文</button></div><pre class="rec-detail-content">${esc(v.text || "（这条是旧版记录，当时只留了 200 字以内，且可能为空）")}</pre></div>`;
+  wrap.innerHTML = `<div class="rec-detail-box"><div class="rec-detail-body">${head}${grid}${text}</div></div>`;
   wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
   document.body.appendChild(wrap);
   document.getElementById("vd-close").onclick = () => wrap.remove();
+  const copy = document.getElementById("vd-copy");
+  if (copy) copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(v.text || ""); showToast("原文已复制"); }
+    catch (e) { showToast("复制失败，请手动选择"); }
+  };
 }
 
 /* 导出判定记录：服务端筛选，前端拼 CSV（带 BOM，Excel 打开不乱码） */

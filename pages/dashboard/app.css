@@ -1933,3 +1933,19 @@ body{
 .mod-head .page-mascot{position:static!important;transform:none!important;margin-left:auto;max-width:230px!important;flex:0 1 230px}
 .mod-head{flex-wrap:wrap;gap:8px}
 @media(max-width:760px){.rec-detail-grid{grid-template-columns:1fr}.mod-head .page-mascot{display:none!important}}
+
+
+/* 判定详情：群规审核弹窗 */
+.vd-detail-mask{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(8,20,35,.45);backdrop-filter:blur(3px)}
+.rec-detail-box{width:min(640px,94vw)!important;max-height:84vh;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh2);padding:18px 20px 16px!important}
+.rec-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:10px}
+.rec-detail-kicker{font-size:9px;letter-spacing:.18em;color:var(--acc);font-weight:700;margin-bottom:4px}
+.rec-detail-head h3{font-size:17px;margin:0;color:var(--tx)}.rec-detail-head h3 span{font:500 11px var(--mono);color:var(--dim)}
+.rec-detail-close{width:28px;height:28px;border:1px solid var(--line);background:var(--soft2);color:var(--dim);border-radius:7px;font-size:16px;line-height:1;cursor:pointer}
+.rec-detail-grid{grid-template-columns:1fr 1fr}
+.rec-detail-item.wide{grid-column:1/-1}
+.rec-detail-item{border-bottom:0;background:var(--soft2);border:1px solid var(--line);border-radius:7px;padding:7px 8px}
+.rec-detail-item span{margin-bottom:2px}.rec-detail-item b{font-size:10px}
+.rec-detail-section{margin-top:10px}.rec-detail-label{font-size:10px}
+.rec-detail-content{max-height:24vh;font-size:11px;background:var(--ice2)}
+@media(max-width:760px){.rec-detail-box{padding:14px!important}.rec-detail-grid{grid-template-columns:1fr}.vd-detail-mask{padding:10px}}
