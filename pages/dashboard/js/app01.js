@@ -411,8 +411,11 @@ async function loadStatus() {
   try {
   const pv = $("pluginVersion");
   if (pv && s.version) pv.textContent = s.version;
-  $("pollStatus").textContent = s.poll_running ? "轮询运行中" : "轮询未启动";
-  $("pollStatus").style.color = s.poll_running ? "var(--green)" : "var(--orange)";
+  const ps = $("pollStatus");
+  if (ps) {
+    ps.textContent = s.poll_running ? "轮询运行中" : "轮询未启动";
+    ps.style.color = s.poll_running ? "var(--green)" : "var(--orange)";
+  }
 
   const plats = s.platforms || [];
   const groups = s.known_groups || [];
