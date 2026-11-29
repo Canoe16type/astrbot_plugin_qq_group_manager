@@ -549,7 +549,8 @@ async def web_mod_verdicts_clear(host):
             return json_response({"ok": False, "error": "group_required"}, status_code=400)
         host._bind_log_group(str(g or ""))
         removed = host.mod.clear_verdicts(g)
-        host.logger.info(f"WebUI 清空判定记录：{removed} 条（{'群 ' + g if g else '全部群'}）")
+        variant_stats.clear(host, g)
+        host.logger.info(f"WebUI 清空判定记录及变体统计：{removed} 条（{'群 ' + g if g else '全部群'}）")
         return json_response({"ok": True, "cleared": removed, "group": g,
                               "message": f"已清空 {removed} 条判定记录"})
 

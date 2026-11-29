@@ -59,6 +59,19 @@ def bump(host, group: str, channel: str, key: str) -> None:
         return
 
 
+def clear(host, group: str = "") -> None:
+    """清空指定群或全部群的变体统计；清空判定记录时同步调用。"""
+    try:
+        data = _load(host)
+        if group:
+            data["groups"].pop(str(group), None)
+        else:
+            data["groups"] = {}
+        storage.write_json_atomic(str(_path(host)), data)
+    except Exception:
+        return
+
+
 def summary(host, group: str = "") -> dict:
     data = _load(host)
     groups = data.get("groups") or {}

@@ -83,6 +83,8 @@ async def web_records_clear(host):
     removed = {}
     if kind in ("", "verdict"):
         removed["verdict"] = host.mod.clear_verdicts(group)
+        from ..lexicon import variant_stats
+        variant_stats.clear(host, group)
     if kind in ("", "mute"):
         n = 0
         if group:

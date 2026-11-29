@@ -27,6 +27,8 @@ class VariantStatsTest(unittest.TestCase):
             self.assertEqual(rows["pinyin"]["hits"], 1)
             self.assertEqual(rows["pinyin"]["shadow"], 1)
             self.assertEqual(rows["abbr"]["hits"], 1)
+            variant_stats.clear(host, "g1")
+            self.assertEqual(variant_stats.summary(host, "g1")["scans"], 0)
 
 
 if __name__ == "__main__":
