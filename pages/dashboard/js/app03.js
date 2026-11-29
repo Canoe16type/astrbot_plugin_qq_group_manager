@@ -416,7 +416,7 @@ function renderVariantStats(vs) {
   }
   rowsEl.innerHTML = "";
   if (!channels.length) {
-    rowsEl.innerHTML = '<tr><td colspan="5" style="color:var(--sub)">暂无统计（还没有变体命中）</td></tr>';
+    rowsEl.innerHTML = `<tr><td colspan="5">${emptyBox("search", "还没有变体命中。shadow 数据会在这里累积。")}</td></tr>`;
     return;
   }
   channels.forEach((c) => {
@@ -433,7 +433,7 @@ function renderVariantStats(vs) {
 async function loadRecords() {
   const rows = $("verdict-rows");
   if (!current) {
-    rows.innerHTML = '<tr><td colspan="10" style="color:var(--sub)">先在左侧选择要查看的群</td></tr>';
+    rows.innerHTML = `<tr><td colspan="10">${emptyBox("groups", "先在左侧选择一个群。选中后，这里会显示该群的判定记录。")}</td></tr>`;
     const vr = $("variantStatsRows");
     if (vr) vr.innerHTML = '<tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr>';
     return;
@@ -504,7 +504,7 @@ async function loadRecords() {
     if (rv) rv.onclick = (e) => { e.stopPropagation(); revokeVerdict(v); };
     rows.appendChild(tr);
   });
-  if (!(res.items || []).length) rows.innerHTML = '<tr><td colspan="10" style="color:var(--sub)">暂无记录</td></tr>';
+  if (!(res.items || []).length) rows.innerHTML = `<tr><td colspan="10">${emptyBox("search", "还没有判定记录。成员引用消息发 /群管 举报 后，记录会出现在这里。")}</td></tr>`;
 }
 
 /* ---------------- 待办（半自动：机器筛、人确认） ---------------- */

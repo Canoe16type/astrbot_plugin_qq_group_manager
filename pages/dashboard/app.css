@@ -1156,3 +1156,32 @@ body{
   .rec-usage-tbl th,.rec-usage-tbl td{padding:7px 6px;font-size:10px}
   #mod-pane-verdicts .tbl{min-width:0}
 }
+
+
+/* 反馈层：空状态 / Toast / 弹窗 / 移动端安全区 */
+.empty{
+  padding:26px 18px;margin:8px 0;border:1px dashed var(--line);border-radius:12px;
+  background:linear-gradient(180deg,var(--soft2),var(--pan));color:var(--dim);
+  line-height:1.7;font-size:12px;
+}
+.empty .eico{display:block;margin:0 auto 8px;color:var(--acc);opacity:.9}
+.toast{
+  background:var(--rail-bg);color:#eafaff;border:1px solid rgba(91,215,208,.28);
+  box-shadow:0 12px 30px rgba(8,25,45,.22);border-radius:10px;padding:10px 14px;
+  font-size:12px;letter-spacing:.01em;
+}
+.toast.on{transform:translateX(-50%) translateY(0)}
+.modal-mask{background:rgba(8,20,35,.32);backdrop-filter:blur(3px)}
+.modal-box{width:min(420px,94vw);padding:18px 18px 16px;border:1px solid var(--line);box-shadow:var(--sh2);background:var(--pan);border-radius:14px}
+.modal-title{font-size:15px;color:var(--tx);display:flex;align-items:center;gap:8px}
+.modal-msg{font-size:12px;color:var(--dim);line-height:1.75}
+.modal-btns .btn{border-radius:8px;padding:7px 12px;font-size:11px}
+.modal-btns .btn.danger,.modal-btns .btn.confirm{background:var(--rail-bg);border-color:var(--rail-bg);color:#fff}
+.modal-btns .btn.danger{background:transparent;border-color:var(--danger-line);color:var(--bad)}
+::selection{background:rgba(91,215,208,.25)}
+@media(max-width:760px){
+  .rail{padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .main{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(78px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px)}
+  .empty{margin:6px;padding:20px 14px}
+}
