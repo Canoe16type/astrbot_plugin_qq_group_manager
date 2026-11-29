@@ -861,14 +861,19 @@ document.addEventListener('keydown',e=>{
   function fmtRow(r) {
     const target = r.target_name || (r.target_id ? r.target_id.slice(-6) : "-");
     const result = r.result || (r.ok ? "成功" : "失败");
+    const kindMap = { verdict: "判定", mute: "禁言", recall: "撤回", kick: "踢人" };
+    const kind = kindMap[r.kind] || (ACTION[r.action] || r.action || "记录");
+    const bad = r.kind === "verdict" || r.kind === "kick" || result.includes("失败") || result.includes("未执行");
+    const statusClass = bad ? "bad" : (r.kind === "recall" ? "ice" : "ok");
     return `<tr data-rec-id="${esc(r.display_id)}">
       <td><code>${esc(r.display_id)}</code></td>
       <td class="nowrap">${esc(r.time_text || "-")}</td>
+      <td><span class="badge ${statusClass}">${esc(kind)}</span></td>
       <td title="${esc(target)}">${esc(target)}</td>
-      <td>${esc(ACTION[r.action] || r.action)}</td>
-      <td>${esc(result)}</td>
       <td title="${esc(r.reason || "")}">${esc((r.reason || "-").slice(0, 36))}</td>
       <td title="${esc(r.actor_name || "")}">${esc(r.actor_name || "-")}</td>
+      <td><span class="badge ${result.includes("失败") || result.includes("未执行") ? "warn" : "ok"}">${esc(result)}</span></td>
+      <td><a href="#" class="row-link" data-rec-detail="${esc(r.display_id)}">详情</a></td>
     </tr>`;
   }
   function renderRecordExtras(r) {
@@ -894,7 +899,7 @@ document.addEventListener('keydown',e=>{
     const list = rows;
     box.innerHTML = list.length
       ? list.map(fmtRow).join("")
-      : `<tr><td colspan="7"><div class="empty"><span>没有找到记录</span></div></td></tr>`;
+      : `<tr><td colspan="8"><div class="empty"><span>没有找到记录</span></div></td></tr>`;
     const count = $("recCount");
     if (count) count.textContent = `共 ${total} 条 · 仅记录本插件执行的操作；其他管理员的撤回/禁言不在此列。`;
     const info = $("recPageInfo");
@@ -907,7 +912,7 @@ document.addEventListener('keydown',e=>{
   async function load() {
     const box = $("recRows");
     const seq = ++loadSeq;
-    if (box) box.innerHTML = `<tr><td colspan="7"><div class="empty"><span>加载中…</span></div></td></tr>`;
+    if (box) box.innerHTML = `<tr><td colspan="8"><div class="empty"><span>加载中…</span></div></td></tr>`;
     try {
       fillGroupSelect("recFilterGroup", "全部群");
       const params = { limit: 50, page };
@@ -926,7 +931,7 @@ document.addEventListener('keydown',e=>{
       renderRecordExtras(r);
       render();
     } catch (e) {
-      if (box) box.innerHTML = `<tr><td colspan="7"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;
+      if (box) box.innerHTML = `<tr><td colspan="8"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;
     }
   }
   async function openDetail(id) {
@@ -1028,6 +1033,11 @@ document.addEventListener('keydown',e=>{
   if ($("btnRecNext")) $("btnRecNext").addEventListener("click", () => {
     if (page * 50 < total) { page++; load(); }
   });
+  document.querySelectorAll(".rec-tab[data-rec-kind]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".rec-tab[data-rec-kind]").forEach((x) => x.classList.toggle("active", x === b));
+    const sel = $("recFilterKind");
+    if (sel) { sel.value = b.dataset.recKind || ""; page = 1; load(); }
+  }));
   if ($("recRows")) $("recRows").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-rec-id]");
     if (tr) openDetail(tr.dataset.recId);
