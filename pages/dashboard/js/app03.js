@@ -42,6 +42,7 @@ const SEVERITIES = [["low", "低"], ["medium", "中"], ["high", "高"]];
 
 let bots = [];
 let current = "";
+let lastStats = {};
 let detail = null;
 
 const $ = (id) => document.getElementById(id);
@@ -83,6 +84,17 @@ function ts2str(ts) {
   const d = new Date(ts * 1000);
   const p = (x) => String(x).padStart(2, "0");
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function ts2csv(ts) {
+  if (!ts) return "-";
+  const d = new Date(ts * 1000);
+  const p = (x) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function dateStamp() {
+  const d = new Date();
+  const p = (x) => String(x).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /* ---------------- 群列表 ---------------- */
@@ -441,6 +453,11 @@ async function loadRecords() {
   set("vdConfirmed", ds.confirmed || 0);
   set("vdExecuted", ds.executed || 0);
   set("vdCalls", ds.calls || 0);
+  const total = res.total_summary || {};
+  set("vdTotalJudged", total.judged || 0);
+  set("vdTotalConfirmed", total.confirmed || 0);
+  set("vdTotalExecuted", total.executed || 0);
+  set("vdTotalCalls", total.calls || 0);
   set("vdInput", ds.input || 0);
   set("vdCached", ds.cached || 0);
   set("vdOutput", ds.output || 0);
@@ -448,11 +465,14 @@ async function loadRecords() {
   set("vdLatency", `${ds.avg_latency_ms || 0}ms`);
   const vu = $("verdictUsage");
   if (vu) vu.title = ds.calls ? "" : "今日暂无模型 usage 数据（旧记录或模型未返回）";
+  let vstats = null;
   try {
-    renderVariantStats(await bridge.apiGet("mod/variant/stats", { group: current }));
+    vstats = await bridge.apiGet("mod/variant/stats", { group: current });
+    renderVariantStats(vstats);
   } catch (e) {
     renderVariantStats(null);
   }
+  lastStats = { group: current, day: ds, total, usage: res.usage_summary || {}, variant: vstats || {} };
   rows.innerHTML = "";
   (res.items || []).forEach((v) => {
     const tr = document.createElement("tr");
@@ -718,13 +738,13 @@ async function exportVerdicts() {
     if (!items.length) return showToast("没有可导出的记录");
     const dim = (detail && detail.dim_names) || DIM_LABELS;
     const cats = (detail && detail.cat_names) || CAT_LABELS;
-    const head = ["时间", "群", "消息ID", "来源", "对象", "原文", "原文总长", "是否截断", "图片数",
+    const head = ["时间（本地）", "群", "消息ID", "来源", "对象", "原文", "原文总长", "是否截断", "图片数",
       "维度", "类型", "是否违规", "严重度", "置信度", "理由", "命中规则",
       "动作", "已执行", "试运行", "模型", "缓存命中", "人工标注", "标注备注"];
     const lines = [head.join(",")];
     items.forEach((v) => {
       lines.push([
-        ts2str(v.created_at), v.group, v.msg_id, v.reporter === "auto_scan" ? "自动巡检" : v.reporter,
+        ts2csv(v.created_at), v.group, v.msg_id, v.reporter === "auto_scan" ? "自动巡检" : v.reporter,
         v.target_name || v.target, v.text, v.text_len != null ? v.text_len : (v.text || "").length,
         v.text_truncated ? "是" : "否", v.images || 0,
         dim[v.basis] || v.basis, v.violation ? (cats[v.category] || v.category || "违规") : "未违规",
@@ -735,7 +755,7 @@ async function exportVerdicts() {
         v.feedback_note || "",
       ].map(csvCell).join(","));
     });
-    const stamp = new Date().toISOString().slice(0, 10);
+    const stamp = dateStamp();
     const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -749,6 +769,39 @@ async function exportVerdicts() {
     toast("导出失败：" + e.message, true);
   }
 }
+function exportVerdictStats() {
+  const s = lastStats;
+  if (!s.group) return showToast("先选择群并刷新统计");
+  const day = s.day || {}, total = s.total || {}, usage = s.usage || {}, vs = s.variant || {};
+  const lines = [];
+  const row = (a) => lines.push(a.map(csvCell).join(","));
+  row(["QQ官机群管判定统计", ts2csv(Date.now() / 1000)]);
+  row(["群", s.group]);
+  row([]);
+  row(["指标", "今日", "累计"]);
+  row(["判定", day.judged || 0, total.judged || 0]);
+  row(["违规", day.confirmed || 0, total.confirmed || 0]);
+  row(["处罚", day.executed || 0, total.executed || 0]);
+  row(["模型调用", day.calls || 0, total.calls || 0]);
+  row(["输入 Token", day.input || 0, usage.input || 0]);
+  row(["缓存 Token", day.cached || 0, usage.cached || 0]);
+  row(["输出 Token", day.output || 0, usage.output || 0]);
+  row(["缓存命中率", `${Math.round((day.cache_rate || 0) * 100)}%`, `${Math.round((usage.cache_rate || 0) * 100)}%`]);
+  row(["平均耗时", `${day.avg_latency_ms || 0}ms`, `${usage.avg_latency_ms || 0}ms`]);
+  row([]);
+  row(["变体通道", "命中", "shadow", "撤回", "撤回失败"]);
+  (vs.channels || []).forEach((c) => row([c.channel, c.hits || 0, c.shadow || 0, c.recall || 0, c.recall_failed || 0]));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `qqgm-stats-${String(s.group).slice(-6)}-${dateStamp()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  showToast("已导出统计 CSV");
+}
+const btnVerdictStatsExport = document.getElementById("btnVerdictStatsExport");
+if (btnVerdictStatsExport) btnVerdictStatsExport.addEventListener("click", exportVerdictStats);
+
 const btnVerdictExport = document.getElementById("btnVerdictExport");
 if (btnVerdictExport) btnVerdictExport.addEventListener("click", exportVerdicts);
 

@@ -287,9 +287,9 @@ def day_start(ts: float | None = None) -> float:
     return time.mktime((now.tm_year, now.tm_mon, now.tm_mday, 0, 0, 0, 0, 0, -1))
 
 
-def verdict_day_stats(host, group: str = "") -> dict:
-    """当前群今日判定/违规/处罚与 usage 汇总。"""
-    rows = _filtered(host, group, ["verdict"], "", "", day_start())
+def verdict_stats(host, group: str = "", since: float = 0.0) -> dict:
+    """当前群指定时间后的判定/违规/处罚与 usage 汇总。"""
+    rows = _filtered(host, group, ["verdict"], "", "", since)
     judged = len(rows)
     confirmed = sum(1 for r in rows if (r.detail or {}).get("violation"))
     executed = sum(1 for r in rows if r.result == "已执行")
@@ -316,6 +316,10 @@ def verdict_day_stats(host, group: str = "") -> dict:
         "cache_rate": round(cached_tokens / prompt, 3) if prompt else 0.0,
         "avg_latency_ms": round(latency / calls) if calls else 0,
     }
+
+
+def verdict_day_stats(host, group: str = "") -> dict:
+    return verdict_stats(host, group, day_start())
 
 
 def usage_summary(host, group: str = "", kinds: Optional[Iterable[str]] = None,
