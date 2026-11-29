@@ -1635,3 +1635,27 @@ body{
  #tab-approval .verdict-actions{margin:0}
  #tab-approval .appr-form{grid-template-columns:1fr}
 }
+
+
+/* 成员档案 */
+#tab-members .mem-kpis{margin:8px 0 10px}
+#tab-members .mem-toolbar{margin:0 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--pan)}
+#tab-members .mem-toolbar .select{width:auto;min-width:120px;max-width:190px;font-size:10px;padding:6px 8px}
+#tab-members .mem-toolbar .input{flex:1;min-width:180px;font-size:10px;padding:6px 8px}
+#tab-members .mem-toolbar .btn{font-size:10px;padding:6px 8px}
+#tab-members .mem-toolbar .hint{font-size:10px;white-space:nowrap}
+#tab-members #memStats{font-size:10px;color:var(--dim);padding:0 2px 8px}
+#tab-members .card{border-radius:12px}
+#tab-members .group-table{min-width:760px}
+#tab-members .group-table th{background:var(--soft2);color:var(--dim);font-size:10px;padding:9px 10px;border-bottom:1px solid var(--line)}
+#tab-members .group-table td{font-size:11px;padding:10px;border-bottom:1px solid var(--line)}
+#tab-members .group-table tbody tr:hover{background:var(--hover)}
+#tab-members .card-head{padding:11px 14px}
+#tab-members .log-controls .btn{margin:0}
+@media(max-width:760px){
+ #tab-members .mem-kpis{grid-template-columns:repeat(2,1fr)}
+ #tab-members .mem-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+ #tab-members .mem-toolbar .input{grid-column:1/-1;width:100%}
+ #tab-members .mem-toolbar .btn{width:100%}
+ #tab-members .mem-toolbar .hint{display:none}
+}

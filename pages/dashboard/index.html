@@ -294,11 +294,19 @@
 
  <section id="tab-members" class="panel">
  <div class="page-head">
+ <div class="eyebrow">MEMBER ARCHIVE</div>
  <h2> 成员档案</h2>
  <p>官方事件只有 <code>member_openid</code>，档案负责保存昵称/备注，并统计入群、退群次数；退群通知和多次退群文案从这里取名字与次数。</p>
  </div>
 
- <div class="log-controls">
+ <div class="stat-strip mem-kpis">
+  <div class="stat-cell"><span>档案数</span><b id="mem-kpi-total">0</b></div>
+  <div class="stat-cell"><span>在群</span><b id="mem-kpi-active">0</b></div>
+  <div class="stat-cell"><span>已退群</span><b id="mem-kpi-left">0</b></div>
+  <div class="stat-cell"><span>已命名</span><b id="mem-kpi-named">0</b></div>
+ </div>
+
+ <div class="log-controls mem-toolbar">
  <span class="hint">群</span>
  <select id="memGroup" class="select"><option value="">选择群…</option></select>
  <span class="hint">状态</span>

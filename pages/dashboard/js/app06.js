@@ -210,8 +210,10 @@ document.addEventListener('keydown',e=>{
   function renderStats(st) {
     if (!st) { $("memStats").textContent = ""; return; }
     $("memStats").innerHTML =
-      `共 <b>${st.total}</b> 条档案 · 在群 <b>${st.active}</b> · 已退 <b>${st.left}</b> · ` +
-      `已命名 <b>${st.named}</b> / 未命名 <b>${st.unnamed}</b> · 累计发言 <b>${st.messages}</b> 条`;
+      `累计发言 <b>${st.messages}</b> 条 · 未命名 <b>${st.unnamed}</b>`;
+    const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v ?? 0); };
+    set("mem-kpi-total", st.total); set("mem-kpi-active", st.active);
+    set("mem-kpi-left", st.left); set("mem-kpi-named", st.named);
   }
 
   async function load() {
