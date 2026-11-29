@@ -1572,3 +1572,16 @@ body{
  #tab-ops .verdict-lower{grid-template-columns:1fr}
  #tab-ops .row-item{align-items:flex-start;flex-direction:column}
 }
+
+
+/* 群管筛选栏：群选择器固定宽度，提示占据剩余空间 */
+#tab-ops .verdict-toolbar .verdict-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#tab-ops #opsGroup{width:220px!important;flex:0 0 220px!important;max-width:220px!important;font-size:11px;padding:7px 9px}
+#tab-ops #opsScopeHint{flex:1 1 160px;min-width:100px}
+#tab-ops .verdict-toolbar .btn{white-space:nowrap}
+@media(max-width:760px){
+  #tab-ops #opsGroup{width:100%!important;flex:1 0 100%!important;max-width:none!important}
+  #tab-ops #opsScopeHint{flex:1 0 100%;min-width:0}
+  #tab-ops .verdict-toolbar .verdict-actions{gap:6px}
+  #tab-ops .verdict-toolbar .btn{flex:1 1 30%}
+}
