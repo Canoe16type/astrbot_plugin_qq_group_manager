@@ -1,6 +1,12 @@
 const SET_ICONS = {
-  basic: "🧩", admin: "🛡️", recall: "♻️", approval: "🚪",
-  moderation: "📋", templates: "💬", member_event: "👋", log: "📜",
+  basic: '<svg class="ico s"><use href="#i-settings"/></svg>',
+  admin: '<svg class="ico s"><use href="#i-shield"/></svg>',
+  recall: '<svg class="ico s"><use href="#i-recall"/></svg>',
+  approval: '<svg class="ico s"><use href="#i-door"/></svg>',
+  moderation: '<svg class="ico s"><use href="#i-review"/></svg>',
+  templates: '<svg class="ico s"><use href="#i-book"/></svg>',
+  member_event: '<svg class="ico s"><use href="#i-groups"/></svg>',
+  log: '<svg class="ico s"><use href="#i-logs"/></svg>',
 };
 const setState = {
   sub: "general", // 子页签：general=常规设置 / templates=消息模板
