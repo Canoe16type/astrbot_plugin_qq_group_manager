@@ -1450,3 +1450,23 @@ body{
   #setSaveBar{position:static;display:none!important}
   #setSaveBar.show{display:flex!important;flex-wrap:wrap}
 }
+
+
+/* 消息模板：模板项左右两列 */
+#setGroups .set-group[data-group="templates"] .set-group-body{padding:0 12px 10px}
+#setGroups .set-group[data-group="templates"] .set-sub-details{border-bottom:1px solid var(--line);padding:4px 0}
+#setGroups .set-group[data-group="templates"] .set-sub-details:last-child{border-bottom:0}
+#setGroups .set-group[data-group="templates"] .set-subtitle{font-size:10px;color:var(--acc);padding:7px 2px;cursor:pointer;font-weight:600}
+#setGroups .set-group[data-group="templates"] .set-items{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:2px 0 8px;
+}
+#setGroups .set-group[data-group="templates"] .set-item{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:var(--soft2);
+}
+#setGroups .set-group[data-group="templates"] .set-item .set-label{font-size:10px}
+#setGroups .set-group[data-group="templates"] .set-item .set-hint{font-size:9px}
+#setGroups .set-group[data-group="templates"] .set-item .tpl-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){
+  #setGroups .set-group[data-group="templates"] .set-items{grid-template-columns:1fr}
+}
