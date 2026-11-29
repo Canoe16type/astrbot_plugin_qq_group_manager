@@ -1588,7 +1588,7 @@ body{
 
 
 /* 群管工具栏：左筛选，右刷新 */
-#tab-ops .verdict-toolbar.ops-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+#tab-ops .verdict-toolbar.ops-toolbar{display:flex!important;flex-direction:row!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 #tab-ops .ops-toolbar .ops-filter{display:flex;align-items:center;gap:7px;flex:1 1 300px;min-width:250px}
 #tab-ops .ops-toolbar .ops-filter .hint{font-size:10px;color:var(--dim);white-space:nowrap}
 #tab-ops .ops-toolbar #opsGroup{width:220px!important;flex:0 0 220px!important;max-width:220px!important}
