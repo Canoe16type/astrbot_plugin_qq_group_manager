@@ -1769,3 +1769,25 @@ body{
  #tab-logs .log-list{min-height:320px;max-height:520px;font-size:10px}
  #tab-logs .log-line{display:grid;grid-template-columns:58px 54px 1fr;gap:6px;white-space:normal}
 }
+
+
+/* 日志页 KPI / 副卡 */
+#tab-logs .log-kpis{margin:8px 0 10px}
+#tab-logs .log-kpis .stat-cell b{font-size:19px}
+#tab-logs .logs-lower{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#tab-logs .log-mini{padding:13px 14px;margin:0;border-radius:12px;display:block}
+#tab-logs .log-mini h3{font-size:13px;margin:0 0 3px;color:var(--tx)}
+#tab-logs .log-mini p{font-size:10px;color:var(--dim);margin:0 0 8px}
+#tab-logs .mini-list{display:grid;gap:0}
+#tab-logs .mini-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:10px}
+#tab-logs .mini-row:last-child{border-bottom:0}
+#tab-logs .mini-row small{display:block;color:var(--dim);font-size:9px;margin-top:2px}
+@media(max-width:760px){#tab-logs .log-kpis{grid-template-columns:repeat(2,1fr)}#tab-logs .logs-lower{grid-template-columns:1fr}}
+
+
+/* 日志行三列 */
+#tab-logs .log-line{display:grid;grid-template-columns:64px 58px 1fr;gap:8px;align-items:start}
+#tab-logs .log-line .lt{color:var(--dim)}
+#tab-logs .log-line .lv{font-weight:700;font-size:10px;letter-spacing:.02em}
+#tab-logs .log-line .msg{color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
+@media(max-width:760px){#tab-logs .log-line{grid-template-columns:56px 52px 1fr;gap:6px;white-space:normal}}

@@ -836,6 +836,12 @@ A1B2C3D4E5F6...  , 小红"></textarea>
   <h2>运行日志</h2>
   <p>按级别和关键字查看插件运行情况；日志保存在本机插件数据目录。</p>
  </div>
+ <div class="stat-strip log-kpis">
+  <div class="stat-cell"><span>当前缓冲</span><b id="log-kpi-total">0</b></div>
+  <div class="stat-cell"><span>INFO</span><b id="log-kpi-info">0</b></div>
+  <div class="stat-cell"><span>WARN</span><b id="log-kpi-warn">0</b></div>
+  <div class="stat-cell"><span>ERROR</span><b id="log-kpi-error">0</b></div>
+ </div>
  <div class="card">
  <div class="card-head">
  <h3> 插件运行日志 <span class="hint" id="logFileHint"></span></h3>
@@ -856,6 +862,10 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <span class="pill" id="sseState">实时流: 未连接</span>
  </div>
  <div id="logList" class="log-list"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-logs"/></svg><span>暂无日志</span></div></div>
+ </div>
+ <div class="logs-lower">
+  <section class="card log-mini"><h3>日志级别</h3><p>排障优先看 WARN 和 ERROR。</p><div class="mini-list"><div class="mini-row"><span>INFO<small>正常操作与状态变化</small></span><span class="badge ok">信息</span></div><div class="mini-row"><span>WARN<small>可恢复异常、权限不足</small></span><span class="badge warn">警告</span></div><div class="mini-row"><span>ERROR<small>接口失败、异常堆栈</small></span><span class="badge bad">错误</span></div></div></section>
+  <section class="card log-mini"><h3>最近错误</h3><p>从当前日志缓冲中取最近 ERROR。</p><div id="logRecentErrors" class="mini-list"><div class="empty" style="margin:0;padding:12px"><span>暂无错误</span></div></div></section>
  </div>
  </section>
 

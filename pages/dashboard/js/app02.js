@@ -92,6 +92,24 @@ function renderLogs() {
   if ($("logAutoScroll").checked) {
     box.scrollTop = box.scrollHeight;
   }
+  renderLogExtras(items);
+}
+
+function renderLogExtras(items) {
+  const all = items || [];
+  const count = (lv) => all.filter((e) => String(e.level).toUpperCase() === lv).length;
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v); };
+  set("log-kpi-total", all.length);
+  set("log-kpi-info", count("INFO"));
+  set("log-kpi-warn", count("WARNING") + count("WARN"));
+  set("log-kpi-error", count("ERROR"));
+  const box = $("logRecentErrors");
+  if (box) {
+    const errs = all.filter((e) => String(e.level).toUpperCase() === "ERROR").slice(-3).reverse();
+    box.innerHTML = errs.length
+      ? errs.map((e) => `<div class="mini-row"><span>${esc(String(e.msg).slice(0, 80))}<small>${esc(fmtTime(e.ts))}</small></span><span class="badge bad">ERROR</span></div>`).join("")
+      : '<div class="empty" style="margin:0;padding:12px"><span>暂无错误</span></div>';
+  }
 }
 
 function fmtBytes(b) {
