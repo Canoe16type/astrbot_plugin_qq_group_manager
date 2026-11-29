@@ -1749,3 +1749,23 @@ body{
 
 /* records-lower 的内层卡片不能继承页面级 .panel{display:none} */
 #tab-records .records-lower > .panel{display:block!important}
+
+
+/* 日志页 */
+#tab-logs .page-head{margin-bottom:10px}
+#tab-logs .card{border-radius:12px}
+#tab-logs .card-head{padding:11px 14px}
+#tab-logs .card-head h3{font-size:13px}
+#tab-logs .log-controls .select,#tab-logs .log-controls .input{font-size:11px;padding:6px 8px;background:var(--soft2);border:1px solid var(--line);border-radius:7px;color:var(--ink2)}
+#tab-logs .log-toolbar{background:var(--soft2);padding:7px 13px}
+#tab-logs .log-toolbar .pill{font-size:10px}
+#tab-logs .log-list{min-height:380px;max-height:620px;font-size:11px;background:var(--ice2)}
+#tab-logs .log-line{padding:8px 13px;line-height:1.55}
+#tab-logs .log-line .lv{min-width:58px}
+#tab-logs .log-list .empty{min-height:360px;display:flex;align-items:center;justify-content:center;gap:7px}
+@media(max-width:760px){
+ #tab-logs .log-controls{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;margin-top:8px}
+ #tab-logs .log-controls .input{grid-column:1/-1;width:100%}
+ #tab-logs .log-list{min-height:320px;max-height:520px;font-size:10px}
+ #tab-logs .log-line{display:grid;grid-template-columns:58px 54px 1fr;gap:6px;white-space:normal}
+}
