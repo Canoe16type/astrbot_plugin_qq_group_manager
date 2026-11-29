@@ -270,7 +270,6 @@ data/plugin_data/astrbot_plugin_qq_group_manager/
 
 - **[详细手册 docs/GUIDE.md](docs/GUIDE.md)**
 - **[CHANGELOG.md](CHANGELOG.md)**
-- **[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)**
 - **[SUPPORT.md](SUPPORT.md) / [SECURITY.md](SECURITY.md)**
 
 ## 反馈

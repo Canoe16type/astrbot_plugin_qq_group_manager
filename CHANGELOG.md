@@ -44,7 +44,6 @@
 
 ### 文档
 
-- 新增 `docs/RELEASE_CHECKLIST.md`
 - README / GUIDE / 版本号统一到 1.12.0
 
 ## 1.11.0（2026-11-29）
