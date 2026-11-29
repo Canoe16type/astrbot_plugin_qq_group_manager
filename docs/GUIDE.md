@@ -3,7 +3,7 @@
 
 # QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
-> 当前版本：1.12.0
+> 当前版本：1.13.0
 
 > **免责**
 >
@@ -1540,7 +1540,7 @@ intent `1<<24`（GROUP_MEMBER_EVENT），插件通过运行时注入 `member_eve
 | 更新记录 | [CHANGELOG](../CHANGELOG.md) |
 | 开发工具（自检/基准/构建/预览） | [devtools 仓库](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools)（非插件本体，不装进 AstrBot） |
 
-当前版本 **1.12.0**：变体统计、判定页累计统计、CSV/时间/API 加固；群昵称需要 AstrBot 4.30.0+。
+当前版本 **1.13.0（RC）**：面板视觉与信息架构重构；群昵称需要 AstrBot 4.30.0+。
 
 ## 版本记录
 
