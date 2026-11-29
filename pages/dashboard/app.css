@@ -1855,3 +1855,11 @@ body{
 #tab-status .quick-grid button span{color:var(--mint-deep);font-size:9px;white-space:nowrap}
 @media(max-width:900px){#tab-status .quick-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){#tab-status .quick-grid{grid-template-columns:1fr}}
+
+
+/* 概览品牌位 */
+#tab-status .overview-mascot{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--soft2);width:max-content;max-width:100%}
+#tab-status .overview-mascot img{width:38px;height:38px;border-radius:9px;object-fit:cover;border:1px solid var(--line)}
+#tab-status .overview-mascot span{font-size:10px;color:var(--dim);line-height:1.55}
+#tab-status .overview-mascot b{display:block;color:var(--ink);font-size:11px;margin-bottom:2px}
+@media(max-width:760px){#tab-status .overview-mascot{width:100%}}
