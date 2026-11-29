@@ -282,6 +282,51 @@ def query_page(host, group: str = "", kinds: Optional[Iterable[str]] = None,
     return rows[start:start + per_page], total
 
 
+def record_summary(host, group: str = "", target_text: str = "", since: float = 0.0) -> dict:
+    """一次扫描同时得到类型计数与今日/累计模型用量。"""
+    rows = _filtered(host, group, None, "", target_text, 0)
+    counts = {k: 0 for k in KINDS}
+    counts["total"] = 0
+    day = day_start()
+    today_counts = {k: 0 for k in KINDS}
+    today_counts["total"] = 0
+    totals = {"calls": 0, "input": 0, "cached": 0, "output": 0, "latency": 0}
+    todays = {"calls": 0, "input": 0, "cached": 0, "output": 0, "latency": 0}
+    for row in rows:
+        counts[row.kind] = counts.get(row.kind, 0) + 1
+        counts["total"] += 1
+        if row.ts >= day:
+            today_counts[row.kind] = today_counts.get(row.kind, 0) + 1
+            today_counts["total"] += 1
+        if row.kind != "verdict":
+            continue
+        usage = (row.detail or {}).get("usage") or {}
+        if not usage:
+            continue
+        for bucket in (totals, todays if row.ts >= day else None):
+            if bucket is None:
+                continue
+            bucket["calls"] += 1
+            bucket["input"] += int(usage.get("input") or 0)
+            bucket["cached"] += int(usage.get("cached") or 0)
+            bucket["output"] += int(usage.get("output") or 0)
+            bucket["latency"] += int((row.detail or {}).get("latency_ms") or 0)
+    def usage_obj(b):
+        prompt = b["input"] + b["cached"]
+        return {
+            "judged": 0, "confirmed": 0, "executed": 0, "actions": {},
+            "calls": b["calls"], "input": b["input"], "cached": b["cached"],
+            "output": b["output"], "total": prompt + b["output"],
+            "cache_rate": round(b["cached"] / prompt, 3) if prompt else 0.0,
+            "avg_latency_ms": round(b["latency"] / b["calls"]) if b["calls"] else 0,
+        }
+    return {
+        "counts": counts,
+        "today_counts": today_counts,
+        "model_usage": {"today": usage_obj(todays), "total": usage_obj(totals)},
+    }
+
+
 def kind_counts(host, group: str = "", target_text: str = "", since: float = 0.0) -> dict:
     """当前筛选下各类型记录数量。"""
     rows = _filtered(host, group, None, "", target_text, since)
