@@ -483,6 +483,7 @@ function renderSettings() {
 
   wrap.innerHTML = "";
   wrap.appendChild(frag);
+  wrap.classList.toggle("single", wrap.children.length === 1);
   setState.loaded = true;
   updateDirtyBar();
   applyVisibility();
