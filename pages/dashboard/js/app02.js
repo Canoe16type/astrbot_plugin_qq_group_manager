@@ -90,7 +90,8 @@ function renderLogs() {
         const lv = String(e.level || "INFO").toUpperCase();
         const color = lv === "ERROR" ? "var(--bad)" : (lv === "WARNING" || lv === "WARN") ? "var(--warn)" : lv === "DEBUG" ? "var(--dim)" : "var(--acc)";
         const weight = lv === "ERROR" ? "800" : (lv === "WARNING" || lv === "WARN" || lv === "INFO") ? "700" : "500";
-        return `<div class="log-line"><span class="lt">${esc(fmtTime(e.ts))}</span><span class="lv lv-${lv}" style="color:${color};font-weight:${weight}">${esc(lv)}</span><span class="msg">${esc(e.msg)}</span></div>`;
+        const bg = lv === "ERROR" ? "rgba(217,87,87,.16)" : (lv === "WARNING" || lv === "WARN") ? "rgba(180,123,43,.18)" : lv === "DEBUG" ? "rgba(143,170,192,.12)" : "rgba(91,215,208,.15)";
+        return `<div class="log-line" style="border-left-color:${color}"><span class="lt">${esc(fmtTime(e.ts))}</span><span class="lv lv-${lv}" style="color:${color};font-weight:${weight};background:${bg};padding:1px 5px;border-radius:4px;display:inline-block;min-width:62px;text-align:center">${esc(lv)}</span><span class="msg">${esc(e.msg)}</span></div>`;
       }).join("")
     : emptyBox("search", "暂无匹配日志");
   if ($("logAutoScroll").checked) {

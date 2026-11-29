@@ -1815,3 +1815,10 @@ body{
 #tab-logs .log-line .lv-warn{color:var(--warn)!important;font-weight:700}
 #tab-logs .log-line .lv-ERROR,
 #tab-logs .log-line .lv-error{color:var(--bad)!important;font-weight:800}
+
+
+/* 日志级别：整行左侧色条 + 有色标签 */
+#tab-logs .log-line{border-left:3px solid transparent;padding-left:8px;transition:background .15s}
+#tab-logs .log-line .lt{color:var(--dim)}
+#tab-logs .log-line .msg{color:var(--ink2)}
+#tab-logs .log-line .lv{letter-spacing:.02em}
