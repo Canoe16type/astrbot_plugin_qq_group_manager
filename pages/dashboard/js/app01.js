@@ -406,17 +406,6 @@ if (_scopeGo) _scopeGo.onclick = () => {
   const t = document.querySelector('.tab[data-tab="moderation"]');
   if (t) t.click();
 };
-// 反向快捷（与上面那个对称）：群规审核页头的「📋 判定记录」→ 记录页的判定记录子页签
-const _goVerdicts = $("btn-go-verdicts");
-if (_goVerdicts) _goVerdicts.onclick = () => {
-  const tab = document.querySelector('.tab[data-tab="records"]');
-  if (tab) tab.click();
-  const sub = document.querySelector('.rec-tab[data-rec-tab="verdicts"]');
-  if (sub) sub.click();
-  // 记录页按「当前选中群」取数；从上个群切过来时补一次刷新，免得看到旧群数据
-  setTimeout(() => { try { loadRecords(); } catch (e) {} }, 0);
-};
-
 // ---------------- 状态 ----------------
 async function loadStatus() {
   try {
@@ -428,13 +417,6 @@ async function loadStatus() {
   const s = state.status;
   // 渲染阶段的异常也要兜住：否则任何一个卡片渲染出错都会静默卡在「加载中」
   try {
-  const pv = $("pluginVersion");
-  if (pv && s.version) pv.textContent = s.version;
-  const ps = $("pollStatus");
-  if (ps) {
-    ps.textContent = s.poll_running ? "轮询运行中" : "轮询未启动";
-    ps.style.color = s.poll_running ? "var(--green)" : "var(--orange)";
-  }
 
   const plats = s.platforms || [];
   const groups = s.known_groups || [];
