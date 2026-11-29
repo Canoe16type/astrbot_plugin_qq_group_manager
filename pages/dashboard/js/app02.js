@@ -86,8 +86,12 @@ function renderLogs() {
   const box = $("logList");
   const items = state.logs.filter(logMatches);
   box.innerHTML = items.length
-    ? items.map((e) => `
-      <div class="log-line"><span class="lt">${esc(fmtTime(e.ts))}</span><span class="lv lv-${e.level}">${e.level}</span><span class="msg">${esc(e.msg)}</span></div>`).join("")
+    ? items.map((e) => {
+        const lv = String(e.level || "INFO").toUpperCase();
+        const color = lv === "ERROR" ? "var(--bad)" : (lv === "WARNING" || lv === "WARN") ? "var(--warn)" : lv === "DEBUG" ? "var(--dim)" : "var(--acc)";
+        const weight = lv === "ERROR" ? "800" : (lv === "WARNING" || lv === "WARN" || lv === "INFO") ? "700" : "500";
+        return `<div class="log-line"><span class="lt">${esc(fmtTime(e.ts))}</span><span class="lv lv-${lv}" style="color:${color};font-weight:${weight}">${esc(lv)}</span><span class="msg">${esc(e.msg)}</span></div>`;
+      }).join("")
     : emptyBox("search", "暂无匹配日志");
   if ($("logAutoScroll").checked) {
     box.scrollTop = box.scrollHeight;
