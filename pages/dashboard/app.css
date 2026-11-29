@@ -1802,3 +1802,16 @@ body{
  #tab-logs .log-line{grid-template-columns:126px 52px minmax(0,1fr)!important;gap:6px}
  #tab-logs .log-line .msg{white-space:normal}
 }
+
+
+/* 日志级别必须一眼区分 */
+#tab-logs .log-line .lv-INFO,
+#tab-logs .log-line .lv-info{color:var(--acc)!important;font-weight:700}
+#tab-logs .log-line .lv-DEBUG,
+#tab-logs .log-line .lv-debug{color:var(--dim)!important;font-weight:500}
+#tab-logs .log-line .lv-WARNING,
+#tab-logs .log-line .lv-WARN,
+#tab-logs .log-line .lv-warning,
+#tab-logs .log-line .lv-warn{color:var(--warn)!important;font-weight:700}
+#tab-logs .log-line .lv-ERROR,
+#tab-logs .log-line .lv-error{color:var(--bad)!important;font-weight:800}
