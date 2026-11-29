@@ -194,31 +194,23 @@ function renderNameHint(item) {
   item = item || {};
   let text = "";
   let cls = "name-hint";
-  let action = "";   // 手动按钮（服务端默认会跳过已有名字的群）
   if (item.alias) {
     text = `备注名「${item.alias}」——仅本面板显示，群本身的名称${item.name ? "：" + item.name : "未获取"}`;
     cls = "name-hint ok";
-    action = `<button class="btn small" id="btn-force-name">重拉本群群名</button>`;
   } else if (item.name) {
     text = `群名来自官方接口：${item.name}（已记录，不会再自动请求接口）`;
     cls = "name-hint ok";
-    action = `<button class="btn small" id="btn-force-name">重拉本群群名</button>`;
   } else if (item.name_state === "denied") {
     text = "群名取不到：群信息接口（/v2/groups/{openid}/info）仅白名单机器人可用（错误码 11253，需向腾讯平台运营申请），可点「✎ 备注」自己起个名字";
     cls = "name-hint warn";
-    action = `<button class="btn small" id="btn-force-name">重试</button>`;
   } else if (item.name_state === "failed") {
     text = `群名拉取失败：${item.name_error || "未知错误"}（可重试或手动备注）`;
     cls = "name-hint warn";
-    action = `<button class="btn small" id="btn-force-name">重试</button>`;
   } else {
     text = "尚未拉取群名。可点右上「↻ 补群名」，或在群里发 /群管 群名（需群信息接口权限）";
-    action = `<button class="btn small" id="btn-force-name">拉取本群群名</button>`;
   }
   el.className = cls;
-  el.innerHTML = esc(text) + (action ? " " + action : "");
-  const fb = $("btn-force-name");
-  if (fb) fb.onclick = () => refreshNames({ group: current, force: true }).catch(() => {});
+  el.innerHTML = esc(text);
 }
 
 function openNameEdit() {
@@ -1102,7 +1094,10 @@ async function initModeration() {
   });
   $("btn-refresh").onclick = () => loadGroups().catch((e) => toast("刷新失败：" + e.message, true));
   $("btn-rename-group").onclick = openNameEdit;
-  $("btn-refresh-names").onclick = () => refreshNames({ all: true }).catch(() => {});
+  $("btn-refresh-names").onclick = () => {
+    if (current) return refreshNames({ group: current, force: true }).catch(() => {});
+    return refreshNames({ all: true }).catch(() => {});
+  };
   $("btn-cancel-name").onclick = () => { $("name-edit").hidden = true; };
   $("btn-clear-name").onclick = () => saveName("");
   $("btn-save-name").onclick = () => saveName($("name-input").value);
