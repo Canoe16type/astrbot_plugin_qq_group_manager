@@ -405,11 +405,6 @@ textarea.inp{min-height:62px;resize:vertical;line-height:1.55}
 .tag.on{color:var(--acc);background:var(--acc-soft)}
 
 /* ── 概览：hero / kpi / 键值 / 功能开关 ── */
-.hero{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);background:var(--pan);
-      border:1px solid var(--line);border-radius:var(--r-lg);padding:var(--s4);margin-bottom:var(--s3);box-shadow:var(--sh1)}
-.hero-left{flex:1;min-width:220px}
-.hero-title{font-size:var(--t3);font-weight:700}
-.hero-sub{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin-top:6px;font-size:var(--t1);color:var(--dim)}
 .hero-badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;
             color:var(--dim);background:var(--soft2);border-radius:var(--r-full);padding:3px 10px}
 .hero-badge.on{color:var(--ok);background:var(--ok-soft)}
@@ -657,7 +652,6 @@ textarea{min-height:78px;resize:vertical;line-height:1.6;font-family:inherit}
 .mod-scope .rule .rule-head b{flex:1;min-width:0;font-size:var(--t2)}
 .mod-scope .rule label{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
 .mod-scope .rule input[type="text"],.mod-scope .rule select{flex:1}
-.mod-scope .stat-row{display:flex;flex-wrap:wrap;gap:var(--s2)}
 .mod-scope .stat{background:var(--soft2);border-radius:var(--r-md);padding:var(--s2) var(--s3);min-width:118px}
 .mod-scope .stat b{display:block;font-size:var(--t3)}
 .mod-scope .test-box{display:flex;gap:var(--s2);align-items:flex-start}
@@ -1858,11 +1852,6 @@ body{
 
 
 /* 概览品牌位 */
-#tab-status .overview-mascot{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--soft2);width:max-content;max-width:100%}
-#tab-status .overview-mascot img{width:38px;height:38px;border-radius:9px;object-fit:cover;border:1px solid var(--line)}
-#tab-status .overview-mascot span{font-size:10px;color:var(--dim);line-height:1.55}
-#tab-status .overview-mascot b{display:block;color:var(--ink);font-size:11px;margin-bottom:2px}
-@media(max-width:760px){#tab-status .overview-mascot{width:100%}}
 
 
 /* 品牌位 / 吉祥物位置 / 侧栏底部状态 */
