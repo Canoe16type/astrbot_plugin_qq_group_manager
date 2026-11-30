@@ -24,24 +24,24 @@ async def _handle_command(host, event, text, forced_cmd=None, skip=0):
 
         if cmd == "/群管":
             await host._reply(event, host._render("msg_help", bot_name=event.get_platform_id()))
-            return
+            return cmd
 
         # /举报：所有群成员都能用（举报的意义就在于此），不受管理员门槛限制
         if cmd == "/举报":
             await host._cmd_report_violation(event, parts)
-            return
+            return cmd
 
         # /群规：查看对所有人生效；增删改在 _cmd_rules 内部单独校验管理员
         if cmd == "/群规":
             await host._cmd_rules(event, parts)
-            return
+            return cmd
 
         # /记录：普通成员可用「我的」，全量/汇总在命令内部再校验管理员
         if cmd == "/记录":
             if not host._target_group_allowed(event.get_group_id(), event.get_platform_id()):
                 return
             await records_commands.cmd_records(host, event, parts)
-            return
+            return cmd
 
         if cmd not in ADMIN_COMMANDS:
             return  # 非本插件指令，不打扰
@@ -54,7 +54,7 @@ async def _handle_command(host, event, text, forced_cmd=None, skip=0):
         # 管理员检查
         if not host._is_admin(event):
             host.logger.info(
-                f"权限不足: sender={event.get_sender_id()} 尝试执行 {cmd}"
+                f"[命令] 权限不足 cmd={cmd} sender={event.get_sender_id()}"
             )
             await host._reply(
                 event,
@@ -64,13 +64,14 @@ async def _handle_command(host, event, text, forced_cmd=None, skip=0):
                 ),
             )
             event.call_llm = True  # 阻止 LLM 介入
-            return
+            return cmd
 
         event.call_llm = True  # 阻止 LLM 介入（已处理）
         route = command_router.resolve_admin(cmd, parts)
         if route:
             handler_name, args = route
             await getattr(host, handler_name)(event, args)
+        return cmd
 
 async def _run_command(host, event, forced_cmd=None, skip=0):
         """指令执行入口：提取原始文本 -> 权限校验 -> 分发执行。
@@ -83,6 +84,7 @@ async def _run_command(host, event, forced_cmd=None, skip=0):
                 （"/群管 禁言 @某人 10分钟"）需要丢掉组名之后、子指令名，
                 否则子指令名会被当成参数（比如被误认成"要禁言的人"）。
         """
+        started = time.monotonic()
         try:
             # 防重入：AstrBot 会对所有正则命中的 handler 逐个执行，
             # "/禁言历史" 会被 "/禁言" 与 "/禁言历史" 两个 handler 同时触发，
@@ -118,8 +120,16 @@ async def _run_command(host, event, forced_cmd=None, skip=0):
                 if first not in ("禁言", "审批", "状态", "撤回", "群管", "举报", "群规", "审核",
                                  "管理登记", "成员", "帮助", "撤销", "记录"):
                     return
-            await host._handle_command(event, text, forced_cmd=forced_cmd, skip=skip)
+            cmd = await host._handle_command(event, text, forced_cmd=forced_cmd, skip=skip)
+            if cmd:
+                elapsed = (time.monotonic() - started) * 1000
+                host.logger.info(
+                    f"[命令] 完成 cmd={cmd} group={event.get_group_id()} elapsed={elapsed:.1f}ms"
+                )
         except Exception as e:
-            host.logger.error(f"{host._ctx(event.get_platform_id(), event.get_group_id())}处理群消息异常: {e}")
+            elapsed = (time.monotonic() - started) * 1000
+            host.logger.error(
+                f"[命令] 失败 group={event.get_group_id()} elapsed={elapsed:.1f}ms: {e}"
+            )
 
             host.logger.debug(traceback.format_exc())

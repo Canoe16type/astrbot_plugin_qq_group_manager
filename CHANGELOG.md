@@ -54,6 +54,7 @@
 - 外迁 `_get_qq_role` 到 permissions；新增备份路由/动作契约测试，全量测试 → 447
 - 外迁群生命周期（入群介绍/入群登记/退群清理）到 `qgm/features/groups/lifecycle.py`，main.py 3,326→3,220 行，全量测试 → 449
 - 外迁配置读取/模板格式文件到 `qgm/features/config/store.py`，main.py 3,220→3,183 行，全量测试 → 451
+- 命令运行时增加统一观测：完成/失败日志带 cmd、group、elapsed
 
 ## 1.13.0（2026-11-30）
 
