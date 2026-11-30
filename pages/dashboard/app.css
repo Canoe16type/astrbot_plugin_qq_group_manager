@@ -2044,3 +2044,6 @@ body{
 #tab-settings .backup-kind.auto{color:var(--warn);background:var(--warn-soft);border-color:var(--warn)}
 #tab-settings .backup-kind.manual{color:var(--acc);background:var(--acc-soft);border-color:var(--acc)}
 #tab-settings .backup-kind.import{color:var(--ink2);background:var(--soft2)}
+
+
+#tab-settings .migration-report{margin:0;max-height:46vh;overflow:auto;white-space:pre-wrap;background:var(--soft2);border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--ink2);font:10px/1.6 var(--mono)}

@@ -636,6 +636,17 @@ if ($("btnBackupNow")) $("btnBackupNow").addEventListener("click", async () => {
   else showToast("备份失败：" + (res.error || "未知错误"));
 });
 if ($("btnBackupRefresh")) $("btnBackupRefresh").addEventListener("click", loadBackups);
+if ($("btnMigrationCheck")) $("btnMigrationCheck").addEventListener("click", async () => {
+  try {
+    const r = await bridge.apiGet("mod/data/migration");
+    const pre = document.createElement("pre");
+    pre.className = "migration-report";
+    pre.textContent = [`状态：${r.status}`, `schema：${r.schema}`, `插件版本：${r.plugin_version || "-"}`, "", ...(r.issues || ["数据文件结构正常"])].join("\n");
+    showModal({ title: "数据迁移检查", description: "只读检查，不会修改文件", body: pre, confirmText: "知道了", cancelText: "" });
+  } catch (e) {
+    showToast("迁移检查失败：" + (e.message || "请求异常"));
+  }
+});
 if ($("btnBackupImport")) $("btnBackupImport").addEventListener("click", () => $("backupFile")?.click());
 if ($("backupFile")) $("backupFile").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];

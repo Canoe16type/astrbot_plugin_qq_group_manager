@@ -10,7 +10,7 @@ import traceback
 from astrbot.api.web import json_response, request, stream_response
 
 from ...kernel.constants import PLUGIN_NAME, PLUGIN_VERSION
-from ...kernel import data_health
+from ...kernel import data_health, data_migration
 from ...kernel.timefmt import fmt_ts
 
 LOG_SSE_HEARTBEAT_SEC = 15  # 日志 SSE 空闲保活间隔（秒）
@@ -218,3 +218,11 @@ async def web_mod_backups(host):
         except Exception as e:
             host.logger.warning(f"[数据][备份] 操作失败：action={action} · {e}")
             return json_response({"ok": False, "error": str(e)}, status_code=400)
+
+
+async def web_mod_data_migration(host):
+        try:
+            return json_response(data_migration.report(host._plugin_data_dir()))
+        except Exception as e:
+            host.logger.warning(f"[数据][迁移] 检查失败：{e}")
+            return json_response({"status": "error", "issues": [str(e)]}, status_code=500)
