@@ -54,6 +54,7 @@ from .qgm.features.status import group_state
 from .qgm.kernel.text import short_id
 from .qgm.features.audit import policy as audit_policy
 from .qgm.features.audit import record as audit_record
+from .qgm.features.audit import format as audit_format
 from .qgm.features.audit import service as audit_service
 from .qgm.features.audit import review as audit_review
 from .qgm.features.audit import revoke as audit_revoke
@@ -657,10 +658,7 @@ class QQGroupManager(Star):
 
     @staticmethod
     def _is_punishable(v: dict) -> bool:
-        """这条记录是否属于「可撤销的处罚」。"""
-        return (bool(v.get("violation"))
-                and (bool(v.get("executed")) or str(v.get("action") or "") in ("warn", "recall", "mute"))
-                and not v.get("revoked"))
+        return audit_format.is_punishable(v)
 
     def _fmt_verdict_line(self, v: dict) -> str:
         """单行摘要；实现见 qgm.features.audit.record。"""
@@ -673,16 +671,7 @@ class QQGroupManager(Star):
         return await audit_revoke.cmd_revoke(self, event, parts)
 
     def _punish_text(self, rec: dict) -> str:
-        """把一条记录的原处罚描述成人话，供撤销回执使用。"""
-        action = str(rec.get("action") or "")
-        secs = int(rec.get("ban_seconds") or 0)
-        if action == "mute" or secs:
-            return f"禁言 {fmt_duration(secs)}（记录 #{rec.get('id')}）"
-        if action == "recall" or rec.get("executed"):
-            return f"撤回消息（记录 #{rec.get('id')}）"
-        if action == "warn":
-            return f"警告（记录 #{rec.get('id')}）"
-        return f"无处罚（记录 #{rec.get('id')}）"
+        return audit_format.punish_text(rec, fmt_duration)
 
     async def _cmd_selfcheck(self, event: AstrMessageEvent, parts: list[str] | None=None):
         """薄壳：见 status_commands。"""
