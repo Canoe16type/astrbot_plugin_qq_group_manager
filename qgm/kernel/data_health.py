@@ -215,13 +215,8 @@ def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Pa
         manifest["reason"] = "imported"
         manifest["app"] = manifest.get("app") or APP_ID
         man_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
-        backup(root, out, keep=10, kind="auto", reason="before-import")
-        restored = []
-        for f in FILES:
-            if (src / f).exists():
-                shutil.copy2(src / f, root / f)
-                restored.append(f)
-        return restored
+        # 导入只把备份加入列表，不覆盖当前数据；恢复由 restore_backup 负责
+        return [f for f in FILES if (src / f).exists()]
     except Exception:
         shutil.rmtree(src, ignore_errors=True)
         raise

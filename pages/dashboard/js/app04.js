@@ -648,7 +648,7 @@ if ($("backupFile")) $("backupFile").addEventListener("change", async (e) => {
       const name = `qgm-backup-import-${Date.now()}`;
       if (!(await showConfirm(`导入备份「${file.name}」？\n导入前会先备份当前数据。`))) return;
       const res = await bridge.apiPost("mod/backups", { action: "import", name, data });
-      if (res && res.ok) { showToast("导入完成，请刷新页面"); loadBackups(); }
+      if (res && res.ok) { showToast("导入完成，可从列表恢复"); loadBackups(); }
       else showToast("导入失败：" + ((res && (res.error || res.message)) || "接口未返回错误信息"));
     } catch (e) {
       showToast("导入失败：" + (e.message || "请求异常"));

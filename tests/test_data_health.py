@@ -31,8 +31,12 @@ class DataHealthTest(unittest.TestCase):
             other.mkdir()
             imported = data_health.import_zip(other, "qgm-backup-import-1", raw)
             self.assertIn("known_groups.json", imported)
+            self.assertFalse((other / "known_groups.json").exists())
             imported_info = next(x for x in data_health.backup_info(other) if x["name"] == "qgm-backup-import-1")
             self.assertEqual(imported_info["kind"], "import")
+            restored_import = data_health.restore_backup(other, "qgm-backup-import-1")
+            self.assertIn("known_groups.json", restored_import)
+            self.assertTrue((other / "known_groups.json").exists())
             data_health.delete_backup(other, "qgm-backup-import-1")
             self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 
