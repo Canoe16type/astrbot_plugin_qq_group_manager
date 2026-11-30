@@ -763,28 +763,13 @@ class QQGroupManager(Star):
         """记录一条撤回操作。content 为被撤回消息的原文（引用撤回时能拿到，
         直接传 message_id 时平台接口不返回内容，则留空仅保留消息 ID）。"""
         self._recall_seq += 1
-        rec = {
-            "id": self._recall_seq,
-            "group_openid": group_openid,
-            "platform_id": platform_id,
-            "message_id": message_id,
-            "event_id": event_id or "",
-            "target_openid": target_openid or "",
-            "target_name": target_name or "",
-            "content": content or "",
-            "source": source,  # quote=引用撤回, message_id=传ID撤回
-            "recalled_at": int(time.time()),
-            "operator": operator,
-            "operator_name": operator_name,
-        }
-        lst = self._recall_history.setdefault(group_openid, [])
-        lst.append(rec)
-        # 超限裁剪（默认 0 = 不限，永久保存；配置可设上限）
+        rec = history_store.make_recall_record(
+            self._recall_seq, group_openid, platform_id, message_id, content, source,
+            operator, operator_name, event_id, target_openid, target_name)
         limit = int(self._read_config_value(
             ("recall", "recall_history_max_per_group"), default=0,
             legacy_keys=("recall_history_max_per_group",)))
-        if limit > 0 and len(lst) > limit:
-            del lst[: len(lst) - limit]
+        history_store.append_limited(self._recall_history, group_openid, rec, limit)
         self._save_recall_history()
         return rec
 
@@ -794,26 +779,10 @@ class QQGroupManager(Star):
                          operator_name: str = "") -> dict:
         """记录一条禁言。返回记录 dict。"""
         self._history_seq += 1
-        rec = {
-            "id": self._history_seq,
-            "group_openid": group_openid,
-            "platform_id": platform_id,
-            "member_openid": member_openid,
-            "username": username or "未知成员",
-            "reason": reason or "",
-            "seconds": int(seconds),
-            "duration_text": fmt_duration(int(seconds)),
-            "mute_at": int(time.time()),
-            "expire_at": int(expire_ts),
-            "operator": operator,
-            "operator_name": operator_name,
-            "status": "active",  # active=禁言中 unmuted=已解禁 expired=已到期
-        }
-        lst = self._mute_history.setdefault(group_openid, [])
-        lst.append(rec)
-        # 超限裁剪（保留最新的）
-        if len(lst) > HISTORY_MAX_PER_GROUP:
-            del lst[: len(lst) - HISTORY_MAX_PER_GROUP]
+        rec = history_store.make_mute_record(
+            self._history_seq, group_openid, platform_id, member_openid, username,
+            reason, seconds, expire_ts, operator, operator_name, fmt_duration)
+        history_store.append_limited(self._mute_history, group_openid, rec, HISTORY_MAX_PER_GROUP)
         self._save_mute_history()
         return rec
 

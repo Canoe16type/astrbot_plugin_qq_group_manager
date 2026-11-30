@@ -47,6 +47,7 @@
 - 外迁 `_is_admin/_is_bot_admin_only/_is_qq_admin_openid` 到 `qgm/features/permissions.py`，全量测试 → 441
 - 升级检测：data_manifest 的 plugin_version 变化时，写新 manifest 前自动备份（kind=auto, reason=upgrade）
 - 备份补齐插件设置与消息模板：mod_settings/mod_templates/msg_formats/mod_rules/mod_admins/mod_group_meta，新增设置分类
+- 外迁禁言/撤回记录构造与裁剪到 history_store，全量测试 → 442
 
 ## 1.13.0（2026-11-30）
 

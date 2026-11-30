@@ -31,6 +31,39 @@ def save_grouped(path: str, seq: int, records: dict[str, list]) -> None:
     write_json_atomic(path, {"seq": int(seq), "records": records})
 
 
+def make_recall_record(seq: int, group_openid: str, platform_id: str, message_id: str,
+                       content: str, source: str, operator: str, operator_name: str = "",
+                       event_id: str = "", target_openid: str = "", target_name: str = "") -> dict:
+    return {
+        "id": seq, "group_openid": group_openid, "platform_id": platform_id,
+        "message_id": message_id, "event_id": event_id or "",
+        "target_openid": target_openid or "", "target_name": target_name or "",
+        "content": content or "", "source": source,
+        "recalled_at": int(time.time()), "operator": operator,
+        "operator_name": operator_name,
+    }
+
+
+def make_mute_record(seq: int, group_openid: str, platform_id: str, member_openid: str,
+                     username: str, reason: str, seconds: int, expire_ts: float,
+                     operator: str, operator_name: str, fmt_duration) -> dict:
+    return {
+        "id": seq, "group_openid": group_openid, "platform_id": platform_id,
+        "member_openid": member_openid, "username": username or "未知成员",
+        "reason": reason or "", "seconds": int(seconds),
+        "duration_text": fmt_duration(int(seconds)), "mute_at": int(time.time()),
+        "expire_at": int(expire_ts), "operator": operator,
+        "operator_name": operator_name, "status": "active",
+    }
+
+
+def append_limited(records: dict[str, list], group: str, rec: dict, limit: int = 0) -> None:
+    rows = records.setdefault(group, [])
+    rows.append(rec)
+    if limit > 0 and len(rows) > limit:
+        del rows[: len(rows) - limit]
+
+
 def effective_mute_status(rec: dict, now: float | None = None) -> str:
     """把到期的 active 折算为 expired；不修改原记录。"""
     status = str(rec.get("status") or "active")

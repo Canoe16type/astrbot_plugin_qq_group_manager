@@ -21,6 +21,15 @@ class HistoryStoreTest(unittest.TestCase):
             self.assertEqual(loaded["g"][0]["status"], "expired")
             self.assertEqual(loaded["g"][1]["status"], "active")
 
+    def test_record_factories_and_limit(self):
+        from qgm.features.records import history_store
+        rec = history_store.make_mute_record(1, "g", "p", "u", "n", "r", 60, 123, "op", "opn", lambda x: f"{x}s")
+        self.assertEqual(rec["duration_text"], "60s")
+        box = {}
+        for i in range(3):
+            history_store.append_limited(box, "g", {"id": i}, 2)
+        self.assertEqual([r["id"] for r in box["g"]], [1, 2])
+
     def test_bad_file_returns_empty(self):
         with tempfile.TemporaryDirectory() as d:
             path = str(Path(d) / "bad.json")
