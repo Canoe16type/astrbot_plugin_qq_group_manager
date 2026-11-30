@@ -607,14 +607,14 @@ async function loadBackups() {
       const row = rows.find((x) => x.name === name) || {};
       const scope = (row.files || []).slice(0, 8).join("、") || "未知文件";
       if (!(await showConfirm(`恢复备份「${name}」？\n会覆盖本插件数据：${scope}\n当前数据会先自动备份，恢复后需要刷新页面。`))) return;
-      const res = await bridge.apiPost("mod/backups/restore", { name });
+      const res = await bridge.apiPost("mod/backups", { action: "restore", name });
       if (res.ok) { showToast("恢复完成，请刷新页面"); loadBackups(); }
       else showToast("恢复失败：" + (res.error || "未知错误"));
     }));
     box.querySelectorAll("[data-export-backup]").forEach((btn) => btn.addEventListener("click", async () => {
       const name = btn.dataset.exportBackup;
       try {
-        const res = await bridge.apiGet("mod/backups/export", { name });
+        const res = await bridge.apiGet("mod/backups", { action: "export", name });
         if (res && res.ok) downloadBase64(res.filename, res.data);
         else showToast("导出失败：" + ((res && (res.error || res.message)) || "接口未返回错误信息"));
       } catch (e) {
@@ -624,7 +624,7 @@ async function loadBackups() {
     box.querySelectorAll("[data-delete-backup]").forEach((btn) => btn.addEventListener("click", async () => {
       const name = btn.dataset.deleteBackup;
       if (!(await showConfirm(`删除备份「${name}」？此操作不可恢复。`))) return;
-      const res = await bridge.apiPost("mod/backups/delete", { name });
+      const res = await bridge.apiPost("mod/backups", { action: "delete", name });
       if (res.ok) { showToast("备份已删除"); loadBackups(); }
       else showToast("删除失败：" + (res.error || "未知错误"));
     }));
@@ -635,7 +635,7 @@ async function loadBackups() {
 if ($("btnBackupNow")) $("btnBackupNow").addEventListener("click", async () => {
   const cats = backupCategories();
   if (!cats.length) return showToast("至少选择一个备份类别", "warning");
-  const res = await bridge.apiPost("mod/backups/create", { categories: cats });
+  const res = await bridge.apiPost("mod/backups", { action: "create", categories: cats });
   if (res.ok) { showToast("备份完成"); loadBackups(); }
   else showToast("备份失败：" + (res.error || "未知错误"));
 });
@@ -650,7 +650,7 @@ if ($("backupFile")) $("backupFile").addEventListener("change", async (e) => {
     const data = String(reader.result || "").split(",")[1] || "";
     const name = `qgm-backup-import-${Date.now()}`;
     if (!(await showConfirm(`导入备份「${file.name}」？\n导入前会先备份当前数据。`))) return;
-    const res = await bridge.apiPost("mod/backups/import", { name, data });
+    const res = await bridge.apiPost("mod/backups", { action: "import", name, data });
     if (res.ok) { showToast("导入完成，请刷新页面"); loadBackups(); }
     else showToast("导入失败：" + (res.error || "未知错误"));
   };
