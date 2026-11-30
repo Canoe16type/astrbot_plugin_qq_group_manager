@@ -24,6 +24,14 @@ def ensure(data_dir: str | Path, plugin_version: str = "") -> dict:
     root.mkdir(parents=True, exist_ok=True)
     now = int(time.time())
     data = read(root)
+    old_version = str(data.get("plugin_version") or "") if data else ""
+    new_version = str(plugin_version or "")
+    if data and old_version and new_version and old_version != new_version:
+        try:
+            from . import data_health
+            data_health.backup(root, kind="auto", reason=f"upgrade-{old_version}-to-{new_version}")
+        except Exception:  # noqa: silent-cleanup（升级备份失败不阻断启动）
+            pass
     if not data:
         data = {"schema": SCHEMA_VERSION, "created_at": now}
     data["schema"] = SCHEMA_VERSION

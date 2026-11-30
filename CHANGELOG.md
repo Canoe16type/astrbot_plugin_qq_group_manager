@@ -45,6 +45,7 @@
 - 备份日志统一为 `[数据][备份]`，补齐导出/删除成功与失败记录
 - 外迁 `_is_punishable/_punish_text` 到 `qgm/features/audit/format.py`，全量测试 → 439
 - 外迁 `_is_admin/_is_bot_admin_only/_is_qq_admin_openid` 到 `qgm/features/permissions.py`，全量测试 → 441
+- 升级检测：data_manifest 的 plugin_version 变化时，写新 manifest 前自动备份（kind=auto, reason=upgrade）
 
 ## 1.13.0（2026-11-30）
 
