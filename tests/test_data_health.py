@@ -14,9 +14,12 @@ class DataHealthTest(unittest.TestCase):
             info = data_health.inspect(root)
             self.assertEqual(info["missing"], [x for x in data_health.FILES if x not in ("known_groups.json", "mod_verdicts.jsonl")])
             self.assertEqual(info["errors"], [])
-            dest = Path(data_health.backup(root))
+            dest = Path(data_health.backup(root, keep=3))
             self.assertTrue((dest / "known_groups.json").exists())
             self.assertTrue((dest / "mod_verdicts.jsonl").exists())
+            for _ in range(4):
+                data_health.backup(root, keep=3)
+            self.assertEqual(len(data_health.list_backups(root)), 3)
 
     def test_bad_json_reports_error(self):
         with tempfile.TemporaryDirectory() as d:

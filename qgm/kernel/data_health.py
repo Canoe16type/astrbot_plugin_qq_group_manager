@@ -47,15 +47,27 @@ def inspect(data_dir: str | Path) -> dict:
     }
 
 
-def backup(data_dir: str | Path, backup_dir: str | Path | None = None) -> str:
+def list_backups(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[str]:
+    root = Path(data_dir)
+    out = Path(backup_dir) if backup_dir else root / "backups"
+    if not out.exists():
+        return []
+    return sorted([p.name for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")])
+
+
+def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10) -> str:
     root = Path(data_dir)
     out = Path(backup_dir) if backup_dir else root / "backups"
     out.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
+    stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
     dest = out / f"qgm-backup-{stamp}"
     dest.mkdir(parents=True, exist_ok=False)
     for name in FILES:
         src = root / name
         if src.exists():
             shutil.copy2(src, dest / name)
+    keep = max(1, int(keep))
+    backups = sorted([p for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")], key=lambda p: p.name)
+    for old in backups[:-keep]:
+        shutil.rmtree(old, ignore_errors=True)
     return str(dest)
