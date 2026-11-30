@@ -543,9 +543,9 @@ async def web_mod_verdicts_clear(host):
         host._bind_log_group(str(g or ""))
         try:
             backup = data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-verdicts")
-            host.logger.info(f"[数据] 清空前备份：{backup}")
+            host.logger.info(f"[数据][备份] 清空前自动备份完成：{backup}")
         except Exception as e:
-            host.logger.warning(f"[数据] 清空前备份失败：{e}")
+            host.logger.warning(f"[数据][备份] 清空前自动备份失败：{e}")
         removed = host.mod.clear_verdicts(g)
         variant_stats.clear(host, g)
         host.logger.info(f"WebUI 清空判定记录及变体统计：{removed} 条（{'群 ' + g if g else '全部群'}）")

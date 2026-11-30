@@ -85,9 +85,9 @@ async def web_records_clear(host):
     removed = {}
     try:
         backup = data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-records")
-        host.logger.info(f"[数据] 清空前备份：{backup}")
+        host.logger.info(f"[数据][备份] 清空前自动备份完成：{backup}")
     except Exception as e:
-        host.logger.warning(f"[数据] 清空前备份失败：{e}")
+        host.logger.warning(f"[数据][备份] 清空前自动备份失败：{e}")
     if kind in ("", "verdict"):
         removed["verdict"] = host.mod.clear_verdicts(group)
         from ..lexicon import variant_stats

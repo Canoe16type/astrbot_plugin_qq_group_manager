@@ -184,9 +184,10 @@ async def web_mod_backups(host):
             try:
                 name = str(request.query.get("name") or payload.get("name") or "")
                 filename, raw = data_health.export_zip(host._plugin_data_dir(), name)
+                host.logger.info(f"[数据][备份] 导出完成：{name} · {len(raw)} bytes")
                 return json_response({"ok": True, "filename": filename, "data": base64.b64encode(raw).decode("ascii")})
             except Exception as e:
-                host.logger.warning(f"[数据] 导出备份失败：{e}")
+                host.logger.warning(f"[数据][备份] 导出失败：{name or '-'} · {e}")
                 return json_response({"ok": False, "error": str(e)}, status_code=400)
         if not action:
             return json_response({"backups": data_health.backup_info(host._plugin_data_dir(), include_data=True)})
@@ -197,21 +198,23 @@ async def web_mod_backups(host):
                 for c in cats:
                     files.extend(data_health.CATEGORIES.get(c, ()))
                 path = data_health.backup(host._plugin_data_dir(), files=files, kind="manual", reason="manual")
-                host.logger.info(f"[数据] 手动备份完成：{path}")
+                host.logger.info(f"[数据][备份] 创建完成：kind=manual · {path}")
                 return json_response({"ok": True, "backups": data_health.backup_info(host._plugin_data_dir(), include_data=True)})
             if action == "restore":
                 files = data_health.restore_backup(host._plugin_data_dir(), str(payload.get("name") or ""))
-                host.logger.warning(f"[数据] 手动恢复完成：{payload.get('name')} · {len(files)} 个文件")
+                host.logger.info(f"[数据][备份] 恢复完成：{payload.get('name')} · {len(files)} 个文件")
                 return json_response({"ok": True, "restored": files})
             if action == "import":
                 raw = base64.b64decode(str(payload.get("data") or ""), validate=True)
                 restored = data_health.import_zip(host._plugin_data_dir(), str(payload.get("name") or ""), raw)
-                host.logger.warning(f"[数据] 导入备份完成：{payload.get('name')} · {len(restored)} 个文件")
+                host.logger.info(f"[数据][备份] 导入完成：{payload.get('name')} · {len(restored)} 个文件")
                 return json_response({"ok": True, "restored": restored})
             if action == "delete":
-                data_health.delete_backup(host._plugin_data_dir(), str(payload.get("name") or ""))
+                name = str(payload.get("name") or "")
+                data_health.delete_backup(host._plugin_data_dir(), name)
+                host.logger.info(f"[数据][备份] 删除完成：{name}")
                 return json_response({"ok": True})
             return json_response({"ok": False, "error": "未知操作"}, status_code=400)
         except Exception as e:
-            host.logger.warning(f"[数据] 备份操作失败：{e}")
+            host.logger.warning(f"[数据][备份] 操作失败：action={action} · {e}")
             return json_response({"ok": False, "error": str(e)}, status_code=400)
