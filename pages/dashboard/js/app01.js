@@ -390,16 +390,6 @@ document.querySelectorAll("[data-go-tab]").forEach((btn) => {
     if (tab) tab.click();
   });
 });
-document.querySelectorAll(".rec-tab[data-rec-tab]").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".rec-tab[data-rec-tab]").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".rec-pane").forEach((pn) => pn.classList.remove("active"));
-    btn.classList.add("active");
-    if (!btn.dataset.recTab) return;
-    const pane = $("rec-pane-" + btn.dataset.recTab);
-    if (pane) pane.classList.add("active");
-  });
-});
 // 判定记录里的「切换群 →」：直接跳到「群规审核」选群
 const _scopeGo = $("btnRecScopeGo");
 if (_scopeGo) _scopeGo.onclick = () => {

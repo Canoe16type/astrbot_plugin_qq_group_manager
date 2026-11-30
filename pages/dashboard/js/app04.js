@@ -95,7 +95,10 @@ function renderQQMarkdown(src) {
       const img = `<img src="${escAttr(url)}" alt="${escAttr(alt)}" style="width:${ww}px;height:${hh}px;object-fit:cover;border-radius:8px;display:block;margin:6px 0" onerror="this.style.display='none';var p=this.nextElementSibling;if(p){p.style.display='flex'}">`;
       return `${img}<span style="${box}">${escAttr(alt) || "图片预览"}</span>`;
     });
-    x = x.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    x = x.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
+      const safe = /^(https?:|mailto:|\/|#)/i.test(url) ? url : "#";
+      return `<a href="${safe.replace(/"/g, "&quot;")}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    });
     x = x.replace(/`([^`]+)`/g, "<code>$1</code>");
     x = x.replace(/__(.+?)__/g, "<b><u>$1</u></b>");
     x = x.replace(/\*\*\*(.+?)\*\*\*/g, "<b><i>$1</i></b>");
