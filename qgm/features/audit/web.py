@@ -7,6 +7,7 @@ import time
 
 from astrbot.api.web import json_response, request
 
+from ...kernel import data_health
 from ...kernel.timefmt import fmt_duration, fmt_ts
 from ...kernel.text import _recall_hint, _refresh_hint
 from . import record as audit_record
@@ -540,6 +541,11 @@ async def web_mod_verdicts_clear(host):
         if not g and not payload.get("all"):
             return json_response({"ok": False, "error": "group_required"}, status_code=400)
         host._bind_log_group(str(g or ""))
+        try:
+            backup = data_health.backup(host._plugin_data_dir())
+            host.logger.info(f"[数据] 清空前备份：{backup}")
+        except Exception as e:
+            host.logger.warning(f"[数据] 清空前备份失败：{e}")
         removed = host.mod.clear_verdicts(g)
         variant_stats.clear(host, g)
         host.logger.info(f"WebUI 清空判定记录及变体统计：{removed} 条（{'群 ' + g if g else '全部群'}）")

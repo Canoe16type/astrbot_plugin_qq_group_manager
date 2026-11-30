@@ -48,6 +48,7 @@ from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
 
 from .plugin_logger import LOG_CONTEXT, PluginLogger
 from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
+from .qgm.kernel import data_schema
 from .qgm.features.records import history_store
 from .qgm.features.status import group_state
 from .qgm.kernel.text import short_id
@@ -1620,6 +1621,10 @@ class QQGroupManager(Star):
         否则群里没人发消息时轮询不启动，入群申请通知永远不会推送。
         """
         self._refresh_timezone()
+        try:
+            data_schema.ensure(self._plugin_data_dir(), getattr(self, "version", ""))
+        except Exception as e:
+            self.logger.warning(f"[数据] schema manifest 写入失败: {e}")
         self._ensure_poll_task()
         self._ensure_report_task()
         self._ensure_member_event_injected()

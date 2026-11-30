@@ -25,6 +25,8 @@
 - 新增 group_state 容错测试，全量测试 → 434
 - 新增 `qgm/kernel/data_health.py`：数据文件 stat 检查与手动备份
 - `/群管 自检` 增加数据文件缺失/损坏摘要，全量测试 → 436
+- 新增 `qgm/kernel/data_schema.py`：启动写 schema manifest（schema=1、插件版本、更新时间）
+- 判定/记录清空前自动备份数据目录；新增 schema 测试，全量测试 → 437
 
 ## 1.13.0（2026-11-30）
 
