@@ -73,7 +73,7 @@ def list_backups(data_dir: str | Path, backup_dir: str | Path | None = None) -> 
     return sorted([p.name for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")])
 
 
-def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[dict]:
+def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, include_data: bool = False) -> list[dict]:
     out = _backup_root(data_dir, backup_dir)
     if not out.exists():
         return []
@@ -89,7 +89,16 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None) -> l
             app = manifest.get("app") or ""
         except Exception:
             files = [f.name for f in p.iterdir() if f.is_file() and f.name != MANIFEST]
-        rows.append({"name": p.name, "bytes": sum(f.stat().st_size for f in p.iterdir() if f.is_file()), "files": files, "app": app})
+        total = sum(f.stat().st_size for f in p.iterdir() if f.is_file())
+        row = {"name": p.name, "bytes": total, "files": files, "app": app}
+        if include_data and total <= 2 * 1024 * 1024:
+            try:
+                filename, raw = export_zip(data_dir, p.name, backup_dir)
+                row["filename"] = filename
+                row["data"] = base64.b64encode(raw).decode("ascii")
+            except Exception:  # noqa: silent-cleanup（备份导出失败不影响列表展示）
+                pass
+        rows.append(row)
     return rows
 
 

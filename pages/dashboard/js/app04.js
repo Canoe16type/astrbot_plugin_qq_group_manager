@@ -613,13 +613,9 @@ async function loadBackups() {
     }));
     box.querySelectorAll("[data-export-backup]").forEach((btn) => btn.addEventListener("click", async () => {
       const name = btn.dataset.exportBackup;
-      try {
-        const res = await bridge.apiPost("mod/backups", { action: "export", name });
-        if (res && res.ok) downloadBase64(res.filename, res.data);
-        else showToast("导出失败：" + ((res && (res.error || res.message)) || "接口未返回错误信息"));
-      } catch (e) {
-        showToast("导出失败：" + (e.message || "请求异常"));
-      }
+      const row = rows.find((x) => x.name === name) || {};
+      if (row.data) downloadBase64(row.filename || (name + ".zip"), row.data);
+      else showToast("导出失败：备份过大或列表未携带导出数据", "warning");
     }));
     box.querySelectorAll("[data-delete-backup]").forEach((btn) => btn.addEventListener("click", async () => {
       const name = btn.dataset.deleteBackup;

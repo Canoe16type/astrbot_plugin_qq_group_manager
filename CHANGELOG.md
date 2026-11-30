@@ -36,6 +36,7 @@
 - 导出备份增加后端失败日志与前端真实错误提示
 - 修复 `/mod/backups` 前缀路由抢先匹配导致导出返回列表、前端显示未知错误
 - 备份操作统一走 `/mod/backups`；改为按 query/body 的 action 分发，不依赖 request.method
+- 导出改为列表响应内嵌最近备份 zip base64，前端直接 Blob 下载，绕开 API action 路由
 
 ## 1.13.0（2026-11-30）
 
