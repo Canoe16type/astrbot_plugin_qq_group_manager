@@ -40,6 +40,15 @@ class DataHealthTest(unittest.TestCase):
             data_health.delete_backup(other, "qgm-backup-import-1")
             self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 
+    def test_backup_list_data_cap(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "known_groups.json").write_text("{}", encoding="utf-8")
+            data_health.backup(root, keep=3)
+            rows = data_health.backup_info(root, include_data=True, max_total_data=1)
+            self.assertTrue(rows)
+            self.assertNotIn("data", rows[0])
+
     def test_bad_json_reports_error(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
