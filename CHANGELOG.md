@@ -50,6 +50,7 @@
 - 外迁禁言/撤回记录构造与裁剪到 history_store，全量测试 → 442
 - 新增 `qgm/kernel/data_migration.py`：旧数据只读检查（缺失/JSON/JSONL/历史结构）
 - 设置页增加「迁移检查」按钮，展示迁移报告，全量测试 → 444
+- 修复迁移检查调用不存在的 `showModal`，新增全局 `showTextModal`
 
 ## 1.13.0（2026-11-30）
 

@@ -639,10 +639,8 @@ if ($("btnBackupRefresh")) $("btnBackupRefresh").addEventListener("click", loadB
 if ($("btnMigrationCheck")) $("btnMigrationCheck").addEventListener("click", async () => {
   try {
     const r = await bridge.apiGet("mod/data/migration");
-    const pre = document.createElement("pre");
-    pre.className = "migration-report";
-    pre.textContent = [`状态：${r.status}`, `schema：${r.schema}`, `插件版本：${r.plugin_version || "-"}`, "", ...(r.issues || ["数据文件结构正常"])].join("\n");
-    showModal({ title: "数据迁移检查", description: "只读检查，不会修改文件", body: pre, confirmText: "知道了", cancelText: "" });
+    const text = [`状态：${r.status}`, `schema：${r.schema}`, `插件版本：${r.plugin_version || "-"}`, "", ...(r.issues || ["数据文件结构正常"])].join("\n");
+    showTextModal("数据迁移检查（只读，不会修改文件）", text);
   } catch (e) {
     showToast("迁移检查失败：" + (e.message || "请求异常"));
   }

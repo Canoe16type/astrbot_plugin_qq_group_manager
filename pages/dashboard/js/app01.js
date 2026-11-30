@@ -248,6 +248,27 @@ function showConfirm(msg) {
 }
 /* 文本输入弹窗：原生 prompt() 在沙箱 iframe 里被浏览器直接拦掉（点了像没反应），
    所以一切「让用户输一行字」都必须走这个。返回 string；取消返回 null。 */
+function showTextModal(title, text) {
+  const mask = document.createElement("div");
+  mask.className = "modal-mask show";
+  const box = document.createElement("div");
+  box.className = "modal-box";
+  const h = document.createElement("div");
+  h.className = "modal-title";
+  h.textContent = title || "提示";
+  const pre = document.createElement("pre");
+  pre.className = "migration-report";
+  pre.textContent = text || "";
+  const btns = document.createElement("div");
+  btns.className = "modal-btns";
+  const ok = document.createElement("button");
+  ok.className = "btn"; ok.textContent = "关闭";
+  ok.onclick = () => mask.remove();
+  btns.appendChild(ok);
+  box.append(h, pre, btns); mask.appendChild(box); document.body.appendChild(mask);
+  mask.onclick = (e) => { if (e.target === mask) mask.remove(); };
+}
+
 function showPrompt(opts) {
   const o = typeof opts === "string" ? { msg: opts } : (opts || {});
   return new Promise((resolve) => {
