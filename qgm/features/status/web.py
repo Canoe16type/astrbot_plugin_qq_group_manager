@@ -9,6 +9,7 @@ import traceback
 from astrbot.api.web import json_response, request, stream_response
 
 from ...kernel.constants import PLUGIN_NAME, PLUGIN_VERSION
+from ...kernel import data_health
 from ...kernel.timefmt import fmt_ts
 
 LOG_SSE_HEARTBEAT_SEC = 15  # 日志 SSE 空闲保活间隔（秒）
@@ -167,3 +168,26 @@ async def web_poll_now(host):
 
 
 
+
+
+async def web_mod_backups(host):
+        return json_response({"backups": data_health.backup_info(host._plugin_data_dir())})
+
+async def web_mod_backups_create(host):
+        try:
+            path = data_health.backup(host._plugin_data_dir())
+            host.logger.info(f"[数据] 手动备份完成：{path}")
+            return json_response({"ok": True, "backups": data_health.backup_info(host._plugin_data_dir())})
+        except Exception as e:
+            host.logger.warning(f"[数据] 手动备份失败：{e}")
+            return json_response({"ok": False, "error": str(e)}, status_code=500)
+
+async def web_mod_backups_restore(host):
+        try:
+            payload = await request.json(default={})
+            files = data_health.restore_backup(host._plugin_data_dir(), str(payload.get("name") or ""))
+            host.logger.warning(f"[数据] 手动恢复完成：{payload.get('name')} · {len(files)} 个文件")
+            return json_response({"ok": True, "restored": files})
+        except Exception as e:
+            host.logger.warning(f"[数据] 手动恢复失败：{e}")
+            return json_response({"ok": False, "error": str(e)}, status_code=400)

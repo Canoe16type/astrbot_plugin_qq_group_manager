@@ -20,6 +20,10 @@ class DataHealthTest(unittest.TestCase):
             for _ in range(4):
                 data_health.backup(root, keep=3)
             self.assertEqual(len(data_health.list_backups(root)), 3)
+            name = data_health.list_backups(root)[-1]
+            (root / "known_groups.json").write_text("{}", encoding="utf-8")
+            restored = data_health.restore_backup(root, name)
+            self.assertIn("known_groups.json", restored)
 
     def test_bad_json_reports_error(self):
         with tempfile.TemporaryDirectory() as d:

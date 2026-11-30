@@ -2001,3 +2001,17 @@ body{
   .top-right .chip .ctxt{display:none}
   .top-right .avatar{display:none}
 }
+
+
+/* 设置页数据备份卡 */
+#tab-settings .data-backup-card{margin:12px 0 16px;border-radius:12px;overflow:hidden;display:block!important}
+#tab-settings .data-backup-card .section-line{background:var(--soft2)}
+#tab-settings .data-backup-card .desc{padding:0 14px 8px;font-size:10px}
+#tab-settings .backup-list{padding:0 14px;max-height:190px;overflow:auto}
+#tab-settings .backup-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:10px}
+#tab-settings .backup-row:last-child{border-bottom:0}
+#tab-settings .backup-row b{display:block;color:var(--ink);font-family:var(--mono);font-weight:600}
+#tab-settings .backup-row small{display:block;color:var(--dim);font-size:9px;margin-top:2px}
+#tab-settings .backup-row .btn{font-size:10px;padding:4px 8px}
+#tab-settings .backup-actions{display:flex;align-items:center;gap:8px;padding:8px 14px 10px}
+#tab-settings .backup-actions .hint{font-size:9px;color:var(--dim)}

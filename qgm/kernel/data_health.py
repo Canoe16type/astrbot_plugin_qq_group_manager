@@ -55,6 +55,37 @@ def list_backups(data_dir: str | Path, backup_dir: str | Path | None = None) -> 
     return sorted([p.name for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")])
 
 
+def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[dict]:
+    root = Path(data_dir)
+    out = Path(backup_dir) if backup_dir else root / "backups"
+    if not out.exists():
+        return []
+    rows = []
+    for p in sorted(out.iterdir(), key=lambda x: x.name, reverse=True):
+        if p.is_dir() and p.name.startswith("qgm-backup-"):
+            rows.append({"name": p.name, "bytes": sum(f.stat().st_size for f in p.iterdir() if f.is_file())})
+    return rows
+
+
+def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> list[str]:
+    root = Path(data_dir)
+    out = (Path(backup_dir) if backup_dir else root / "backups").resolve()
+    safe = Path(str(name)).name
+    if safe != str(name) or not safe.startswith("qgm-backup-"):
+        raise ValueError("非法备份名")
+    src = (out / safe).resolve()
+    if src.parent != out or not src.is_dir():
+        raise ValueError("备份不存在")
+    backup(root, out, keep=10)  # 恢复前先留一份当前数据
+    restored = []
+    for f in FILES:
+        p = src / f
+        if p.exists():
+            shutil.copy2(p, root / f)
+            restored.append(f)
+    return restored
+
+
 def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10) -> str:
     root = Path(data_dir)
     out = Path(backup_dir) if backup_dir else root / "backups"

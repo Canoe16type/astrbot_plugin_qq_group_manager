@@ -562,6 +562,38 @@ function applyVisibility() {
   const noMatch = $("setNoMatch");
   if (noMatch) noMatch.style.display = totalVisible ? "none" : "";
 }
+async function loadBackups() {
+  const box = $("backupList");
+  if (!box) return;
+  try {
+    const r = await bridge.apiGet("mod/backups");
+    const rows = r.backups || [];
+    const count = $("backupCount");
+    if (count) count.textContent = rows.length ? `最近 ${rows.length} 份` : "";
+    box.innerHTML = rows.length ? rows.map((b) => `
+      <div class="backup-row">
+        <span><b>${esc(b.name)}</b><small>${(Number(b.bytes || 0) / 1024).toFixed(1)} KB</small></span>
+        <button class="btn small" data-restore-backup="${esc(b.name)}">恢复</button>
+      </div>`).join("") : emptyBox("safe", "还没有备份。点击「立即备份」创建第一份。");
+    box.querySelectorAll("[data-restore-backup]").forEach((btn) => btn.addEventListener("click", async () => {
+      const name = btn.dataset.restoreBackup;
+      if (!(await showConfirm(`恢复备份「${name}」？\n当前数据会先自动备份，恢复后需要刷新页面。`))) return;
+      const res = await bridge.apiPost("mod/backups/restore", { name });
+      if (res.ok) { showToast("恢复完成，请刷新页面"); loadBackups(); }
+      else showToast("恢复失败：" + (res.error || "未知错误"));
+    }));
+  } catch (e) {
+    box.innerHTML = emptyBox("warn", "备份列表加载失败：" + esc(e.message));
+  }
+}
+if ($("btnBackupNow")) $("btnBackupNow").addEventListener("click", async () => {
+  const res = await bridge.apiPost("mod/backups/create", {});
+  if (res.ok) { showToast("备份完成"); loadBackups(); }
+  else showToast("备份失败：" + (res.error || "未知错误"));
+});
+if ($("btnBackupRefresh")) $("btnBackupRefresh").addEventListener("click", loadBackups);
+loadBackups();
+
 async function loadSettings(force) {
   if (setState.loaded && !force) return;
   const wrap = $("setGroups");
