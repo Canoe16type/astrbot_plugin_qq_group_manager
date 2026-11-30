@@ -22,6 +22,7 @@ def _register_web_apis(host):
         ctx.register_web_api(f"/{WEB_API_PREFIX}/logs/clear", host.web_logs_clear, ["POST"], "QQ群管-清空日志")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/backups", partial(status_web.web_mod_backups, host), ["GET", "POST"], "数据-备份")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/data/migration", partial(status_web.web_mod_data_migration, host), ["GET"], "数据-迁移检查")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/guide", partial(status_web.web_mod_guide, host), ["GET"], "帮助-使用指南")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/poll", host.web_poll_now, ["POST"], "QQ群管-立即轮询")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/config", host.web_config_save, ["POST"], "QQ群管-保存默认禁言理由")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/config/schema", host.web_config_schema, ["GET"], "QQ群管-配置schema与当前值")

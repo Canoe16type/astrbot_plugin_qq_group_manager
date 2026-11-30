@@ -8,7 +8,7 @@
 > 本机是 3.11 只影响编辑器/工具，不要用它跑插件测试或部署。
 
 
-> **当前版本（1.14.0）**：**优先缺陷修复与测试补充**（重点：消息模板迁移、判定类别、记录存储、许可证/来源标注）。
+> **当前版本（1.15.0）**：**优先缺陷修复与测试补充**（重点：消息模板迁移、判定类别、记录存储、许可证/来源标注）。
 > 新功能建议先开 issue 讨论，不直接提 PR。
 
 ```bash
@@ -16,7 +16,7 @@ git clone https://github.com/Canoe16type/astrbot_plugin_qq_group_manager.git
 cd astrbot_plugin_qq_group_manager
 # 用 AstrBot 自带解释器跑测试（缺 astrbot 依赖时导入会失败）：
 #   Linux/macOS 常见路径：~/.local/share/uv/tools/astrbot/bin/python
-python -m pip install pyyaml         # 仅元数据校验脚本需要；插件本体零第三方依赖
+python -m pip install pyyaml         # 仅元数据校验脚本需要；插件本体不新增第三方依赖；`aiohttp` 由 AstrBot 提供
 ```
 
 把目录放进 AstrBot 的 `plugins/` 下，或直接在仓库里跑离线自检（不需要 AstrBot 实例）：
@@ -26,7 +26,7 @@ python3 tools/check_metadata.py          # 元数据 / 配置 / 版本号一致�
 # 开发工具已拆到独立仓库（https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools）：
 #   git clone 后设置 QGM_PLUGIN_DIR 指向本插件目录，再跑 selftest_lexicon / selftest_variant / ...
 # 本仓库只保留 tools/check_metadata.py（版本/徽章/实测版本校验）
-python -m unittest discover -s tests -v     # 当前 452 例：指令别名 / 审核加固 / 撤销 / 存储 / 智能分级 / 话术 / 缓存
+python -m unittest discover -s tests -v     # 当前 457 例：指令别名 / 审核加固 / 撤销 / 存储 / 智能分级 / 话术 / 缓存
 node --check pages/dashboard/app.js         # 动过面板必跑
 ```
 
@@ -95,7 +95,7 @@ node --check pages/dashboard/app.js         # 动过面板必跑
   带 `@` 的模板默认走 markdown，否则 `<qqbot-at-user>` 不会被解析。
 - **新增群级配置**要同时改四处：`moderation.DEFAULT_SETTINGS`、面板 `index.html` 的 `s-<key>`、
   `app.js` 的 `S_KEYS` 与数值裁剪、`docs/GUIDE.md` 配置说明；插件级配置改 `_conf_schema.json`。
-- 涉及审核判定 / 变体检测 / 撤销 / 存储的改动，**必须**补 `tests/` 用例（见上表），并跑全量 452 例。
+- 涉及审核判定 / 变体检测 / 撤销 / 存储的改动，**必须**补 `tests/` 用例（见上表），并跑全量 457 例。
 - 改存储层时注意：记录**不常驻内存**、写盘要节流/摊还、序号在「清空后归零、有记录时单调」。
 - 不引入构建步骤（面板保持单文件 HTML 可直接打开）。
 
@@ -103,7 +103,7 @@ node --check pages/dashboard/app.js         # 动过面板必跑
 
 - 提交信息用 `type: 摘要` 形式（`feat` / `fix` / `docs` / `chore` / `refactor`），一条提交做一件事。
 - PR 描述里写清：**改了什么、为什么、怎么验证的**（跑了哪些自检）。
-- 涉及行为的改动请在 `CHANGELOG.md` 对应版本（当前为 `1.14.0`）里按「新增 / 修复 / 调整」加条目；
+- 涉及行为的改动请在 `CHANGELOG.md` 对应版本（当前为 `1.15.0`）里按「新增 / 修复 / 调整」加条目；
   文档改动同步 README（简洁）、`docs/GUIDE.md`（详细）、`CHANGELOG`（变更记录）三处。
 - PR 描述请附：变更摘要、影响面（判定/处罚/面板/存储）、跑过的测试与结果、需要人工验证的点
   （例如 markdown `@` 在真实群的渲染）。

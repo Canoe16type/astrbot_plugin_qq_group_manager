@@ -3,7 +3,7 @@
 
 # QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
-> 当前版本：1.14.0
+> 当前版本：1.15.0
 
 > **免责**
 >
@@ -202,7 +202,7 @@ AstrBot 平台设置里那个 id，例如 `qq_official_main:ABC123...`）；不�
 | `/群管 群规` | 见下 | 命令行添加的群规固定为「其他违规 / 中」；要精确设置类型与严重度请用面板 |
 | `/群管 审核` | 见下 | 诊断入口，不受维度开关限制 |
 
-### 指令结构（1.14.0）
+### 指令结构（1.15.0）
 
 指令按「大类 + 子命令」组织：`禁言`（解除 / 名单）、`记录`（判定 / 禁言 / 撤回 / 踢人）、`审批`（列表 / 通过 / 拒绝）、
 `状态`（日报 / 群 / 自检 / 群名）、`审核`、`群规`，外加撤回 / 举报 / 撤销 / 成员 / 管理登记 / 帮助。
@@ -1534,13 +1534,13 @@ intent `1<<24`（GROUP_MEMBER_EVENT），插件通过运行时注入 `member_eve
 | --- | --- |
 | 报 Bug / 提建议 | [Issue 模板](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) |
 | 报障前该带什么 | [SUPPORT.md](../SUPPORT.md)（版本、自检输出、记录 ID、脱敏要求） |
-| 开发与测试 | [CONTRIBUTING.md](../CONTRIBUTING.md)（环境、452 例测试、代码约定） |
+| 开发与测试 | [CONTRIBUTING.md](../CONTRIBUTING.md)（环境、457 例测试、代码约定） |
 | 行为准则 | [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) |
 | 安全漏洞（私密） | [SECURITY.md](../SECURITY.md) |
 | 更新记录 | [CHANGELOG](../CHANGELOG.md) |
 | 开发工具（自检/基准/构建/预览） | [devtools 仓库](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools)（非插件本体，不装进 AstrBot） |
 
-当前版本 **1.14.0**：数据底盘与备份体系补全；群昵称需要 AstrBot 4.30.0+。
+当前版本 **1.15.0**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
 
 ## 版本记录
 

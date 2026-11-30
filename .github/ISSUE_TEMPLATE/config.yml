@@ -9,3 +9,6 @@ contact_links:
   - name: 开发工具仓库（自检 / 基准 / 打包）
     url: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools
     about: 非插件本体，不要装进 AstrBot。
+  - name: 邮件反馈（oc16games@outlook.com）
+    url: mailto:oc16games@outlook.com
+    about: 不想公开 Issue 时，可发送版本、复现步骤和脱敏日志。

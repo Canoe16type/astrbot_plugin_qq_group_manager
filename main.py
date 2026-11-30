@@ -56,6 +56,9 @@ from .qgm.features.audit import policy as audit_policy
 from .qgm.features.audit import record as audit_record
 from .qgm.features.audit import format as audit_format
 from .qgm.features import permissions
+from .qgm.compat import botpy as compat_botpy
+from .qgm.features.templates import modules as tpl_modules
+from .qgm.features.templates import send as tpl_send
 from .qgm.features.groups import lifecycle as group_lifecycle
 from .qgm.features.config import store as config_store
 from .qgm.features.audit import service as audit_service
@@ -203,69 +206,7 @@ def _norm_media_url(u: str) -> str:
 
 
 def _patch_botpy_quote_fields() -> None:
-    """Monkey-patch botpy 消息类，补齐 QQ 官方群消息事件里的引用字段。
-
-    背景：QQ 官方群消息事件中，引用消息（message_type=103）的被引用消息
-    ID 位于 msg_elements[0].msg_idx（REFIDX 格式），原文位于
-    msg_elements[0].content，引用索引在 message_scene.ext（ref_msg_idx）。
-    但 botpy 的 BaseMessage/GroupMessage 的 __slots__ 不含 message_type /
-    msg_elements / message_scene，构造时这些字段被直接丢弃，导致 AstrBot
-    qq_official 适配器无法识别引用消息、永远不生成 Reply 组件，插件也就
-    拿不到"被引用了哪条消息"。
-
-    类已定义后无法真正扩展 __slots__，因此采用"原始 payload 外置存储 +
-    __getattr__ 兜底"的方式：构造消息时把完整 payload 存进 WeakKeyDictionary，
-    当适配器访问缺失字段（message_type / msg_elements / message_scene）时
-    由 __getattr__ 从 payload 中返回，使 AstrBot 适配器现有的引用解析逻辑
-    （message_type==103 + msg_elements[0]）得以生效。
-    不修改 AstrBot 本体代码；patch 失败不影响插件其余功能。
-    """
-    try:
-        import botpy.message as _botpy_message
-
-        base = _botpy_message.BaseMessage
-        if getattr(base, "_qq_group_manager_quote_patched", False):
-            return
-
-        # 注意：botpy 消息类用 __slots__ 且未含 __weakref__，实例既不能
-        # weakref 也无法挂载新属性，因此用 id() 索引的普通 dict 外置存储，
-        # 带 FIFO 上限防止内存膨胀；读取时校验 self.id 防止 id 复用误读。
-        _extra_by_id: dict[int, dict] = {}
-        _MAX_EXTRA = 2000
-        base._qq_group_manager_quote_data = _extra_by_id
-
-        _orig_init = base.__init__
-
-        def _patched_init(self, api, event_id, data):
-            _orig_init(self, api, event_id, data)
-            try:
-                if isinstance(data, dict):
-                    _extra_by_id[id(self)] = data
-                    if len(_extra_by_id) > _MAX_EXTRA:
-                        for _k in list(_extra_by_id)[: len(_extra_by_id) - _MAX_EXTRA]:
-                            del _extra_by_id[_k]
-            except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
-                pass
-
-        base.__init__ = _patched_init
-
-        # slots 类实例访问缺失属性时会触发 __getattr__，用它兜底读取
-        def _patched_getattr(self, name):
-            if name in ("message_type", "msg_elements", "message_scene"):
-                data = _extra_by_id.get(id(self))
-                if isinstance(data, dict) and data.get("id") == getattr(self, "id", None):
-                    return data.get(name)
-                return None
-            raise AttributeError(name)
-
-        base.__getattr__ = _patched_getattr
-        base._qq_group_manager_quote_patched = True
-    except Exception as e:  # pragma: no cover
-        logger.warning(
-            f"botpy 引用字段 patch 失败（引用撤回可能不可用）: {e}"
-        )
-
+    compat_botpy.patch_botpy_quote_fields(logger)
 
 _patch_botpy_quote_fields()
 
@@ -815,12 +756,6 @@ class QQGroupManager(Star):
     #   markdown   ![说明 #宽px #高px](url)，图片须公网可访问
     # 头像走 q.qlogo.cn 公开接口，无需鉴权、不消耗机器人配额。
     AT_TAG_FMT = '<qqbot-at-user id="{openid}" />'
-    AVATAR_URL_FMT = "https://q.qlogo.cn/qqapp/{appid}/{openid}/{size}"
-    # 头像源档位（qlogo 公开支持的规格）：按展示尺寸就近向上取，小图不拉大图，大图不糊
-    AVATAR_SRC_TIERS = (40, 100, 640)
-    _AVATAR_PH_RE = re.compile(r"\{avatar(?::(\d+))?\}")
-    _LEGACY_AT_RE = re.compile(r"<@!?([0-9A-Za-z_-]{8,})>")
-    _AT_TAG_RE = re.compile(r'<qqbot-at-user id="([^"]+)"\s*/>')
 
     def _at_tag(self, openid: str) -> str:
         """openid → QQ 官方 @ 标签；空值返回空串。"""
@@ -872,83 +807,9 @@ class QQGroupManager(Star):
                 return av
         return ""
 
-    def _expand_msg_modules(
-        self, text: str, event: AstrMessageEvent | None, fmt: str,
-        target: str = "", platform_id: str = "",
-    ) -> str:
-        """展开模板里的内置模块。
-
-        ``{at}``         → @成员 标签（_render 传了 at= 时不会残留到这里）
-        ``{avatar}``     → 成员头像，走 markdown 图片语法，仅 markdown 格式生效
-        ``{avatar:160}`` → 指定展示尺寸（夹在 24~320px，自动选清晰度档位）
-        旧 ``<@openid>`` → 自动升级为官方新标签
-
-        ``event`` 可以为 None：入群欢迎这类「没有可回复事件、只能发主动消息」
-        的场景拿不到 AstrMessageEvent，此时用 ``platform_id`` + ``target``
-        （成员 openid）来拼 @ 标签和头像。
-        """
-        if not text:
-            return text
-        need_at = "{at}" in text
-        need_avatar = "{avatar" in text
-        need_legacy = "<@" in text
-        if not (need_at or need_avatar or need_legacy):
-            return text
-
-        if event is not None:
-            try:
-                pid = event.get_platform_id()
-            except Exception:
-                pid = ""
-        else:
-            pid = platform_id
-        appid = self._platform_appid(pid) if pid else ""
-        if target:
-            openid = str(target).strip()
-        else:
-            try:
-                openid = str(event.get_sender_id() or "").strip() if event is not None else ""
-            except Exception:
-                openid = ""
-
-        if need_at:
-            tag = self._at_tag(openid) if (appid and openid) else ""
-            if not tag:  # 非 QQ 官方通道或拿不到 openid：退化成文字 @昵称
-                try:
-                    nick = str(event.get_sender_name() or "").strip() if event is not None else ""
-                except Exception:
-                    nick = ""
-                tag = f"@{nick}" if nick else ""
-            text = text.replace("{at}", tag)
-
-        if need_avatar:
-
-            def _sub(m):
-                # 纯文本 / 图片消息里塞不进 markdown 图片，静默去掉避免露出语法
-                if not openid or fmt != "markdown":
-                    return ""
-                try:
-                    disp = int(m.group(1)) if m.group(1) else 100
-                except ValueError:
-                    disp = 100
-                disp = max(24, min(disp, 320))
-                # 官方事件优先提供头像 URL；旧适配器没有该字段时回退 qlogo 拼接
-                url = self._official_avatar_url(event, openid)
-                if not url:
-                    if not appid:
-                        return ""
-                    # 小图档（≤40px 展示）只取 40 的源，别为一个表情大小的头像拉 640 大图
-                    src = next((t for t in self.AVATAR_SRC_TIERS if t >= disp),
-                               self.AVATAR_SRC_TIERS[-1])
-                    url = self.AVATAR_URL_FMT.format(appid=appid, openid=openid, size=src)
-                return f"![avatar #{disp}px #{disp}px]({url})"
-
-            text = self._AVATAR_PH_RE.sub(_sub, text)
-
-        if need_legacy and appid:
-            # 只升级 QQ 官方通道；频道/其他平台的 <@id> 不是 openid，不能动
-            text = self._LEGACY_AT_RE.sub(lambda m: self._at_tag(m.group(1)), text)
-        return text
+    def _expand_msg_modules(self, text: str, event, fmt: str,
+                            target: str = "", platform_id: str = "") -> str:
+        return tpl_modules.expand_msg_modules(self, text, event, fmt, target, platform_id)
 
     def _plain_at_name(self, event, openid: str, group: str = "") -> str:
         """纯文本模式下的 @ 显示：优先成员档案群昵称/昵称，其次发送者名，最后后 6 位。"""
@@ -968,57 +829,7 @@ class QQGroupManager(Star):
         return "@" + (name or str(openid)[-6:])
 
     async def _reply(self, event: AstrMessageEvent, text: str) -> None:
-        """统一回复出口：按模板配置的格式决定怎么发。
-
-        格式（text / markdown / image）由面板「消息模板」页签保存在
-        plugin_data/msg_formats.json，内容本身仍在 AstrBot 配置里，
-        所以升级不会改变任何既有配置，最坏情况退化成纯文本。
-        """
-        if not text:
-            return
-        key = getattr(text, "tpl_key", "") or ""
-        fmt = self._tpl_format(key) if key else "text"
-        content = self._expand_msg_modules(
-            str(text), event, fmt, getattr(text, "tpl_target", "")
-        )
-        if fmt != "markdown" and content:
-            group = ""
-            try:
-                group = str(event.get_group_id() or "") if event is not None else ""
-            except Exception:
-                group = ""
-            content = self._AT_TAG_RE.sub(
-                lambda m: self._plain_at_name(event, m.group(1), group), content)
-        is_img = fmt == "image"
-        img_url = ""
-        if is_img:
-            img_url = str((self._tpl_formats.get(key) or {}).get("url") or "").strip()
-        # 图片消息的正文只是配文，允许为空；纯文本 / Markdown 展开后全空就别推空消息
-        if not content.strip() and not img_url:
-            return
-        try:
-            if fmt == "markdown":
-                try:
-                    chain = MessageChain([Plain(content)])
-                    chain.use_markdown(True)
-                    await event.send(chain)
-                    return
-                except Exception as e:
-                    # markdown 通道失败（40034124 / 内容校验等）→ 退回纯文本，别把消息吞了
-                    self.logger.warning(f"markdown 发送失败，降级为纯文本: {e}")
-            if is_img:
-                if img_url:
-                    comps: list = [Image(file=img_url)]
-                    if content.strip():
-                        comps.append(Plain("\n" + content.strip()))
-                    await event.send(MessageChain(comps))
-                    return
-                # 图片地址为空：退回纯文本，绝不吞消息
-            chain = MessageChain([Plain(content)])
-            chain.use_markdown(False)  # 显式纯文本，避免被平台默认 markdown 解析
-            await event.send(chain)
-        except Exception as e:
-            self.logger.error(f"回复消息失败: {e}")
+        return await tpl_send.reply(self, event, text)
 
     async def _send_group_proactive(self, group_openid, text, platform_id, *, at_openid='', keyboard=None):
         """薄壳：见 status_proactive。"""

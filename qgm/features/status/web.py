@@ -11,6 +11,7 @@ from astrbot.api.web import json_response, request, stream_response
 
 from ...kernel.constants import PLUGIN_NAME, PLUGIN_VERSION
 from ...kernel import data_health, data_migration
+from . import guide as guide_html
 from ...kernel.timefmt import fmt_ts
 
 LOG_SSE_HEARTBEAT_SEC = 15  # 日志 SSE 空闲保活间隔（秒）
@@ -226,3 +227,11 @@ async def web_mod_data_migration(host):
         except Exception as e:
             host.logger.warning(f"[数据][迁移] 检查失败：{e}")
             return json_response({"status": "error", "issues": [str(e)]}, status_code=500)
+
+
+async def web_mod_guide(host):
+        try:
+            return json_response({"html": guide_html.render_guide(str(request.query.get("theme") or "light"))})
+        except Exception as e:
+            host.logger.warning(f"[帮助] 渲染 GUIDE.md 失败：{e}")
+            return json_response({"html": "", "error": str(e)}, status_code=500)

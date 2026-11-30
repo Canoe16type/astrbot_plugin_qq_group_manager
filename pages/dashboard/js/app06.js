@@ -1,6 +1,6 @@
 const drawer=document.getElementById('drawer'), scrim=document.getElementById('scrim'),
       dlist=document.getElementById('dlist'), dq=document.getElementById('dq');
-let curTab='terms';
+let curTab='guide';
 
 const openKeys=new Set();                 /* 已展开的卡片（key = 页签:条目id） */
 /* 「去这里」按钮文案：设置类写「去设置：xxx」，其余写「去这里：xxx」 */
@@ -40,6 +40,8 @@ dlist.onclick=e=>{                        /* 复制 Markdown 写法 / 点问题�
   on?openKeys.add(c.dataset.k):openKeys.delete(c.dataset.k);
 };
 const TABMETA={
+  guide:['使用指南','完整 docs/GUIDE.md，自包含 HTML 阅读器'],
+  panel:['面板功能','1.14 数据备份、导入恢复与迁移检查'],
   terms:['术语词典','平台术语已核对 QQ 官方文档，插件术语整理自插件 docs/GUIDE.md'],
   cmd:['指令手册','群内发送；标「管理员指令」的需要权限'],
   md:['Markdown 大全','按 QQ 官方「Markdown 消息」核对：每条给可复制的写法，并演示渲染效果'],
@@ -95,8 +97,34 @@ function mdCard(t, i){
   </div>`;
 }
 
+let guideHtml = "", guideLoading = false;
+const helpBridge = bridge;
+async function loadGuideHtml(){
+  if(guideLoading) return;
+  guideLoading = true;
+  try {
+    const r = await helpBridge.apiGet("mod/guide", { theme: document.documentElement.dataset.theme || "light" });
+    guideHtml = r.html || `<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;padding:30px">读取 GUIDE.md 失败：${esc(r.error || "未知错误")}</body>`;
+  } catch (e) {
+    guideHtml = `<!doctype html><meta charset="utf-8"><body style="font:14px system-ui;padding:30px">读取 GUIDE.md 失败：${esc(e.message || "请求异常")}</body>`;
+  }
+  guideLoading = false;
+  if(curTab === "guide") render();
+}
 function render(){
   const q=dq.value.trim().toLowerCase();
+  if(curTab!=='guide') dlist.style.overflow='';
+  if(curTab==='guide'){
+    if(!guideHtml){ if(!guideLoading) loadGuideHtml(); dlist.innerHTML = emptyBox("search", "正在加载完整使用指南…"); return; }
+    const frame = document.createElement("iframe");
+    frame.className = "guide-frame";
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.style.cssText = "display:block;width:100%;height:calc(100vh - 118px);border:0;background:#f5f8fb";
+    dlist.style.overflow = "hidden";
+    frame.srcdoc = guideHtml;
+    dlist.replaceChildren(frame);
+    return;
+  }
   const list=HELP[curTab].map((t,i)=>[t,i]).filter(([t])=>helpRank(t,q)<9)
     .sort((a,b)=>helpRank(a[0],q)-helpRank(b[0],q)||a[1]-b[1]).map(([t])=>t);
   if(curTab==='md'){
@@ -129,6 +157,10 @@ function render(){
 }
 function openHelp(tab,id){
   if(tab){curTab=tab;[...document.querySelectorAll('#seg button')].forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));}
+  const drawerEl=document.getElementById('drawer');
+  if(drawerEl){const doc=curTab==='guide';drawerEl.classList.toggle('docmode',doc);drawerEl.style.width=doc?'100vw':'';drawerEl.style.maxWidth=doc?'100vw':'';}
+  const ds=document.querySelector('.dsearch'); if(ds) ds.style.display=(curTab==='guide')?'none':'';
+  if(curTab==='guide') guideHtml='';
   if(id){dq.value='';openKeys.add(curTab+':'+id);}
   render(); drawer.classList.add('on'); scrim.classList.add('on'); setTimeout(()=>dq.focus(),180);
   if(id){const el=dlist.querySelector(`[data-k="${curTab}:${id}"]`);
@@ -137,14 +169,13 @@ function openHelp(tab,id){
                 el.scrollIntoView({block:'center'}); flash(el);}}
 }
 function closeHelp(){drawer.classList.remove('on');scrim.classList.remove('on');}
-document.getElementById('helpBtn').onclick=()=>openHelp('terms');
+document.getElementById('helpBtn').onclick=()=>openHelp('guide');
 document.getElementById('closeBtn').onclick=closeHelp;
 scrim.onclick=closeHelp;
-document.getElementById('seg').onclick=e=>{if(e.target.dataset.tab){curTab=e.target.dataset.tab;
-  [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));render();}};
+document.getElementById('seg').onclick=e=>{if(e.target.dataset.tab){openHelp(e.target.dataset.tab);}};
 dq.oninput=render;
 document.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openHelp('terms');}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openHelp('guide');}
   if(e.key==='Escape')closeHelp();});
 
 /* ================= 成员档案（openid <-> 昵称/备注） ================= */

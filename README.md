@@ -5,7 +5,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.14.0-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.15.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
@@ -43,6 +43,8 @@
 | **统一记录** | `/群管 记录` 查判定/禁言/撤回/踢人；普通成员可查自己的记录 |
 | **Web 面板** | 状态、群列表、群规、词典、记录、日志、设置都在一个面板里 |
 | **消息模板** | 审核、欢迎、退群、审批等话术统一在「设置 → 消息模板」 |
+| **数据备份** | 分类备份/导入/导出/恢复，升级前自动备份，含插件设置与消息模板 |
+| **使用指南** | 面板帮助中心内置完整 GUIDE 阅读器，数据迁移检查可只读扫描旧文件 |
 | **词库与变体** | 内置/自定义词库、白名单、命中测试；变体只做关键词兜底 |
 
 ## 30 秒了解
@@ -51,7 +53,7 @@
 - 群外：面板查记录、处理待办、撤销误判、改模板
 - 所有处罚有记录 ID，可追溯、可撤销
 - 只支持 QQ 官方机器人（`qq_official` / `qq_official_webhook`）
-- 不改 AstrBot 本体，零额外 pip 依赖
+- 不改 AstrBot 本体，不新增额外 pip 依赖（`aiohttp` 由 AstrBot 提供）
 
 ## 环境要求
 
@@ -61,7 +63,7 @@
 | 推荐 | **4.25.3 及以上**（侧边栏入口、主题同步更完整） |
 | 群昵称 | **4.30.0 及以上** |
 | 平台 | `qq_official` 或 `qq_official_webhook` |
-| 依赖 | 无额外 pip 包 |
+| 依赖 | 不新增额外 pip 包；`aiohttp` 由 AstrBot 提供 |
 
 > 4.24.1 以前无法体验完整面板，**不予推荐**。
 
@@ -111,7 +113,7 @@
 | OneBot / NapCat / Lagrange / go-cqhttp | ❌ 不支持 |
 | 其他聊天平台的群管适配 | ❌ 不支持 |
 | WebUI 管理面板 | ✅ |
-| 额外 pip 依赖 | ✅ 不需要 |
+| 额外 pip 依赖 | ✅ 不需要额外安装；`aiohttp` 由 AstrBot 提供 |
 | 修改 AstrBot 本体 | ❌ 不需要 |
 
 ### 不在范围内

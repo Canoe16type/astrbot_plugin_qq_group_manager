@@ -17,7 +17,7 @@ class PanelBundleTest(unittest.TestCase):
             self.assertLessEqual(lines, 1200, f"{p.name} 已有 {lines} 行，继续增长请再分片")
 
     def test_scripts_are_loaded_in_order(self):
-        tags = re.findall(r'<script src="js/(app\d+\.js)" defer></script>', HTML)
+        tags = re.findall(r'<script src="js/(app\d+\.js)(?:\?[^"]*)?" defer></script>', HTML)
         self.assertEqual(tags, [f"app{i:02d}.js" for i in range(1, 7)])
         for name in tags:
             self.assertTrue((JS_DIR / name).is_file(), name)

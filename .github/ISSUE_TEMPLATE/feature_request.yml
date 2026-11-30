@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        当前版本 **1.10.0**。提建议前请先搜索是否已有同类 issue。
-        1.7.x 阶段以稳定性与缺陷修复优先，新功能会排期评估。
+        当前版本 **1.15.0**。提建议前请先搜索是否已有同类 issue。
+        本轮重构后优先处理体验问题和稳定性缺陷，新功能会排期评估。
 
   - type: textarea
     id: problem

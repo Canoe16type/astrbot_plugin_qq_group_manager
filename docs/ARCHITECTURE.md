@@ -9,9 +9,11 @@
 
 ```mermaid
 flowchart TD
-    MAIN[main.py<br/>入口与薄壳] --> PLUGIN[plugin.py<br/>装配]
-    PLUGIN --> FEATURES[features/<br/>垂直业务切片]
-    FEATURES --> INTEGRATIONS[integrations/<br/>QQ API / 日志]
+    MAIN[main.py<br/>入口与薄壳] --> COMMANDS[commands/<br/>命令解析与分发]
+    MAIN --> WEB[web/<br/>Web API 注册]
+    MAIN --> FEATURES[features/<br/>垂直业务切片]
+    MAIN --> COMPAT[compat/<br/>宿主兼容补丁]
+    FEATURES --> INTEGRATIONS[integrations/<br/>QQ API / 日志出口]
     FEATURES --> KERNEL[kernel/<br/>存储 / 文本 / 基础设施]
     INTEGRATIONS --> KERNEL
 ```
@@ -19,14 +21,17 @@ flowchart TD
 ```
 main.py            # 入口与薄壳：装饰器 + 生命周期，不写业务
 qgm/
+  commands/        # 命令解析、路由、运行观测
+  web/             # Web API 注册与路由表
+  compat/          # AstrBot / botpy 兼容补丁
   kernel/          # 纯工具/基础设施：禁止 import features、integrations、main
-  integrations/    # QQ API、botpy 补丁、日志出口：只依赖 kernel
-  features/        # 垂直切片：mute / approval / audit / members / lexicon / status
-  plugin.py        # 装配：把 features 接到 AstrBot（目标）
+  integrations/    # QQ API、日志出口：只依赖 kernel
+  features/        # 垂直切片：admin / approval / audit / config / groups / kick /
+                   #              lexicon / members / mute / records / status / templates
 ```
 
 1. **features 之间不得互相 import**；共享能力下沉 kernel，或经 `Deps` 注入。
-2. `qgm` 内禁止 `import main`；`main.py` 负责导入 `qgm.plugin`。
+2. `qgm` 内禁止 `import main`；`main.py` 负责装配 `qgm.commands` / `qgm.web` / `qgm.features`。
 3. 业务落盘只走 `qgm/kernel/storage.py` 的原子写，禁止各处 `open(..., "w")`。
 4. 日志统一走 `plugin_logger` + 上下文注入，不新增裸 `logging`。
 5. `metadata.yaml` 的 `author` / `name` / `version` **保持不变**（市场身份），入口 `main.py`、包根结构不动。
