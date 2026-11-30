@@ -5,7 +5,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.13.0-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.14.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
@@ -254,7 +254,9 @@ QQ 官机没有对应事件，插件只能记录自己执行的操作。
 
 ## 升级与备份
 
-升级前建议备份：
+从 1.14 起，后续版本升级会自动备份；首次从 1.13 升级请先手动备份。也可在 **设置 → 数据备份** 创建/导出/恢复。
+
+手动备份目录：
 
 ```text
 data/plugin_data/astrbot_plugin_qq_group_manager/
