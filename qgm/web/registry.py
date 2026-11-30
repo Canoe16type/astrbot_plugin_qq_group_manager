@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 
 from ..features.records import web as records_web
+from ..features.status import web as status_web
 from ..kernel.constants import WEB_API_PREFIX
 
 
@@ -19,6 +20,9 @@ def _register_web_apis(host):
         ctx.register_web_api(f"/{WEB_API_PREFIX}/logs", host.web_logs, ["GET"], "QQ群管-日志查询")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/logs/stream", host.web_logs_stream, ["GET"], "QQ群管-日志SSE")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/logs/clear", host.web_logs_clear, ["POST"], "QQ群管-清空日志")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/backups", partial(status_web.web_mod_backups, host), ["GET"], "数据-备份列表")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/backups/create", partial(status_web.web_mod_backups_create, host), ["POST"], "数据-立即备份")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/backups/restore", partial(status_web.web_mod_backups_restore, host), ["POST"], "数据-恢复备份")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/poll", host.web_poll_now, ["POST"], "QQ群管-立即轮询")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/config", host.web_config_save, ["POST"], "QQ群管-保存默认禁言理由")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/config/schema", host.web_config_schema, ["GET"], "QQ群管-配置schema与当前值")
