@@ -194,6 +194,7 @@ async def web_mod_backups_export(host):
             filename, raw = data_health.export_zip(host._plugin_data_dir(), name)
             return json_response({"ok": True, "filename": filename, "data": base64.b64encode(raw).decode("ascii")})
         except Exception as e:
+            host.logger.warning(f"[数据] 导出备份失败：{e}")
             return json_response({"ok": False, "error": str(e)}, status_code=400)
 
 async def web_mod_backups_import(host):
