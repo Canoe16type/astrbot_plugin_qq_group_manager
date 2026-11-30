@@ -186,6 +186,10 @@ async def web_mod_backups(host):
         try:
             payload = await request.json(default={})
             action = str(payload.get("action") or "")
+            if action == "export":
+                name = str(payload.get("name") or "")
+                filename, raw = data_health.export_zip(host._plugin_data_dir(), name)
+                return json_response({"ok": True, "filename": filename, "data": base64.b64encode(raw).decode("ascii")})
             if action == "create":
                 cats = payload.get("categories") or list(data_health.CATEGORIES)
                 files = []
