@@ -5,6 +5,7 @@ from __future__ import annotations
 import platform
 
 from ...kernel.constants import PLUGIN_VERSION
+from ...kernel import data_health
 
 
 async def _cmd_status(host, event, parts=None):
@@ -77,6 +78,8 @@ async def _cmd_selfcheck(host, event, parts=None):
             f"并发闸门：排队 {host._mod_llm_pending.get(g, 0)}/{queue or '不限'}"
             f"｜单次超时 {timeout or '不限'}s",
             last_line,
+            f"数据文件：{len(info['missing'])} 缺失｜{len(info['errors'])} 异常｜{round(info['total_bytes']/1024)} KB"
+            if (info := data_health.inspect(host._plugin_data_dir())) else "数据文件：检查失败",
             f"运行环境：Python {platform.python_version()}｜插件 {PLUGIN_VERSION}",
             "提示：不做主动探活（会真花钱）；想看调用细节，把日志级别调到 DEBUG 看 [模型] 行。",
         ]

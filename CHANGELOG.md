@@ -23,6 +23,8 @@
 - 新增 history_store 容错/到期测试，全量测试 430 → 432
 - 新增 `qgm/features/status/group_state.py`，外迁 known_groups 与 group_intro_state 的读写
 - 新增 group_state 容错测试，全量测试 → 434
+- 新增 `qgm/kernel/data_health.py`：数据文件 stat 检查与手动备份
+- `/群管 自检` 增加数据文件缺失/损坏摘要，全量测试 → 436
 
 ## 1.13.0（2026-11-30）
 

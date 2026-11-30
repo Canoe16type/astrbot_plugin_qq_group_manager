@@ -1,0 +1,30 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from qgm.kernel import data_health
+
+
+class DataHealthTest(unittest.TestCase):
+    def test_inspect_and_backup(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "known_groups.json").write_text('{"g":"bot"}', encoding="utf-8")
+            (root / "mod_verdicts.jsonl").write_text("{}\n", encoding="utf-8")
+            info = data_health.inspect(root)
+            self.assertEqual(info["missing"], [x for x in data_health.FILES if x not in ("known_groups.json", "mod_verdicts.jsonl")])
+            self.assertEqual(info["errors"], [])
+            dest = Path(data_health.backup(root))
+            self.assertTrue((dest / "known_groups.json").exists())
+            self.assertTrue((dest / "mod_verdicts.jsonl").exists())
+
+    def test_bad_json_reports_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "known_groups.json").write_text("{broken", encoding="utf-8")
+            info = data_health.inspect(root)
+            self.assertIn("known_groups.json", info["errors"])
+
+
+if __name__ == "__main__":
+    unittest.main()
