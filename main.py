@@ -56,6 +56,7 @@ from .qgm.features.audit import policy as audit_policy
 from .qgm.features.audit import record as audit_record
 from .qgm.features.audit import format as audit_format
 from .qgm.features import permissions
+from .qgm.features.groups import lifecycle as group_lifecycle
 from .qgm.features.audit import service as audit_service
 from .qgm.features.audit import review as audit_review
 from .qgm.features.audit import revoke as audit_revoke
@@ -501,123 +502,16 @@ class QQGroupManager(Star):
         return await members_names._try_fetch_group_name(self, group, pid)
 
     async def _send_group_intro(self, group: str, pid: str, event_id: str = "") -> bool:
-        """发送群管功能介绍。带 event_id 时走被动消息（入群事件专用，不受 11251 限制）。"""
-        text = self._render(
-            "msg_group_intro",
-            bot_name=pid,
-            group_name=(self.mod.get_group_meta(group).get("name") or group),
-        )
-        if not text.strip():
-            self.logger.info("[入群事件] 群管自我介绍文案为空，跳过")
-            return False
-        try:
-            api = self._get_api(pid)
-            await api.send_group_message(group, text, event_id=event_id)
-        except Exception as e:                                   # noqa: BLE001
-            self.logger.warning(f"[入群事件] 群管功能介绍发送失败: {e}")
-            return False
-        self.logger.info(f"[入群事件] 已发送群管功能介绍: group={group} 被动={bool(event_id)}")
-        return True
+        return await group_lifecycle.send_intro(self, group, pid, event_id)
 
     async def _on_group_add_robot(self, data, pid: str) -> None:
-        """GROUP_ADD_ROBOT：机器人被拉进某个群。
+        return await group_lifecycle.on_add(self, data, pid)
 
-        入群瞬间就能拿到 group_openid（不用等群里说第一句话），并用事件 id 做被动回复。
-        发送成功 -> 本群旧方案自动撤销；发送失败 -> 留 pending，等首条消息兜底。
-        """
-        group = str(getattr(data, "group_openid", "") or "")
-        event_id = str(getattr(data, "event_id", "") or "")
-        if not group:
-            return
-        op = str(getattr(data, "op_member_openid", "") or "")
-        self.logger.info(
-            f"[入群事件] 机器人被加入群 {group}"
-            + (f"（操作人={op[:10]}…）" if op else "")
-        )
-
-        # ① 立刻登记群（写进 known_groups，不做静默频繁拉取）
-        if self._known_groups.get(group) != pid:
-            self._known_groups[group] = pid
-            self._save_known_groups()
-
-        # ② 群名只拉这一次
-        name = await self._try_fetch_group_name(group, pid)
-        if name:
-            self.logger.info(f"[入群事件] 已记录群名: {name}")
-
-        # ③ 自我介绍：事件优先，失败留给旧方案
-        if group in self._intro_done:
-            self.logger.info(f"[入群事件] 本群已发过自我介绍（{self._intro_done[group]}），跳过")
-            return
-        # 「本群还没发过自我介绍」——开关关着也要记：事件路径不发时，
-        # 首条消息那边才有办法认出这个群、并按旧方案自己的开关兜底。
-        self._intro_pending[group] = time.time()
-        self._save_intro_state()
-        if not bool(self._read_config_value(("basic", "enable_group_add_intro"), default=True,
-                                            legacy_keys=("enable_group_add_intro",))):
-            self.logger.info("[入群事件] 群管自我介绍已关闭，交给首条消息兜底（受旧开关约束）")
-            return
-        if await self._send_group_intro(group, pid, event_id=event_id):
-            self._mark_intro_done(group, "event")
-        else:
-            self.logger.warning(f"[入群事件] 自我介绍未发出，等本群首条消息用旧方案兜底: {group}")
-
-    # ------------------------------------------------------------------
-    # 机器人被移出群：GROUP_DEL_ROBOT 事件 + bot_state 兜底校验
-    #   事件是官方在「机器人被移出群」瞬间推过来的，最权威；
-    #   GET /v2/groups/{group_openid}/bot_state 用来二次确认（以及给
-    #   /群管 体检 手动巡检用）。两者都不依赖群里有新消息。
-    # ------------------------------------------------------------------
     async def _on_group_del_robot(self, data, pid: str) -> None:
-        """GROUP_DEL_ROBOT：机器人被移出群（被踢／主动退群都算）。
-
-        数据回收是主目的：群都没了，成员档案、群规、判定记录、禁言/撤回历史
-        留着只会让面板越堆越乱，openid 也认不出是谁。
-        """
-        group = str(getattr(data, "group_openid", "") or "")
-        if not group:
-            return
-        op = str(getattr(data, "op_member_openid", "") or "")
-        ts = getattr(data, "timestamp", "")
-        self.logger.info(
-            f"[退群事件] 机器人被移出群 {group}"
-            + (f"（操作人={op[:10]}…）" if op else "")
-            + (f" timestamp={ts}" if ts else "")
-        )
-
-        if not self._purge_enabled():
-            self.logger.info(
-                "[退群事件] 自动清理已关闭（basic.enable_group_del_purge），"
-                "仅记录日志，不动数据"
-            )
-            return
-
-        # bot_state 二次确认：接口可用时以它为准（能挡掉误推事件），
-        # 接口不可用（11253 无权限／网络错）就以事件为准 —— 事件本身已经够权威。
-        state, detail = await self._check_group_presence(group, pid)
-        if state == "in":
-            self.logger.warning(
-                f"[退群事件] bot_state 显示机器人仍在群（{detail}），"
-                f"疑似误推或已被重新拉回，本次跳过清理: {group}"
-            )
-            return
-        self.logger.info(f"[退群事件] bot_state 校验结果：{detail}")
-
-        summary = self._purge_group_data(
-            group, pid, reason=f"机器人被移出群（操作人={op[:10] or '未知'}）"
-        )
-        self.logger.info(
-            f"[退群事件] 已清理群 {group} 的数据：" + _purge_summary_text(summary)
-        )
+        return await group_lifecycle.on_del(self, data, pid)
 
     def _purge_enabled(self) -> bool:
-        return bool(
-            self._read_config_value(
-                ("basic", "enable_group_del_purge"),
-                default=True,
-                legacy_keys=("enable_group_del_purge",),
-            )
-        )
+        return group_lifecycle.purge_enabled(self)
 
     async def _check_group_presence(self, group: str, pid: str=''):
         """薄壳：见 qgm/features/members/names.py。"""
