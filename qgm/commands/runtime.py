@@ -123,9 +123,11 @@ async def _run_command(host, event, forced_cmd=None, skip=0):
             cmd = await host._handle_command(event, text, forced_cmd=forced_cmd, skip=skip)
             if cmd:
                 elapsed = (time.monotonic() - started) * 1000
-                host.logger.info(
-                    f"[命令] 完成 cmd={cmd} group={event.get_group_id()} elapsed={elapsed:.1f}ms"
-                )
+                line = f"[命令] 完成 cmd={cmd} group={event.get_group_id()} elapsed={elapsed:.1f}ms"
+                if elapsed >= 500:
+                    host.logger.warning(f"[命令] 慢命令 {line}")  # 慢命令只报一次阈值告警
+                else:
+                    host.logger.debug(line)
         except Exception as e:
             elapsed = (time.monotonic() - started) * 1000
             host.logger.error(
