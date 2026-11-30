@@ -57,6 +57,7 @@ from .qgm.features.audit import record as audit_record
 from .qgm.features.audit import format as audit_format
 from .qgm.features import permissions
 from .qgm.features.groups import lifecycle as group_lifecycle
+from .qgm.features.config import store as config_store
 from .qgm.features.audit import service as audit_service
 from .qgm.features.audit import review as audit_review
 from .qgm.features.audit import revoke as audit_revoke
@@ -733,13 +734,7 @@ class QQGroupManager(Star):
     # 嵌套配置读取（配合分组式 _conf_schema.json）
     # ------------------------------------------------------------------
     def _read_path(self, path: tuple[str, ...], missing=None):
-        """按路径读取嵌套配置，找不到返回 missing。"""
-        current = self.config
-        for key in path:
-            if not isinstance(current, dict) or key not in current:
-                return missing
-            current = current[key]
-        return current
+        return config_store.read_path(self.config, path, missing)
 
     def _read_config_value(
         self,
@@ -747,19 +742,7 @@ class QQGroupManager(Star):
         default=None,
         legacy_keys: tuple[str, ...] = (),
     ):
-        """优先读新分组路径，读不到回退旧扁平 key，最后用默认值。
-
-        这样用户历史保存的扁平配置（改过的模板等）在迁移后仍能生效。
-        """
-        missing = object()
-        value = self._read_path(primary_path, missing)
-        if value is not missing and value is not None:
-            return value
-        for legacy_key in legacy_keys:
-            value = self.config.get(legacy_key, missing)
-            if value is not missing and value is not None:
-                return value
-        return default
+        return config_store.read_config_value(self.config, primary_path, default, legacy_keys)
 
     # ------------------------------------------------------------------
     # 模板渲染
@@ -792,39 +775,19 @@ class QQGroupManager(Star):
     TPL_FALLBACKS = TEMPLATE_DEFAULTS
 
     def _tpl_formats_path(self) -> str:
-        return os.path.join(self._plugin_data_dir(), "msg_formats.json")
+        return config_store.tpl_formats_path(self)
 
     def _load_tpl_formats(self) -> dict:
-        path = self._tpl_formats_path()
-        try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                return {k: v for k, v in data.items() if isinstance(v, dict)}
-        except FileNotFoundError:
-            return {}
-        except Exception as e:
-            self.logger.warning(f"读取消息模板格式失败，全部按纯文本处理: {e}")
-        return {}
+        return config_store.load_tpl_formats(self)
 
     def _save_tpl_formats(self) -> None:
-        path = self._tpl_formats_path()
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(self._tpl_formats, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, path)  # 原子替换：写一半中断也不会把已有格式文件写坏
+        config_store.save_tpl_formats(self, self._tpl_formats)
 
     def _tpl_format(self, key: str) -> str:
-        meta = self._tpl_formats.get(key) or {}
-        kind = str(meta.get("type") or "markdown").strip().lower()
-        return kind if kind in self.TPL_FORMAT_KINDS else "markdown"
+        return config_store.tpl_format(self._tpl_formats, key, self.TPL_FORMAT_KINDS)
 
     def _tpl_keys(self) -> set[str]:
-        schema = self._conf_schema()
-        group = schema.get("templates") if isinstance(schema.get("templates"), dict) else {}
-        items = group.get("items") if isinstance(group.get("items"), dict) else {}
-        return {k for k, v in items.items() if isinstance(v, dict)}
+        return config_store.tpl_keys(self)
 
     def _render(self, key: str, **kw) -> str:
         tpl = str(self._read_config_value(("templates", key), default="", legacy_keys=(key,)))
