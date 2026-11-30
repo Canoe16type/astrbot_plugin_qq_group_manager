@@ -2030,3 +2030,10 @@ body{
 #tab-settings .data-backup-card{margin:0 0 12px!important;border-left:3px solid var(--acc)}
 #tab-settings .data-backup-card .section-line h3 .badge{margin-left:5px;font-size:9px}
 #tab-settings .data-backup-card .desc{color:var(--ink2)}
+
+
+/* 备份分类：标题 + 具体内容 */
+#tab-settings .backup-categories label{align-items:flex-start;line-height:1.4;padding:8px 9px;flex:1 1 190px}
+#tab-settings .backup-categories label input{margin-top:2px}
+#tab-settings .backup-categories label b{display:block;color:var(--ink2);font-size:10px}
+#tab-settings .backup-categories label small{display:block;color:var(--dim);font-size:9px;margin-top:2px;white-space:normal}

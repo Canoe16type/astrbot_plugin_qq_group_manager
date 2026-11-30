@@ -898,7 +898,11 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="card data-backup-card">
   <div class="section-line"><h3>数据备份 <span class="badge ice">仅本插件</span></h3><button class="btn ghost small" id="btnBackupNow">＋ 立即备份</button></div>
   <p class="desc">备份范围仅限本插件的群映射、成员档案、审核/处罚记录和词库状态；不包含 AstrBot 本体配置、其他插件数据或 QQ 群文件。清空记录前也会自动备份。</p>
-  <div class="backup-categories"><label title="known_groups / members / member_stats"><input type="checkbox" data-bkp-cat="groups" checked> 群与成员</label><label title="mod_verdicts / mute / recall / kick"><input type="checkbox" data-bkp-cat="records" checked> 审核与处罚</label><label title="group_intro_state / variant_stats"><input type="checkbox" data-bkp-cat="state" checked> 词库与状态</label></div>
+  <div class="backup-categories">
+   <label title="known_groups.json / members.json / member_stats.json / member_daily_stats.json"><input type="checkbox" data-bkp-cat="groups" checked><span><b>群与成员</b><small>群名与群映射、成员昵称/备注、入退群次数</small></span></label>
+   <label title="mod_verdicts.jsonl / mute_history.json / recall_history.json / kick_history.json"><input type="checkbox" data-bkp-cat="records" checked><span><b>审核与处罚记录</b><small>判定、禁言、撤回、踢人的操作留痕</small></span></label>
+   <label title="group_intro_state.json / variant_stats.json"><input type="checkbox" data-bkp-cat="state" checked><span><b>统计与运行状态</b><small>变体通道统计、入群自我介绍状态</small></span></label>
+  </div>
   <div id="backupList" class="backup-list"><div class="empty" style="margin:8px"><span>加载中…</span></div></div>
   <div class="backup-actions"><button class="btn ghost small" id="btnBackupRefresh">↻ 刷新列表</button><button class="btn ghost small" id="btnBackupImport">⭱ 导入备份</button><input type="file" id="backupFile" accept=".zip,application/zip" hidden><span class="hint" id="backupCount"></span></div>
  </div>
