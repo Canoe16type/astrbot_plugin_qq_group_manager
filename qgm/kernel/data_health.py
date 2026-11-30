@@ -203,6 +203,18 @@ def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Pa
                     raise ValueError(f"不允许的文件: {fname}")
                 with z.open(info) as f, open(src / fname, "wb") as out_f:
                     out_f.write(f.read())
+        # 导入的备份统一标记为 import，保留原 kind 到 source_kind
+        man_path = src / MANIFEST
+        try:
+            manifest = json.loads(man_path.read_text(encoding="utf-8")) if man_path.exists() else {}
+        except Exception:
+            manifest = {}
+        manifest = manifest if isinstance(manifest, dict) else {}
+        manifest["source_kind"] = manifest.get("kind") or ""
+        manifest["kind"] = "import"
+        manifest["reason"] = "imported"
+        manifest["app"] = manifest.get("app") or APP_ID
+        man_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
         backup(root, out, keep=10, kind="auto", reason="before-import")
         restored = []
         for f in FILES:

@@ -31,6 +31,8 @@ class DataHealthTest(unittest.TestCase):
             other.mkdir()
             imported = data_health.import_zip(other, "qgm-backup-import-1", raw)
             self.assertIn("known_groups.json", imported)
+            imported_info = next(x for x in data_health.backup_info(other) if x["name"] == "qgm-backup-import-1")
+            self.assertEqual(imported_info["kind"], "import")
             data_health.delete_backup(other, "qgm-backup-import-1")
             self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 

@@ -39,6 +39,7 @@
 - 导出改为列表响应内嵌最近备份 zip base64，前端直接 Blob 下载，绕开 API action 路由
 - 备份 manifest 增加 manual/auto/import 类型与原因；自动备份仅保留最近 3 份
 - 导入失败在前端显示真实错误，不再静默
+- 导入备份 manifest 改为 `kind=import`，原类型保留到 `source_kind`
 
 ## 1.13.0（2026-11-30）
 
