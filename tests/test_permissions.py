@@ -31,6 +31,10 @@ class PermissionsTest(unittest.TestCase):
         self.assertTrue(permissions.is_admin(h, SimpleNamespace(get_sender_id=lambda: "u1", role="member")))
         self.assertFalse(permissions.is_admin(h, SimpleNamespace(get_sender_id=lambda: "u2", role="member")))
 
+    def test_get_qq_role(self):
+        event = SimpleNamespace(message_obj=SimpleNamespace(raw_message=SimpleNamespace(author=SimpleNamespace(member_role="owner"))))
+        self.assertEqual(permissions.get_qq_role(event), "owner")
+
     def test_bot_admin_and_qq_admin(self):
         h = _Host({"admin_use_astrbot_admin": True, "admin_openids": ["u9"]}, admins=[])
         self.assertTrue(permissions.is_bot_admin_only(h, SimpleNamespace(get_sender_id=lambda: "u9", role="member")))

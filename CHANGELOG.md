@@ -51,6 +51,7 @@
 - 新增 `qgm/kernel/data_migration.py`：旧数据只读检查（缺失/JSON/JSONL/历史结构）
 - 设置页增加「迁移检查」按钮，展示迁移报告，全量测试 → 444
 - 修复迁移检查调用不存在的 `showModal`，新增全局 `showTextModal`
+- 外迁 `_get_qq_role` 到 permissions；新增备份路由/动作契约测试，全量测试 → 447
 
 ## 1.13.0（2026-11-30）
 

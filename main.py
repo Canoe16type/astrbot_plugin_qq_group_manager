@@ -830,23 +830,7 @@ class QQGroupManager(Star):
     # 管理员判定（多模式，WebUI 可配）
     # ------------------------------------------------------------------
     def _get_qq_role(self, event: AstrMessageEvent) -> Optional[str]:
-        """尝试从事件原始数据读取 QQ 群角色。
-
-        注意：QQ 官方（qqofficial）群消息的 author 对象只含 member_openid，
-        没有 member_role 字段，因此该判定在官方通道下恒为 None（管理员判定
-        主要依赖 AstrBot admins_id 或插件 admin_openids）。
-        """
-        try:
-            raw = event.message_obj.raw_message
-            author = getattr(raw, "author", None)
-            if author is None:
-                return None
-            return (
-                getattr(author, "member_role", None)
-                or getattr(author, "role", None)
-            )
-        except Exception:
-            return None
+        return permissions.get_qq_role(event)
 
     def _is_admin(self, event: AstrMessageEvent) -> bool:
         return permissions.is_admin(self, event)

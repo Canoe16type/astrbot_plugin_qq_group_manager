@@ -6,6 +6,18 @@
 from __future__ import annotations
 
 
+def get_qq_role(event):
+    """尝试从事件 raw_message.author 读取 QQ 群角色；官方通道通常为 None。"""
+    try:
+        raw = event.message_obj.raw_message
+        author = getattr(raw, "author", None)
+        if author is None:
+            return None
+        return getattr(author, "member_role", None) or getattr(author, "role", None)
+    except Exception:
+        return None
+
+
 def is_bot_admin_only(host, event) -> bool:
     sid = event.get_sender_id()
     try:
