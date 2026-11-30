@@ -21,13 +21,22 @@ FILES = (
     "kick_history.json",
     "group_intro_state.json",
     "variant_stats.json",
+    "lexicon_state.json",
+    "mod_settings.json",
+    "mod_templates.json",
+    "mod_rules.json",
+    "mod_admins.json",
+    "mod_group_meta.json",
+    "msg_formats.json",
 )
 MANIFEST = "backup_manifest.json"
 APP_ID = "astrbot_plugin_qq_group_manager"
 CATEGORIES = {
     "groups": ("known_groups.json", "members.json", "member_stats.json", "member_daily_stats.json"),
     "records": ("mod_verdicts.jsonl", "mute_history.json", "recall_history.json", "kick_history.json"),
-    "state": ("group_intro_state.json", "variant_stats.json"),
+    "settings": ("mod_settings.json", "mod_templates.json", "msg_formats.json", "mod_rules.json",
+                 "mod_admins.json", "mod_group_meta.json"),
+    "state": ("group_intro_state.json", "variant_stats.json", "lexicon_state.json"),
 }
 MAX_IMPORT_BYTES = 25 * 1024 * 1024
 

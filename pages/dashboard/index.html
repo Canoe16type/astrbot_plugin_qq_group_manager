@@ -901,7 +901,8 @@ A1B2C3D4E5F6...  , 小红"></textarea>
   <div class="backup-categories">
    <label title="known_groups.json / members.json / member_stats.json / member_daily_stats.json"><input type="checkbox" data-bkp-cat="groups" checked><span><b>群与成员</b><small>群名与群映射、成员昵称/备注、入退群次数</small></span></label>
    <label title="mod_verdicts.jsonl / mute_history.json / recall_history.json / kick_history.json"><input type="checkbox" data-bkp-cat="records" checked><span><b>审核与处罚记录</b><small>判定、禁言、撤回、踢人的操作留痕</small></span></label>
-   <label title="group_intro_state.json / variant_stats.json"><input type="checkbox" data-bkp-cat="state" checked><span><b>统计与运行状态</b><small>变体通道统计、入群自我介绍状态</small></span></label>
+   <label title="mod_settings.json / mod_templates.json / msg_formats.json / mod_rules.json / mod_admins.json / mod_group_meta.json"><input type="checkbox" data-bkp-cat="settings" checked><span><b>插件设置与消息模板</b><small>群设置、消息模板格式与内容、群规、管理员、群备注</small></span></label>
+   <label title="group_intro_state.json / variant_stats.json / lexicon_state.json"><input type="checkbox" data-bkp-cat="state" checked><span><b>统计与运行状态</b><small>变体统计、入群介绍、词典状态</small></span></label>
   </div>
   <div id="backupList" class="backup-list"><div class="empty" style="margin:8px"><span>加载中…</span></div></div>
   <div class="backup-actions"><button class="btn ghost small" id="btnBackupRefresh">↻ 刷新列表</button><button class="btn ghost small" id="btnBackupImport">⭱ 导入备份</button><input type="file" id="backupFile" accept=".zip,application/zip" hidden><span class="hint" id="backupCount"></span></div>
