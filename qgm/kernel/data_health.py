@@ -23,6 +23,7 @@ FILES = (
     "variant_stats.json",
 )
 MANIFEST = "backup_manifest.json"
+APP_ID = "astrbot_plugin_qq_group_manager"
 CATEGORIES = {
     "groups": ("known_groups.json", "members.json", "member_stats.json", "member_daily_stats.json"),
     "records": ("mod_verdicts.jsonl", "mute_history.json", "recall_history.json", "kick_history.json"),
@@ -81,12 +82,14 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None) -> l
         if not (p.is_dir() and p.name.startswith("qgm-backup-")):
             continue
         files = []
+        app = ""
         try:
             manifest = json.loads((p / MANIFEST).read_text(encoding="utf-8"))
             files = manifest.get("files") or []
+            app = manifest.get("app") or ""
         except Exception:
             files = [f.name for f in p.iterdir() if f.is_file() and f.name != MANIFEST]
-        rows.append({"name": p.name, "bytes": sum(f.stat().st_size for f in p.iterdir() if f.is_file()), "files": files})
+        rows.append({"name": p.name, "bytes": sum(f.stat().st_size for f in p.iterdir() if f.is_file()), "files": files, "app": app})
     return rows
 
 
@@ -106,7 +109,7 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
         if src.exists():
             shutil.copy2(src, dest / name)
             copied.append(name)
-    (dest / MANIFEST).write_text(json.dumps({"created_at": int(time.time()), "files": copied}, ensure_ascii=False), encoding="utf-8")
+    (dest / MANIFEST).write_text(json.dumps({"app": APP_ID, "created_at": int(time.time()), "files": copied}, ensure_ascii=False), encoding="utf-8")
     keep = max(1, int(keep))
     backups = sorted([p for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")], key=lambda p: p.name)
     for old in backups[:-keep]:
@@ -149,7 +152,7 @@ def export_zip(data_dir: str | Path, name: str, backup_dir: str | Path | None = 
         for p in src.iterdir():
             if p.is_file() and p.name in FILES + (MANIFEST,):
                 z.write(p, arcname=p.name)
-    return safe + ".zip", buf.getvalue()
+    return f"{APP_ID}-{safe}.zip", buf.getvalue()
 
 
 def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Path | None = None) -> list[str]:
@@ -163,6 +166,10 @@ def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Pa
     src.mkdir(parents=True, exist_ok=False)
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            if MANIFEST in z.namelist():
+                man = json.loads(z.read(MANIFEST).decode("utf-8"))
+                if man.get("app") not in (None, APP_ID):
+                    raise ValueError("不是本插件的备份包")
             if sum(i.file_size for i in z.infolist()) > MAX_IMPORT_BYTES:
                 raise ValueError("解压后过大")
             for info in z.infolist():

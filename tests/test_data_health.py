@@ -26,6 +26,7 @@ class DataHealthTest(unittest.TestCase):
             self.assertIn("known_groups.json", restored)
             fn, raw = data_health.export_zip(root, name)
             self.assertTrue(fn.endswith(".zip"))
+            self.assertTrue(fn.startswith("astrbot_plugin_qq_group_manager-"))
             other = Path(d) / "other"
             other.mkdir()
             imported = data_health.import_zip(other, "qgm-backup-import-1", raw)

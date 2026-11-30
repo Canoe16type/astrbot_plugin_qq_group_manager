@@ -599,12 +599,14 @@ async function loadBackups() {
     if (count) count.textContent = rows.length ? `最近 ${rows.length} 份` : "";
     box.innerHTML = rows.length ? rows.map((b) => `
       <div class="backup-row">
-        <span><b>${esc(b.name)}</b><small>${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件</small></span>
+        <span><b>${esc(b.name)}</b><small>${b.app ? "本插件 · " : ""}${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件</small></span>
         <span class="backup-row-actions"><button class="btn small" data-restore-backup="${esc(b.name)}">恢复</button><button class="btn small" data-export-backup="${esc(b.name)}">导出</button><button class="btn small danger" data-delete-backup="${esc(b.name)}">删除</button></span>
       </div>`).join("") : emptyBox("safe", "还没有备份。点击「立即备份」创建第一份。");
     box.querySelectorAll("[data-restore-backup]").forEach((btn) => btn.addEventListener("click", async () => {
       const name = btn.dataset.restoreBackup;
-      if (!(await showConfirm(`恢复备份「${name}」？\n当前数据会先自动备份，恢复后需要刷新页面。`))) return;
+      const row = rows.find((x) => x.name === name) || {};
+      const scope = (row.files || []).slice(0, 8).join("、") || "未知文件";
+      if (!(await showConfirm(`恢复备份「${name}」？\n会覆盖本插件数据：${scope}\n当前数据会先自动备份，恢复后需要刷新页面。`))) return;
       const res = await bridge.apiPost("mod/backups/restore", { name });
       if (res.ok) { showToast("恢复完成，请刷新页面"); loadBackups(); }
       else showToast("恢复失败：" + (res.error || "未知错误"));

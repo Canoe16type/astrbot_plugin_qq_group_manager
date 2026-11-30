@@ -2024,3 +2024,9 @@ body{
 #tab-settings .backup-row-actions .btn{padding:4px 6px;font-size:9px}
 #tab-settings .backup-row-actions .danger{color:var(--bad);border-color:var(--danger-line);background:transparent}
 @media(max-width:760px){#tab-settings .backup-categories{gap:5px}#tab-settings .backup-row{align-items:flex-start;flex-wrap:wrap}#tab-settings .backup-row-actions{width:100%;justify-content:flex-start}}
+
+
+/* 备份卡更醒目 */
+#tab-settings .data-backup-card{margin:0 0 12px!important;border-left:3px solid var(--acc)}
+#tab-settings .data-backup-card .section-line h3 .badge{margin-left:5px;font-size:9px}
+#tab-settings .data-backup-card .desc{color:var(--ink2)}
