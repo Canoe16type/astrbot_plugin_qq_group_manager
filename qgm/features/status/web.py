@@ -172,24 +172,25 @@ async def web_poll_now(host):
 
 
 async def web_mod_backups(host):
-        method = str(getattr(request, "method", "GET")).upper()
-        if method == "GET":
-            if str(request.query.get("action") or "") == "export":
-                try:
-                    name = str(request.query.get("name") or "")
-                    filename, raw = data_health.export_zip(host._plugin_data_dir(), name)
-                    return json_response({"ok": True, "filename": filename, "data": base64.b64encode(raw).decode("ascii")})
-                except Exception as e:
-                    host.logger.warning(f"[数据] 导出备份失败：{e}")
-                    return json_response({"ok": False, "error": str(e)}, status_code=400)
-            return json_response({"backups": data_health.backup_info(host._plugin_data_dir())})
-        try:
-            payload = await request.json(default={})
+        action = str(request.query.get("action") or "")
+        payload = {}
+        if not action:
+            try:
+                payload = await request.json(default={})
+            except Exception:
+                payload = {}
             action = str(payload.get("action") or "")
-            if action == "export":
-                name = str(payload.get("name") or "")
+        if action == "export":
+            try:
+                name = str(request.query.get("name") or payload.get("name") or "")
                 filename, raw = data_health.export_zip(host._plugin_data_dir(), name)
                 return json_response({"ok": True, "filename": filename, "data": base64.b64encode(raw).decode("ascii")})
+            except Exception as e:
+                host.logger.warning(f"[数据] 导出备份失败：{e}")
+                return json_response({"ok": False, "error": str(e)}, status_code=400)
+        if not action:
+            return json_response({"backups": data_health.backup_info(host._plugin_data_dir())})
+        try:
             if action == "create":
                 cats = payload.get("categories") or list(data_health.CATEGORIES)
                 files = []
