@@ -37,6 +37,8 @@
 - 修复 `/mod/backups` 前缀路由抢先匹配导致导出返回列表、前端显示未知错误
 - 备份操作统一走 `/mod/backups`；改为按 query/body 的 action 分发，不依赖 request.method
 - 导出改为列表响应内嵌最近备份 zip base64，前端直接 Blob 下载，绕开 API action 路由
+- 备份 manifest 增加 manual/auto/import 类型与原因；自动备份仅保留最近 3 份
+- 导入失败在前端显示真实错误，不再静默
 
 ## 1.13.0（2026-11-30）
 

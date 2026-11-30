@@ -599,7 +599,7 @@ async function loadBackups() {
     if (count) count.textContent = rows.length ? `最近 ${rows.length} 份` : "";
     box.innerHTML = rows.length ? rows.map((b) => `
       <div class="backup-row">
-        <span><b>${esc(b.name)}</b><small>${b.app ? "本插件 · " : ""}${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件</small></span>
+        <span><b>${esc(b.name)}</b><small><span class="backup-kind ${esc(b.kind || "unknown")}">${b.kind === "auto" ? "自动" : b.kind === "manual" ? "手动" : b.kind === "import" ? "导入" : "旧备份"}</span>${b.app ? "本插件 · " : ""}${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件</small></span>
         <span class="backup-row-actions"><button class="btn small" data-restore-backup="${esc(b.name)}">恢复</button><button class="btn small" data-export-backup="${esc(b.name)}">导出</button><button class="btn small danger" data-delete-backup="${esc(b.name)}">删除</button></span>
       </div>`).join("") : emptyBox("safe", "还没有备份。点击「立即备份」创建第一份。");
     box.querySelectorAll("[data-restore-backup]").forEach((btn) => btn.addEventListener("click", async () => {
@@ -643,12 +643,16 @@ if ($("backupFile")) $("backupFile").addEventListener("change", async (e) => {
   if (file.size > 25 * 1024 * 1024) return showToast("备份文件不能超过 25MB", "warning");
   const reader = new FileReader();
   reader.onload = async () => {
-    const data = String(reader.result || "").split(",")[1] || "";
-    const name = `qgm-backup-import-${Date.now()}`;
-    if (!(await showConfirm(`导入备份「${file.name}」？\n导入前会先备份当前数据。`))) return;
-    const res = await bridge.apiPost("mod/backups", { action: "import", name, data });
-    if (res.ok) { showToast("导入完成，请刷新页面"); loadBackups(); }
-    else showToast("导入失败：" + (res.error || "未知错误"));
+    try {
+      const data = String(reader.result || "").split(",")[1] || "";
+      const name = `qgm-backup-import-${Date.now()}`;
+      if (!(await showConfirm(`导入备份「${file.name}」？\n导入前会先备份当前数据。`))) return;
+      const res = await bridge.apiPost("mod/backups", { action: "import", name, data });
+      if (res && res.ok) { showToast("导入完成，请刷新页面"); loadBackups(); }
+      else showToast("导入失败：" + ((res && (res.error || res.message)) || "接口未返回错误信息"));
+    } catch (e) {
+      showToast("导入失败：" + (e.message || "请求异常"));
+    }
   };
   reader.readAsDataURL(file);
   e.target.value = "";

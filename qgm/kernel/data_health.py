@@ -83,14 +83,18 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
             continue
         files = []
         app = ""
+        kind = "unknown"
+        reason = ""
         try:
             manifest = json.loads((p / MANIFEST).read_text(encoding="utf-8"))
             files = manifest.get("files") or []
             app = manifest.get("app") or ""
+            kind = manifest.get("kind") or "unknown"
+            reason = manifest.get("reason") or ""
         except Exception:
             files = [f.name for f in p.iterdir() if f.is_file() and f.name != MANIFEST]
         total = sum(f.stat().st_size for f in p.iterdir() if f.is_file())
-        row = {"name": p.name, "bytes": total, "files": files, "app": app}
+        row = {"name": p.name, "bytes": total, "files": files, "app": app, "kind": kind, "reason": reason}
         if include_data and total <= 2 * 1024 * 1024:
             try:
                 filename, raw = export_zip(data_dir, p.name, backup_dir)
@@ -103,7 +107,8 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
 
 
 def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
-           files: list[str] | tuple[str, ...] | None = None) -> str:
+           files: list[str] | tuple[str, ...] | None = None, kind: str = "manual",
+           reason: str = "", keep_auto: int = 3) -> str:
     root = Path(data_dir)
     out = _backup_root(root, backup_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -118,11 +123,22 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
         if src.exists():
             shutil.copy2(src, dest / name)
             copied.append(name)
-    (dest / MANIFEST).write_text(json.dumps({"app": APP_ID, "created_at": int(time.time()), "files": copied}, ensure_ascii=False), encoding="utf-8")
+    (dest / MANIFEST).write_text(json.dumps({"app": APP_ID, "created_at": int(time.time()), "files": copied,
+                                                "kind": kind, "reason": reason}, ensure_ascii=False), encoding="utf-8")
     keep = max(1, int(keep))
-    backups = sorted([p for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")], key=lambda p: p.name)
-    for old in backups[:-keep]:
-        shutil.rmtree(old, ignore_errors=True)
+    auto_keep = max(1, int(keep_auto))
+    buckets = {"manual": [], "auto": [], "unknown": [], "import": []}
+    for p in sorted([p for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")], key=lambda p: p.name):
+        k = "unknown"
+        try:
+            k = str(json.loads((p / MANIFEST).read_text(encoding="utf-8")).get("kind") or "unknown")
+        except Exception:  # noqa: silent-cleanup（旧备份没有 manifest）
+            pass
+        buckets.setdefault(k, []).append(p)
+    for k, items in buckets.items():
+        limit = auto_keep if k == "auto" else keep
+        for old in items[:-limit]:
+            shutil.rmtree(old, ignore_errors=True)
     return str(dest)
 
 
@@ -133,7 +149,7 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
     src = (out / safe).resolve()
     if src.parent != out or not src.is_dir():
         raise ValueError("备份不存在")
-    backup(root, out, keep=10)
+    backup(root, out, keep=10, kind="auto", reason="before-restore")
     restored = []
     for f in FILES:
         p = src / f
@@ -187,7 +203,7 @@ def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Pa
                     raise ValueError(f"不允许的文件: {fname}")
                 with z.open(info) as f, open(src / fname, "wb") as out_f:
                     out_f.write(f.read())
-        backup(root, out, keep=10)
+        backup(root, out, keep=10, kind="auto", reason="before-import")
         restored = []
         for f in FILES:
             if (src / f).exists():

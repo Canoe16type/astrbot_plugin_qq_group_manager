@@ -542,7 +542,7 @@ async def web_mod_verdicts_clear(host):
             return json_response({"ok": False, "error": "group_required"}, status_code=400)
         host._bind_log_group(str(g or ""))
         try:
-            backup = data_health.backup(host._plugin_data_dir())
+            backup = data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-verdicts")
             host.logger.info(f"[数据] 清空前备份：{backup}")
         except Exception as e:
             host.logger.warning(f"[数据] 清空前备份失败：{e}")

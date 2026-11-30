@@ -196,7 +196,7 @@ async def web_mod_backups(host):
                 files = []
                 for c in cats:
                     files.extend(data_health.CATEGORIES.get(c, ()))
-                path = data_health.backup(host._plugin_data_dir(), files=files)
+                path = data_health.backup(host._plugin_data_dir(), files=files, kind="manual", reason="manual")
                 host.logger.info(f"[数据] 手动备份完成：{path}")
                 return json_response({"ok": True, "backups": data_health.backup_info(host._plugin_data_dir(), include_data=True)})
             if action == "restore":

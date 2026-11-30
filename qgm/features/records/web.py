@@ -84,7 +84,7 @@ async def web_records_clear(host):
     kind = str(payload.get("kind") or "").strip()
     removed = {}
     try:
-        backup = data_health.backup(host._plugin_data_dir())
+        backup = data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-records")
         host.logger.info(f"[数据] 清空前备份：{backup}")
     except Exception as e:
         host.logger.warning(f"[数据] 清空前备份失败：{e}")
