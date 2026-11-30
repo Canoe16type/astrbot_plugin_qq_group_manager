@@ -55,6 +55,7 @@ from .qgm.kernel.text import short_id
 from .qgm.features.audit import policy as audit_policy
 from .qgm.features.audit import record as audit_record
 from .qgm.features.audit import format as audit_format
+from .qgm.features import permissions
 from .qgm.features.audit import service as audit_service
 from .qgm.features.audit import review as audit_review
 from .qgm.features.audit import revoke as audit_revoke
@@ -631,22 +632,7 @@ class QQGroupManager(Star):
         return await status_commands._cmd_status(self, event, parts)
 
     def _is_bot_admin_only(self, event: AstrMessageEvent) -> bool:
-        """是不是「机器人管理员」（AstrBot 管理员 / 自定义 OpenID 名单）。
-
-        只用于「群管理员不能撤销针对自己的处罚」这条判定：机器人管理员不受限。
-        """
-        sid = event.get_sender_id()
-        try:
-            if bool(self._read_config_value(("admin", "admin_use_astrbot_admin"), default=True,
-                                           legacy_keys=("admin_use_astrbot_admin",))):
-                admins = (self.context.get_config() or {}).get("admins_id") or []
-                if sid in admins or getattr(event, "role", "") == "admin":
-                    return True
-        except Exception as e:
-            self.logger.debug(f"[权限] 读取 AstrBot 管理员列表失败，回退到插件配置：{e}")
-        extra = self._read_config_value(("admin", "admin_openids"), default=[],
-                                        legacy_keys=("admin_openids",)) or []
-        return sid in extra
+        return permissions.is_bot_admin_only(self, event)
 
     async def _revoke_verdict(self, group: str, vid: int, *, operator: str = "",
                               operator_name: str = "", reason: str = "",
@@ -894,34 +880,7 @@ class QQGroupManager(Star):
             return None
 
     def _is_admin(self, event: AstrMessageEvent) -> bool:
-        conds: list[bool] = []
-        sender_id = event.get_sender_id()
-        # 1. AstrBot 内置管理员
-        if bool(self._read_config_value(("admin", "admin_use_astrbot_admin"), default=True, legacy_keys=("admin_use_astrbot_admin",))):
-            c = event.role == "admin"
-            try:
-                admins = (self.context.get_config() or {}).get("admins_id") or []
-                if sender_id in admins:
-                    c = True
-            except Exception as e:
-                self.logger.debug(f"[权限] 读取 AstrBot admins_id 失败，回退到事件角色：{e}")
-            conds.append(c)
-        # 2. QQ 群角色（兼容字符串 "owner"/"admin" 与数字 1/2）
-        if bool(self._read_config_value(("admin", "admin_use_qq_role"), default=True, legacy_keys=("admin_use_qq_role",))):
-            role = self._get_qq_role(event)
-            self.logger.debug(f"QQ 群角色判定: sender={sender_id} role={role}")
-            conds.append(str(role) in ("owner", "admin", "1", "2"))
-        # 3. 自定义 OpenID 名单
-        extra = self._read_config_value(("admin", "admin_openids"), default=[], legacy_keys=("admin_openids",)) or []
-        if extra:
-            conds.append(sender_id in extra)
-        if not conds:
-            self.logger.warning("管理员判定条件全部关闭，所有群管指令将被拒绝！")
-            return False
-        mode = str(self._read_config_value(("admin", "admin_mode"), default="any", legacy_keys=("admin_mode",)))
-        result = all(conds) if mode == "all" else any(conds)
-        self.logger.debug(f"管理员判定结果: {result} (mode={mode} sender={sender_id})")
-        return result
+        return permissions.is_admin(self, event)
 
     # ------------------------------------------------------------------
     # 嵌套配置读取（配合分组式 _conf_schema.json）
@@ -2641,10 +2600,7 @@ class QQGroupManager(Star):
         return await audit_engine._mod_execute(self, event, group, rep, verdict, settings)
 
     def _is_qq_admin_openid(self, group: str, member: str) -> bool:
-        try:
-            return member in (getattr(self, "_qq_group_admins", None) or {}).get(group, set())
-        except Exception:
-            return False
+        return permissions.is_qq_admin_openid(self, group, member)
 
     def _mod_group_allowed(self, group: str):
         """薄壳：见 qgm/features/audit/helpers.py。"""

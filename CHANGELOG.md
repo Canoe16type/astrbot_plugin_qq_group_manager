@@ -44,6 +44,7 @@
 - 清理备份旧 handler 与 5 条冗余子路由，仅保留 `/mod/backups` 主入口
 - 备份日志统一为 `[数据][备份]`，补齐导出/删除成功与失败记录
 - 外迁 `_is_punishable/_punish_text` 到 `qgm/features/audit/format.py`，全量测试 → 439
+- 外迁 `_is_admin/_is_bot_admin_only/_is_qq_admin_openid` 到 `qgm/features/permissions.py`，全量测试 → 441
 
 ## 1.13.0（2026-11-30）
 
