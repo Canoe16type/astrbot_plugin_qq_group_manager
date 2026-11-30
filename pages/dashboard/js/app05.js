@@ -573,6 +573,22 @@ const DOC = (() => {
 })();
 const JSDELIVR_TPL = (document.getElementById("docUrls") || {}).dataset?.jsdelivr || "";
 const HELP = {
+  /* ── 面板：1.14 数据备份 / 迁移检查 ── */
+  panel: [
+    { id:"backup_where", term:"数据备份在哪里", go:null,
+      def:"面板「设置」页顶部的「数据备份」卡。清空判定/记录、恢复、导入前会自动备份；也可以手动「立即备份」。默认保留手动 10 份、自动 3 份。" },
+    { id:"backup_scope", term:"备份包含哪些，不包含哪些", go:null,
+      def:"包含：群与成员、审核与处罚记录、统计状态、插件设置与消息模板（群设置、模板内容/格式、群规、管理员、群备注）、词典状态。不包含：AstrBot 本体配置、其他插件数据、QQ 群文件、聊天记录缓存。" },
+    { id:"backup_io", term:"导入和恢复的区别", go:null,
+      def:"导入＝只把 zip 加入备份列表，<b>不覆盖当前数据</b>；恢复＝先自动备份当前数据，再覆盖。恢复需要二次确认，完成后刷新页面。" },
+    { id:"backup_export", term:"导出会失败吗 / 为什么有时不能导出", go:null,
+      def:"导出走浏览器 Blob 下载，和 CSV 导出同一条路径。单份备份超过 2MB、或列表内嵌导出数据超过 4MB 时，会提示备份过大，这是为了避免低配设备打开设置页卡顿。" },
+    { id:"migration", term:"迁移检查是做什么的", go:null,
+      def:"「设置 → 数据备份 → 迁移检查」只读扫描数据文件：缺失、JSON/JSONL 解析失败、禁言/撤回历史结构、known_groups 旧包装，并显示 schema 和插件版本。不会自动改文件。" },
+    { id:"upgrade_backup", term:"升级会自动备份吗", go:null,
+      def:"从 1.14 起，后续版本升级时如果 manifest 里有旧版本号，会先自动备份再启动。首次从 1.13 升级还没有 manifest，请先手动备份。" }
+  ],
+
   /* ── 术语：平台类来自 QQ 官方文档核对，插件类整理自插件 docs/GUIDE.md ── */
   terms: [
     { id:"timezone", term:"时区与时间口径（跟 AstrBot 一致）", go:["kpis","概览"],
@@ -590,9 +606,9 @@ const HELP = {
     { id:"memberadd", term:"GROUP_MEMBER_ADD · 成员入群事件", go:["switches","成员入群欢迎"],
       def:"intent 1<<24。事件体只有 timestamp / group_openid / member_openid（<b>没有</b>昵称、没有 user_openid），而且它不在 event_id 被动回复白名单里，所以入群欢迎只能发主动消息：受主动消息频控，群里没给机器人开主动推送时会被拒。插件收到这个事件就按「消息模板 · 成员入群 · 欢迎语」发一条，同一成员 10 分钟内只欢迎一次（审批通过时已欢迎过的不会再重复）。", doc:["群成员加入", DOC.memberadd] },
     { id:"joinreq", term:"GROUP_JOIN_REQUEST · 入群申请事件", go:["approve","入群审批"],
-      def:"intent 1<<24（与成员加入同一位）。1.4.0 起这是入群申请通知的<b>主通道</b>：用户一提交申请事件就到，不用等轮询。事件体比 join_request_list 的单条更全（带 username / verify_info / apply_source / auto_approved）。前置条件：机器人必须是群管理员，否则平台根本不推这个事件。它不在 event_id 被动回复白名单里，所以申请通知仍走主动消息。", doc:null },
+      def:"intent 1<<24（与成员加入同一位）。当前这是入群申请通知的<b>主通道</b>：用户一提交申请事件就到，不用等轮询。事件体比 join_request_list 的单条更全（带 username / verify_info / apply_source / auto_approved）。前置条件：机器人必须是群管理员，否则平台根本不推这个事件。它不在 event_id 被动回复白名单里，所以申请通知仍走主动消息。", doc:null },
     { id:"joinmode", term:"申请获取方式 event_first / interval / off", go:["approve","入群审批"],
-      def:"event_first（默认）＝事件为主 + 低频轮询兜底（默认 300 秒），既快又省接口；interval＝纯轮询 30 秒一次（1.4.0 之前的旧行为）；off＝只收事件、完全不轮询，申请仍可用 /群管 审批 即时拉取。同一个群 2 秒内到达的多条申请会合并成一条通知，不会刷屏。", doc:null },
+      def:"event_first（默认）＝事件为主 + 低频轮询兜底（默认 300 秒），既快又省接口；interval＝纯轮询 30 秒一次（旧版行为）；off＝只收事件、完全不轮询，申请仍可用 /群管 审批 即时拉取。同一个群 2 秒内到达的多条申请会合并成一条通知，不会刷屏。", doc:null },
     { id:"botauth", term:"审批按钮（消息内联键盘）怎么工作", go:["approve","入群审批"],
       def:"申请通知消息下方挂「通过 / 拒绝」按钮：点一下直接审批，不用打指令。同一申请的两个按钮共用 group_id，点完一个另一个会变灰（官方内联键盘的互斥机制），避免「通过完又点拒绝」。按钮通过 action.type=1（回调）把 data 回传给插件，data 里只放「动作 + 申请人 openid + 申请时间」，真实数据以插件本地待审批列表为准，所以伪造 data 无效。", doc:null },
     { id:"interaction", term:"INTERACTION_CREATE · 按钮点击事件", go:["approve","入群审批"],
@@ -785,7 +801,7 @@ const HELP = {
     { id:"q9", term:"审批按钮点了没反应 / 变灰了", go:["approve","入群审批"],
       def:"先分清三种情况：①按钮直接点不动——「按钮可点范围」设的是 admin，只有群主/管理员能点；②点了没反馈——多半是当前 AstrBot 版本不支持按钮事件，启动日志会有「按钮自动禁用，退回纯文本通知」的告警，升级 AstrBot 即可；③提示「这条申请已处理或已失效」——别人先处理了，或申请已被自动审批策略放行，属于正常保护。", doc:null },
     { id:"q10", term:"同一批入群申请收到好几条通知", go:["approve","入群审批"],
-      def:"1.4.0 起事件与轮询共用一张通知去重表（同一条申请 10 分钟内只推一次），且同一群 2 秒内的多条申请会合并成一条。如果仍重复：检查是不是开了多个 AstrBot 实例连同一个机器人（去重表在内存里，不跨实例）；或频繁重启导致内存表清空——重启后原来就在队列里的申请会再推一次。", doc:null },
+      def:"当前事件与轮询共用一张通知去重表（同一条申请 10 分钟内只推一次），且同一群 2 秒内的多条申请会合并成一条。如果仍重复：检查是不是开了多个 AstrBot 实例连同一个机器人（去重表在内存里，不跨实例）；或频繁重启导致内存表清空——重启后原来就在队列里的申请会再推一次。", doc:null },
     { id:"q5", term:"退群通知不生效 / 只显示「某位成员」", go:["members","成员档案"],
       def:"分两种情况：① 完全不发——确认「群成员事件 → 退群通知」已开，然后重启一次 AstrBot（或等下一条群消息触发重连注入），日志里出现「未找到平台名为 qq_official 的适配器实例」就是这个原因；② 发了但没名字——正常，事件里只有 openid，官方成员接口是内邀能力（11253），去「成员档案」给这个人补一次名字即可。通知默认走主动消息，因为 GROUP_MEMBER_REMOVE 不支持 event_id 被动回复（40034027）。", doc:null },
     { id:"q6", term:"设置改了没生效", go:["global","全局作用域"],

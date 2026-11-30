@@ -40,6 +40,7 @@ dlist.onclick=e=>{                        /* 复制 Markdown 写法 / 点问题�
   on?openKeys.add(c.dataset.k):openKeys.delete(c.dataset.k);
 };
 const TABMETA={
+  panel:['面板功能','1.14 数据备份、导入恢复与迁移检查'],
   terms:['术语词典','平台术语已核对 QQ 官方文档，插件术语整理自插件 docs/GUIDE.md'],
   cmd:['指令手册','群内发送；标「管理员指令」的需要权限'],
   md:['Markdown 大全','按 QQ 官方「Markdown 消息」核对：每条给可复制的写法，并演示渲染效果'],
