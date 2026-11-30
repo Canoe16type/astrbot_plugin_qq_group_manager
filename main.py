@@ -48,6 +48,7 @@ from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
 
 from .plugin_logger import LOG_CONTEXT, PluginLogger
 from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
+from .qgm.features.records import history_store
 from .qgm.kernel.text import short_id
 from .qgm.features.audit import policy as audit_policy
 from .qgm.features.audit import record as audit_record
@@ -716,18 +717,9 @@ class QQGroupManager(Star):
 
     def _load_mute_history(self) -> None:
         try:
-            p = self._history_file()
-            if os.path.exists(p):
-                with open(p, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict):
-                    self._mute_history = {
-                        str(k): v for k, v in data.get("records", {}).items()
-                        if isinstance(v, list)
-                    }
-                    self._history_seq = int(data.get("seq", 0) or 0)
-                    total = sum(len(v) for v in self._mute_history.values())
-                    self.logger.info(f"加载禁言历史: {total} 条（{len(self._mute_history)} 个群）")
+            self._mute_history, self._history_seq = history_store.load_grouped(self._history_file())
+            total = sum(len(v) for v in self._mute_history.values())
+            self.logger.info(f"加载禁言历史: {total} 条（{len(self._mute_history)} 个群）")
         except Exception as e:
             self.logger.warning(f"加载禁言历史失败: {e}")
         # 到点自动解的禁言没人去改记录，启动时顺手把过了期的 active 落成 expired
@@ -740,10 +732,7 @@ class QQGroupManager(Star):
 
     def _save_mute_history(self) -> None:
         try:
-            _write_json_atomic(
-                self._history_file(),
-                {"seq": self._history_seq, "records": self._mute_history},
-            )
+            history_store.save_grouped(self._history_file(), self._history_seq, self._mute_history)
         except Exception as e:
             self.logger.warning(f"保存禁言历史失败: {e}")
 
@@ -758,12 +747,7 @@ class QQGroupManager(Star):
         永远停在 active——直接展示就会出现「都过了一天还写着禁言中」。展示前跟
         expire_at 比一下即可：过点算 expired（已到期），未过点仍然 active。
         """
-        st = rec.get("status") or "active"
-        if st == "active":
-            exp = int(rec.get("expire_at") or 0)
-            if exp and (now if now is not None else time.time()) >= exp:
-                return "expired"
-        return st
+        return history_store.effective_mute_status(rec, now)
 
     def _sweep_expired_mutes(self, now: Optional[float] = None) -> int:
         """把已到期的 active 记录落库成 expired，返回改动条数。
@@ -771,13 +755,7 @@ class QQGroupManager(Star):
         懒执行（启动时 + 打开禁言历史时各扫一次），不额外起后台任务；这样
         mute_history.json 里的状态也不会一直是「禁言中」。
         """
-        ts = now if now is not None else time.time()
-        n = 0
-        for lst in self._mute_history.values():
-            for rec in lst:
-                if rec.get("status") == "active" and self._effective_mute_status(rec, ts) == "expired":
-                    rec["status"] = "expired"
-                    n += 1
+        n = history_store.sweep_expired(self._mute_history, now)
         if n:
             self._save_mute_history()
         return n
@@ -808,27 +786,15 @@ class QQGroupManager(Star):
 
     def _load_recall_history(self) -> None:
         try:
-            p = self._recall_history_file()
-            if os.path.exists(p):
-                with open(p, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict):
-                    self._recall_history = {
-                        str(k): v for k, v in data.get("records", {}).items()
-                        if isinstance(v, list)
-                    }
-                    self._recall_seq = int(data.get("seq", 0) or 0)
-                    total = sum(len(v) for v in self._recall_history.values())
-                    self.logger.info(f"加载撤回历史: {total} 条（{len(self._recall_history)} 个群）")
+            self._recall_history, self._recall_seq = history_store.load_grouped(self._recall_history_file())
+            total = sum(len(v) for v in self._recall_history.values())
+            self.logger.info(f"加载撤回历史: {total} 条（{len(self._recall_history)} 个群）")
         except Exception as e:
             self.logger.warning(f"加载撤回历史失败: {e}")
 
     def _save_recall_history(self) -> None:
         try:
-            _write_json_atomic(
-                self._recall_history_file(),
-                {"seq": self._recall_seq, "records": self._recall_history},
-            )
+            history_store.save_grouped(self._recall_history_file(), self._recall_seq, self._recall_history)
         except Exception as e:
             self.logger.warning(f"保存撤回历史失败: {e}")
 
