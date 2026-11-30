@@ -49,6 +49,7 @@ from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
 from .plugin_logger import LOG_CONTEXT, PluginLogger
 from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
 from .qgm.features.records import history_store
+from .qgm.features.status import group_state
 from .qgm.kernel.text import short_id
 from .qgm.features.audit import policy as audit_policy
 from .qgm.features.audit import record as audit_record
@@ -451,14 +452,11 @@ class QQGroupManager(Star):
 
     def _load_known_groups(self) -> None:
         try:
-            p = self._groups_file()
-            if os.path.exists(p):
-                with open(p, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                if isinstance(data, dict):
-                    self._known_groups = data
-                    self._initialized = True
-                    self.logger.info(f"加载已知群列表: {len(data)} 个群")
+            data = group_state.load_known_groups(self._groups_file())
+            if data:
+                self._known_groups = data
+                self._initialized = True
+                self.logger.info(f"加载已知群列表: {len(data)} 个群")
         except Exception as e:
             self.logger.warning(f"加载已知群列表失败: {e}")
         if not self._known_groups:
@@ -466,7 +464,7 @@ class QQGroupManager(Star):
 
     def _save_known_groups(self) -> None:
         try:
-            _write_json_atomic(self._groups_file(), self._known_groups)
+            group_state.save_known_groups(self._groups_file(), self._known_groups)
         except Exception as e:
             self.logger.warning(f"保存已知群列表失败: {e}")
 
@@ -479,30 +477,13 @@ class QQGroupManager(Star):
 
     def _load_intro_state(self) -> None:
         try:
-            with open(self._intro_state_path(), "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except FileNotFoundError:
-            return
+            self._intro_done, self._intro_pending = group_state.load_intro_state(self._intro_state_path())
         except Exception as e:                                   # 坏了不能拖垮启动
             self.logger.warning(f"[入群事件] 自我介绍状态读取失败: {e}")
-            return
-        if not isinstance(data, dict):
-            return
-        self._intro_done = {str(k): str(v) for k, v in (data.get("done") or {}).items()}
-        pending: dict[str, float] = {}
-        for k, v in (data.get("pending") or {}).items():
-            try:
-                pending[str(k)] = float(v)
-            except (TypeError, ValueError):
-                continue
-        self._intro_pending = pending
 
     def _save_intro_state(self) -> None:
         try:
-            _write_json_atomic(
-                self._intro_state_path(),
-                {"done": self._intro_done, "pending": self._intro_pending},
-            )
+            group_state.save_intro_state(self._intro_state_path(), self._intro_done, self._intro_pending)
         except Exception as e:
             self.logger.warning(f"[入群事件] 自我介绍状态保存失败: {e}")
 

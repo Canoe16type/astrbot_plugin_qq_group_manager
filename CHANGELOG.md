@@ -21,6 +21,8 @@
 - 新增 `qgm/features/records/history_store.py`，集中处理禁言/撤回分组历史的读取、原子保存和到期扫描
 - `main.py` 的 `_load/_save_mute_history`、`_load/_save_recall_history`、到期扫描改为薄包装
 - 新增 history_store 容错/到期测试，全量测试 430 → 432
+- 新增 `qgm/features/status/group_state.py`，外迁 known_groups 与 group_intro_state 的读写
+- 新增 group_state 容错测试，全量测试 → 434
 
 ## 1.13.0（2026-11-30）
 
