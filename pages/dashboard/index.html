@@ -926,8 +926,9 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="card data-backup-card">
   <div class="section-line"><h3>数据备份</h3><button class="btn ghost small" id="btnBackupNow">＋ 立即备份</button></div>
   <p class="desc">清空记录前会自动备份；这里可查看最近备份并手动恢复。恢复前会先备份当前数据。</p>
+  <div class="backup-categories"><label><input type="checkbox" data-bkp-cat="groups" checked> 群与成员</label><label><input type="checkbox" data-bkp-cat="records" checked> 审核与处罚</label><label><input type="checkbox" data-bkp-cat="state" checked> 词库与状态</label></div>
   <div id="backupList" class="backup-list"><div class="empty" style="margin:8px"><span>加载中…</span></div></div>
-  <div class="backup-actions"><button class="btn ghost small" id="btnBackupRefresh">↻ 刷新列表</button><span class="hint" id="backupCount"></span></div>
+  <div class="backup-actions"><button class="btn ghost small" id="btnBackupRefresh">↻ 刷新列表</button><button class="btn ghost small" id="btnBackupImport">⭱ 导入备份</button><input type="file" id="backupFile" accept=".zip,application/zip" hidden><span class="hint" id="backupCount"></span></div>
  </div>
 
  <div class="set-savebar" id="setSaveBar">

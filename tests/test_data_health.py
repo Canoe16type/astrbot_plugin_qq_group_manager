@@ -24,6 +24,14 @@ class DataHealthTest(unittest.TestCase):
             (root / "known_groups.json").write_text("{}", encoding="utf-8")
             restored = data_health.restore_backup(root, name)
             self.assertIn("known_groups.json", restored)
+            fn, raw = data_health.export_zip(root, name)
+            self.assertTrue(fn.endswith(".zip"))
+            other = Path(d) / "other"
+            other.mkdir()
+            imported = data_health.import_zip(other, "qgm-backup-import-1", raw)
+            self.assertIn("known_groups.json", imported)
+            data_health.delete_backup(other, "qgm-backup-import-1")
+            self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 
     def test_bad_json_reports_error(self):
         with tempfile.TemporaryDirectory() as d:

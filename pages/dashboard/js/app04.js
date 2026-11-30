@@ -562,6 +562,33 @@ function applyVisibility() {
   const noMatch = $("setNoMatch");
   if (noMatch) noMatch.style.display = totalVisible ? "none" : "";
 }
+function backupCategories() {
+  return Array.from(document.querySelectorAll("[data-bkp-cat]:checked")).map((x) => x.dataset.bkpCat);
+}
+function b64Bytes(data) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const clean = String(data || "").replace(/[^A-Za-z0-9+/=]/g, "");
+  const out = [];
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = chars.indexOf(clean[i]);
+    const b = chars.indexOf(clean[i + 1]);
+    const c = chars.indexOf(clean[i + 2]);
+    const d = chars.indexOf(clean[i + 3]);
+    out.push((a << 2) | (b >> 4));
+    if (clean[i + 2] !== "=" && c >= 0) out.push(((b & 15) << 4) | (c >> 2));
+    if (clean[i + 3] !== "=" && d >= 0) out.push(((c & 3) << 6) | d);
+  }
+  return new Uint8Array(out);
+}
+function downloadBase64(filename, data) {
+  const bytes = b64Bytes(data);
+  const blob = new Blob([bytes], { type: "application/zip" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 async function loadBackups() {
   const box = $("backupList");
   if (!box) return;
@@ -572,8 +599,8 @@ async function loadBackups() {
     if (count) count.textContent = rows.length ? `最近 ${rows.length} 份` : "";
     box.innerHTML = rows.length ? rows.map((b) => `
       <div class="backup-row">
-        <span><b>${esc(b.name)}</b><small>${(Number(b.bytes || 0) / 1024).toFixed(1)} KB</small></span>
-        <button class="btn small" data-restore-backup="${esc(b.name)}">恢复</button>
+        <span><b>${esc(b.name)}</b><small>${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件</small></span>
+        <span class="backup-row-actions"><button class="btn small" data-restore-backup="${esc(b.name)}">恢复</button><button class="btn small" data-export-backup="${esc(b.name)}">导出</button><button class="btn small danger" data-delete-backup="${esc(b.name)}">删除</button></span>
       </div>`).join("") : emptyBox("safe", "还没有备份。点击「立即备份」创建第一份。");
     box.querySelectorAll("[data-restore-backup]").forEach((btn) => btn.addEventListener("click", async () => {
       const name = btn.dataset.restoreBackup;
@@ -582,16 +609,48 @@ async function loadBackups() {
       if (res.ok) { showToast("恢复完成，请刷新页面"); loadBackups(); }
       else showToast("恢复失败：" + (res.error || "未知错误"));
     }));
+    box.querySelectorAll("[data-export-backup]").forEach((btn) => btn.addEventListener("click", async () => {
+      const name = btn.dataset.exportBackup;
+      const res = await bridge.apiGet("mod/backups/export", { name });
+      if (res.ok) downloadBase64(res.filename, res.data);
+      else showToast("导出失败：" + (res.error || "未知错误"));
+    }));
+    box.querySelectorAll("[data-delete-backup]").forEach((btn) => btn.addEventListener("click", async () => {
+      const name = btn.dataset.deleteBackup;
+      if (!(await showConfirm(`删除备份「${name}」？此操作不可恢复。`))) return;
+      const res = await bridge.apiPost("mod/backups/delete", { name });
+      if (res.ok) { showToast("备份已删除"); loadBackups(); }
+      else showToast("删除失败：" + (res.error || "未知错误"));
+    }));
   } catch (e) {
     box.innerHTML = emptyBox("warn", "备份列表加载失败：" + esc(e.message));
   }
 }
 if ($("btnBackupNow")) $("btnBackupNow").addEventListener("click", async () => {
-  const res = await bridge.apiPost("mod/backups/create", {});
+  const cats = backupCategories();
+  if (!cats.length) return showToast("至少选择一个备份类别", "warning");
+  const res = await bridge.apiPost("mod/backups/create", { categories: cats });
   if (res.ok) { showToast("备份完成"); loadBackups(); }
   else showToast("备份失败：" + (res.error || "未知错误"));
 });
 if ($("btnBackupRefresh")) $("btnBackupRefresh").addEventListener("click", loadBackups);
+if ($("btnBackupImport")) $("btnBackupImport").addEventListener("click", () => $("backupFile")?.click());
+if ($("backupFile")) $("backupFile").addEventListener("change", async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (file.size > 25 * 1024 * 1024) return showToast("备份文件不能超过 25MB", "warning");
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const data = String(reader.result || "").split(",")[1] || "";
+    const name = `qgm-backup-import-${Date.now()}`;
+    if (!(await showConfirm(`导入备份「${file.name}」？\n导入前会先备份当前数据。`))) return;
+    const res = await bridge.apiPost("mod/backups/import", { name, data });
+    if (res.ok) { showToast("导入完成，请刷新页面"); loadBackups(); }
+    else showToast("导入失败：" + (res.error || "未知错误"));
+  };
+  reader.readAsDataURL(file);
+  e.target.value = "";
+});
 loadBackups();
 
 async function loadSettings(force) {

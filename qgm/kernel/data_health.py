@@ -1,13 +1,13 @@
-"""数据文件健康检查与手动备份基础。
-
-只做 stat 级检查，避免在低端机器上自检时扫描大 JSONL。
-"""
+"""数据文件健康检查、备份、导出导入与恢复。"""
 
 from __future__ import annotations
 
+import base64
+import io
 import json
 import shutil
 import time
+import zipfile
 from pathlib import Path
 
 FILES = (
@@ -22,6 +22,24 @@ FILES = (
     "group_intro_state.json",
     "variant_stats.json",
 )
+MANIFEST = "backup_manifest.json"
+CATEGORIES = {
+    "groups": ("known_groups.json", "members.json", "member_stats.json", "member_daily_stats.json"),
+    "records": ("mod_verdicts.jsonl", "mute_history.json", "recall_history.json", "kick_history.json"),
+    "state": ("group_intro_state.json", "variant_stats.json"),
+}
+MAX_IMPORT_BYTES = 25 * 1024 * 1024
+
+
+def _safe_name(name: str) -> str:
+    safe = Path(str(name)).name
+    if safe != str(name) or not safe.startswith("qgm-backup-"):
+        raise ValueError("非法备份名")
+    return safe
+
+
+def _backup_root(data_dir: str | Path, backup_dir: str | Path | None = None) -> Path:
+    return (Path(backup_dir) if backup_dir else Path(data_dir) / "backups").resolve()
 
 
 def inspect(data_dir: str | Path) -> dict:
@@ -48,35 +66,62 @@ def inspect(data_dir: str | Path) -> dict:
 
 
 def list_backups(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[str]:
-    root = Path(data_dir)
-    out = Path(backup_dir) if backup_dir else root / "backups"
+    out = _backup_root(data_dir, backup_dir)
     if not out.exists():
         return []
     return sorted([p.name for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")])
 
 
 def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[dict]:
-    root = Path(data_dir)
-    out = Path(backup_dir) if backup_dir else root / "backups"
+    out = _backup_root(data_dir, backup_dir)
     if not out.exists():
         return []
     rows = []
     for p in sorted(out.iterdir(), key=lambda x: x.name, reverse=True):
-        if p.is_dir() and p.name.startswith("qgm-backup-"):
-            rows.append({"name": p.name, "bytes": sum(f.stat().st_size for f in p.iterdir() if f.is_file())})
+        if not (p.is_dir() and p.name.startswith("qgm-backup-")):
+            continue
+        files = []
+        try:
+            manifest = json.loads((p / MANIFEST).read_text(encoding="utf-8"))
+            files = manifest.get("files") or []
+        except Exception:
+            files = [f.name for f in p.iterdir() if f.is_file() and f.name != MANIFEST]
+        rows.append({"name": p.name, "bytes": sum(f.stat().st_size for f in p.iterdir() if f.is_file()), "files": files})
     return rows
+
+
+def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
+           files: list[str] | tuple[str, ...] | None = None) -> str:
+    root = Path(data_dir)
+    out = _backup_root(root, backup_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    selected = tuple(files) if files else FILES
+    selected = tuple(f for f in selected if f in FILES)
+    stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
+    dest = out / f"qgm-backup-{stamp}"
+    dest.mkdir(parents=True, exist_ok=False)
+    copied = []
+    for name in selected:
+        src = root / name
+        if src.exists():
+            shutil.copy2(src, dest / name)
+            copied.append(name)
+    (dest / MANIFEST).write_text(json.dumps({"created_at": int(time.time()), "files": copied}, ensure_ascii=False), encoding="utf-8")
+    keep = max(1, int(keep))
+    backups = sorted([p for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")], key=lambda p: p.name)
+    for old in backups[:-keep]:
+        shutil.rmtree(old, ignore_errors=True)
+    return str(dest)
 
 
 def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> list[str]:
     root = Path(data_dir)
-    out = (Path(backup_dir) if backup_dir else root / "backups").resolve()
-    safe = Path(str(name)).name
-    if safe != str(name) or not safe.startswith("qgm-backup-"):
-        raise ValueError("非法备份名")
+    out = _backup_root(root, backup_dir)
+    safe = _safe_name(name)
     src = (out / safe).resolve()
     if src.parent != out or not src.is_dir():
         raise ValueError("备份不存在")
-    backup(root, out, keep=10)  # 恢复前先留一份当前数据
+    backup(root, out, keep=10)
     restored = []
     for f in FILES:
         p = src / f
@@ -86,19 +131,53 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
     return restored
 
 
-def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10) -> str:
+def delete_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> None:
+    src = _backup_root(data_dir, backup_dir) / _safe_name(name)
+    if not src.is_dir():
+        raise ValueError("备份不存在")
+    shutil.rmtree(src)
+
+
+def export_zip(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> tuple[str, bytes]:
+    root = _backup_root(data_dir, backup_dir)
+    safe = _safe_name(name)
+    src = root / safe
+    if not src.is_dir():
+        raise ValueError("备份不存在")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in src.iterdir():
+            if p.is_file() and p.name in FILES + (MANIFEST,):
+                z.write(p, arcname=p.name)
+    return safe + ".zip", buf.getvalue()
+
+
+def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Path | None = None) -> list[str]:
+    if len(raw) > MAX_IMPORT_BYTES:
+        raise ValueError("备份文件过大")
     root = Path(data_dir)
-    out = Path(backup_dir) if backup_dir else root / "backups"
-    out.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
-    dest = out / f"qgm-backup-{stamp}"
-    dest.mkdir(parents=True, exist_ok=False)
-    for name in FILES:
-        src = root / name
-        if src.exists():
-            shutil.copy2(src, dest / name)
-    keep = max(1, int(keep))
-    backups = sorted([p for p in out.iterdir() if p.is_dir() and p.name.startswith("qgm-backup-")], key=lambda p: p.name)
-    for old in backups[:-keep]:
-        shutil.rmtree(old, ignore_errors=True)
-    return str(dest)
+    out = _backup_root(root, backup_dir)
+    src = out / _safe_name(name)
+    if src.exists():
+        raise ValueError("备份名已存在")
+    src.mkdir(parents=True, exist_ok=False)
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            if sum(i.file_size for i in z.infolist()) > MAX_IMPORT_BYTES:
+                raise ValueError("解压后过大")
+            for info in z.infolist():
+                fname = info.filename
+                if fname not in FILES + (MANIFEST,) or Path(fname).name != fname:
+                    raise ValueError(f"不允许的文件: {fname}")
+                with z.open(info) as f, open(src / fname, "wb") as out_f:
+                    out_f.write(f.read())
+        backup(root, out, keep=10)
+        restored = []
+        for f in FILES:
+            if (src / f).exists():
+                shutil.copy2(src / f, root / f)
+                restored.append(f)
+        return restored
+    except Exception:
+        shutil.rmtree(src, ignore_errors=True)
+        raise
