@@ -42,20 +42,20 @@ body{font:14.5px/1.85 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-seri
 _JS = """
 const q=document.getElementById('guide-search');
 if(q){q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();document.querySelectorAll('.toc a').forEach(a=>{a.style.display=!v||a.textContent.toLowerCase().includes(v)?'block':'none'});});}
-document.querySelectorAll('.toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const el=document.getElementById(a.getAttribute('href').slice(1));if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
+document.querySelectorAll('.toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const el=document.getElementById(a.dataset.anchor);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
 document.addEventListener('click',e=>{
   const a=e.target.closest && e.target.closest('a');
   if(!a) return;
-  const href=a.getAttribute('href')||'';
-  if(href.startsWith('#')){
+  const target=a.dataset && a.dataset.anchor;
+  if(target){
     e.preventDefault();
-    const el=document.getElementById(decodeURIComponent(href.slice(1)));
+    const el=document.getElementById(target);
     if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
   }
 });
 const links=[...document.querySelectorAll('.toc a')];
 const heads=[...document.querySelectorAll('.doc h2,.doc h3')];
-const byId=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
+const byId=new Map(links.map(a=>[a.dataset.anchor,a]));
 if('IntersectionObserver' in window){
   const ob=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.remove('active'));const a=byId.get(e.target.id);if(a)a.classList.add('active');}});},{rootMargin:'0px 0px -75% 0px',threshold:0});
   heads.forEach(h=>ob.observe(h));
@@ -95,7 +95,14 @@ def _inline(s: str) -> str:
     s = re.sub(r"`([^`]+)`", code, s)
     s = html.escape(s, quote=False)
     s = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", r'<img alt="\1" src="\2">', s)
-    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r'<a href="\2" rel="noopener">\1</a>', s)
+
+    def _link(m):
+        label, url = m.group(1), m.group(2)
+        if url.startswith("#"):
+            return f'<a href="#" data-anchor="{url[1:]}" rel="noopener">{label}</a>'
+        return f'<a href="{url}" rel="noopener">{label}</a>'
+
+    s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", _link, s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"__([^_]+)__", r"<strong>\1</strong>", s)
     s = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", s)
@@ -228,10 +235,10 @@ def _render_markdown(text: str) -> tuple[str, str]:
             groups[-1][1].append(item)
     toc_parts = ["<ul>"]
     for h2, children in groups:
-        toc_parts.append(f'<li><a href="#{h2[2]}">{html.escape(h2[1])}</a>')
+        toc_parts.append(f'<li><a href="#" data-anchor="{h2[2]}">{html.escape(h2[1])}</a>')
         if children:
             toc_parts.append("<ul>" + "".join(
-                f'<li><a href="#{a}">{html.escape(t)}</a></li>' for _, t, a in children
+                f'<li><a href="#" data-anchor="{a}">{html.escape(t)}</a></li>' for _, t, a in children
             ) + "</ul>")
         toc_parts.append("</li>")
     toc_parts.append("</ul>")

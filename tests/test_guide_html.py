@@ -18,10 +18,11 @@ class GuideHtmlTest(unittest.TestCase):
     def test_toc_nesting_and_anchor_targets(self):
         import re
         html = render_guide()
-        self.assertIn('<ul><li><a href="#', html)
+        self.assertIn('<ul><li><a href="#" data-anchor=', html)
         ids = set(re.findall(r'id="([^"]+)"', html))
-        links = set(re.findall(r'href="#([^"]+)"', html))
-        self.assertEqual(sorted(links - ids), [])
+        anchors = set(re.findall(r'data-anchor="([^"]+)"', html))
+        self.assertEqual(sorted(anchors - ids), [])
+        self.assertNotRegex(html, r'href="#[^"]+"')
 
 
 if __name__ == "__main__":
