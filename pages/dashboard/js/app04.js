@@ -562,6 +562,17 @@ function applyVisibility() {
   const noMatch = $("setNoMatch");
   if (noMatch) noMatch.style.display = totalVisible ? "none" : "";
 }
+function backupReasonLabel(reason) {
+  const r = String(reason || "");
+  if (r === "manual") return "手动创建";
+  if (r === "clear-verdicts") return "清空判定前自动备份";
+  if (r === "clear-records") return "清空记录前自动备份";
+  if (r === "before-restore") return "恢复前自动备份";
+  if (r === "imported") return "从外部导入";
+  if (r.startsWith("upgrade-")) return "版本升级前自动备份";
+  return r || "";
+}
+
 function backupCategories() {
   return Array.from(document.querySelectorAll("[data-bkp-cat]:checked")).map((x) => x.dataset.bkpCat);
 }
@@ -599,7 +610,7 @@ async function loadBackups() {
     if (count) count.textContent = rows.length ? `最近 ${rows.length} 份` : "";
     box.innerHTML = rows.length ? rows.map((b) => `
       <div class="backup-row">
-        <span><b>${esc(b.name)}</b><small><span class="backup-kind ${esc(b.kind || "unknown")}">${b.kind === "auto" ? "自动" : b.kind === "manual" ? "手动" : b.kind === "import" ? "导入" : "旧备份"}</span>${b.app ? "本插件 · " : ""}${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件</small></span>
+        <span><b>${esc(b.name)}</b><small><span class="backup-kind ${esc(b.kind || "unknown")}">${b.kind === "auto" ? "自动" : b.kind === "manual" ? "手动" : b.kind === "import" ? "导入" : "旧备份"}</span>${b.app ? "本插件 · " : ""}${(Number(b.bytes || 0) / 1024).toFixed(1)} KB · ${(b.files || []).length} 个文件${b.reason ? " · " + esc(backupReasonLabel(b.reason)) : ""}</small></span>
         <span class="backup-row-actions"><button class="btn small" data-restore-backup="${esc(b.name)}">恢复</button><button class="btn small" data-export-backup="${esc(b.name)}">导出</button><button class="btn small danger" data-delete-backup="${esc(b.name)}">删除</button></span>
       </div>`).join("") : emptyBox("safe", "还没有备份。点击「立即备份」创建第一份。");
     box.querySelectorAll("[data-restore-backup]").forEach((btn) => btn.addEventListener("click", async () => {

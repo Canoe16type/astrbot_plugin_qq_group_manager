@@ -120,7 +120,7 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
 
 def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
            files: list[str] | tuple[str, ...] | None = None, kind: str = "manual",
-           reason: str = "", keep_auto: int = 3) -> str:
+           reason: str = "", keep_auto: int = 3, logger=None) -> str:
     root = Path(data_dir)
     out = _backup_root(root, backup_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -137,6 +137,11 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
             copied.append(name)
     (dest / MANIFEST).write_text(json.dumps({"app": APP_ID, "created_at": int(time.time()), "files": copied,
                                                 "kind": kind, "reason": reason}, ensure_ascii=False), encoding="utf-8")
+    if logger is not None:
+        logger.info(
+            f"[数据][备份] 创建 kind={kind or 'manual'} reason={reason or '-'} "
+            f"name={dest.name} files={len(copied)}"
+        )
     keep = max(1, int(keep))
     auto_keep = max(1, int(keep_auto))
     buckets = {"manual": [], "auto": [], "unknown": [], "import": []}
@@ -154,14 +159,15 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
     return str(dest)
 
 
-def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> list[str]:
+def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None,
+                   logger=None) -> list[str]:
     root = Path(data_dir)
     out = _backup_root(root, backup_dir)
     safe = _safe_name(name)
     src = (out / safe).resolve()
     if src.parent != out or not src.is_dir():
         raise ValueError("备份不存在")
-    backup(root, out, keep=10, kind="auto", reason="before-restore")
+    backup(root, out, keep=10, kind="auto", reason="before-restore", logger=logger)
     restored = []
     for f in FILES:
         p = src / f

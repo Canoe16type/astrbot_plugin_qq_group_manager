@@ -1193,7 +1193,7 @@ class QQGroupManager(Star):
         try:
             data_dir = self._plugin_data_dir()
             old_version = str(data_schema.read(data_dir).get("plugin_version") or "")
-            manifest = data_schema.ensure(data_dir)
+            manifest = data_schema.ensure(data_dir, logger=self.logger)
             new_version = str(manifest.get("plugin_version") or "")
             if old_version and new_version and old_version != new_version:
                 report = data_migration.report(data_dir)

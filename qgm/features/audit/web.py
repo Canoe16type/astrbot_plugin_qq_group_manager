@@ -542,8 +542,8 @@ async def web_mod_verdicts_clear(host):
             return json_response({"ok": False, "error": "group_required"}, status_code=400)
         host._bind_log_group(str(g or ""))
         try:
-            backup = data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-verdicts")
-            host.logger.info(f"[数据][备份] 清空前自动备份完成：{backup}")
+            data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-verdicts",
+                               logger=host.logger)
         except Exception as e:
             host.logger.warning(f"[数据][备份] 清空前自动备份失败：{e}")
         removed = host.mod.clear_verdicts(g)

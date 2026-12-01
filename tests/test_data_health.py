@@ -40,6 +40,15 @@ class DataHealthTest(unittest.TestCase):
             data_health.delete_backup(other, "qgm-backup-import-1")
             self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 
+    def test_backup_logs_reason_and_name(self):
+        class L:
+            def __init__(self): self.lines=[]
+            def info(self, msg): self.lines.append(msg)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/"known_groups.json").write_text("{}",encoding="utf-8")
+            log=L(); dest=data_health.backup(root, kind="auto", reason="clear-records", logger=log)
+            self.assertTrue(any("kind=auto" in x and "reason=clear-records" in x and Path(dest).name in x for x in log.lines))
+
     def test_backup_list_data_cap(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
