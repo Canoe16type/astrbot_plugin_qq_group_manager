@@ -55,7 +55,7 @@
 - 恢复面板右上角「帮助中心」入口（1.14.0 重构时被 `display:none` 隐藏）
 - 帮助中心保留「使用指南（GUIDE）」「Markdown」「模板变量」三个页签
 - 移除术语/指令/FAQ/文档索引等重复页签与旧数据
-- 使用指南改为服务端渲染自包含 HTML，通过 iframe Blob URL 展示完整 GUIDE（TOC/搜索/独立排版）
+- 使用指南改为服务端渲染自包含 HTML，通过 iframe srcdoc 展示完整 GUIDE（TOC/搜索/独立排版）
 - GUIDE iframe 使用内联宽高铺满帮助面板，使用指南下隐藏主搜索栏
 - GUIDE 阅读器改为冰蓝灰柔和配色，支持 light/dark 跟随页面主题
 - 每次打开使用指南都重新读取 GUIDE.md，避免显示旧缓存

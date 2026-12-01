@@ -11,10 +11,10 @@ import re
 from pathlib import Path
 
 _CSS = """
-:root{--bg:#e9f1f6;--pan:#f7fbfd;--ink:#20343f;--ink2:#415965;--dim:#6d8390;--line:#d5e2ea;--acc:#278f87;--soft:#e6f0f5;--pre:#e8f1f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-:root[data-theme=dark]{--bg:#0f1a22;--pan:#14232c;--ink:#e5f0f5;--ink2:#b8ccd6;--dim:#8298a5;--line:#29404d;--acc:#56c7bb;--soft:#1a2c36;--pre:#10212a}
-*{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink2)}
-body{font:14.5px/1.85 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif}
+:host{--bg:#e9f1f6;--pan:#f7fbfd;--ink:#20343f;--ink2:#415965;--dim:#6d8390;--line:#d5e2ea;--acc:#278f87;--soft:#e6f0f5;--pre:#e8f1f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:host([data-theme="dark"]){--bg:#0f1a22;--pan:#14232c;--ink:#e5f0f5;--ink2:#b8ccd6;--dim:#8298a5;--line:#29404d;--acc:#56c7bb;--soft:#1a2c36;--pre:#10212a}
+*{box-sizing:border-box}:host,.gbody{display:block;margin:0;padding:0;background:var(--bg);color:var(--ink2)}
+.gbody{font:14.5px/1.85 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif}
 .layout{display:flex;align-items:flex-start;max-width:1240px;margin:0 auto;padding:28px 32px;gap:38px}
 .toc{position:sticky;top:18px;flex:0 0 220px;max-height:calc(100vh - 36px);overflow:auto;border-right:1px solid var(--line);padding:0 18px 30px 0}
 .toc-title{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--dim);margin:0 0 10px}
@@ -272,4 +272,4 @@ def _render_uncached(theme: str) -> str:
     return f"""<!doctype html>
 <html lang="zh-CN" data-theme="{theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>群管使用指南</title><style>{_CSS}</style></head>
-<body><div class="layout"><aside class="toc"><div class="search"><input id="guide-search" placeholder="搜索目录…"></div><div class="toc-title">目录</div>{toc}</aside><main class="doc">{meta}{body}</main></div><script>{_JS}</script></body></html>"""
+<body><div class="gbody"><div class="layout"><aside class="toc"><div class="search"><input id="guide-search" placeholder="搜索目录…"></div><div class="toc-title">目录</div>{toc}</aside><main class="doc">{meta}{body}</main></div></div><script>{_JS}</script></body></html>"""

@@ -116,15 +116,34 @@ function render(){
   if(curTab!=='guide') dlist.style.overflow='';
   if(curTab==='guide'){
     if(!guideHtml){ if(!guideLoading) loadGuideHtml(); dlist.innerHTML = emptyBox("search", "正在加载完整使用指南…"); return; }
-    const frame = document.createElement("iframe");
-    frame.className = "guide-frame";
-    frame.setAttribute("sandbox", "allow-scripts");
-    frame.style.cssText = "display:block;width:100%;height:calc(100vh - 118px);border:0;background:#f5f8fb";
+    const parsed = new DOMParser().parseFromString(guideHtml, "text/html");
+    parsed.querySelectorAll("script").forEach((x) => x.remove());
+    const host = document.createElement("div");
+    host.className = "guide-shadow-host";
+    host.dataset.theme = document.documentElement.dataset.theme || "light";
+    host.style.cssText = "display:block;width:100%;height:calc(100vh - 118px);overflow:auto";
+    const sr = host.attachShadow({ mode: "open" });
+    const style = document.createElement("style");
+    style.textContent = Array.from(parsed.querySelectorAll("style")).map((x) => x.textContent).join("\n");
+    sr.appendChild(style);
+    const wrap = document.createElement("div");
+    wrap.innerHTML = parsed.body.innerHTML;
+    sr.appendChild(wrap);
     dlist.style.overflow = "hidden";
-    if (window._guideBlobUrl) URL.revokeObjectURL(window._guideBlobUrl);
-    window._guideBlobUrl = URL.createObjectURL(new Blob([guideHtml], { type: "text/html" }));
-    frame.src = window._guideBlobUrl;
-    dlist.replaceChildren(frame);
+    dlist.replaceChildren(host);
+    const scrollTo = (id) => {
+      const el = sr.getElementById ? sr.getElementById(id) : wrap.querySelector("#" + CSS.escape(id));
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    sr.querySelectorAll("a[data-anchor],a[href^='#']").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault();
+      scrollTo(a.dataset.anchor || (a.getAttribute("href") || "").slice(1));
+    }));
+    const gs = sr.querySelector("#guide-search");
+    if (gs) gs.addEventListener("input", () => {
+      const v = gs.value.trim().toLowerCase();
+      sr.querySelectorAll(".toc a").forEach((a) => { a.style.display = !v || a.textContent.toLowerCase().includes(v) ? "block" : "none"; });
+    });
     return;
   }
   const list=HELP[curTab].map((t,i)=>[t,i]).filter(([t])=>helpRank(t,q)<9)
