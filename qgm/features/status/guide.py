@@ -31,7 +31,7 @@ body{font:14px/1.8 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif}
 .doc pre{margin:12px 0;padding:12px 14px;background:var(--pre);border:1px solid var(--line);border-radius:8px;overflow:auto}
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
 .doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12.5px;display:block;overflow:auto}
-.doc th,.doc td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.doc th,.doc td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top;min-width:80px;word-break:break-word}
 .doc th{background:var(--soft);color:var(--ink);font-weight:600}.doc a{color:var(--acc);text-decoration:none}.doc a:hover{text-decoration:underline}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
 .search{position:sticky;top:0;z-index:2;background:var(--bg);padding:0 0 10px}.search input{width:100%;border:1px solid var(--line);background:var(--pan);border-radius:8px;padding:8px 10px;color:var(--ink);outline:none;font:12px system-ui}
@@ -76,7 +76,30 @@ def _inline(s: str) -> str:
 
 
 def _split_row(line: str) -> list[str]:
-    return [c.strip() for c in line.strip().strip("|").split("|")]
+    """切表格行：不切开反引号里的 |，并支持 \\| 转义。"""
+    line = line.strip()
+    if line.startswith("|"):
+        line = line[1:]
+    if line.endswith("|") and not line.endswith("\\|"):
+        line = line[:-1]
+    cells, buf, in_code, i = [], [], False, 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line) and line[i + 1] == "|":
+            buf.append("|")
+            i += 2
+            continue
+        if ch == "`":
+            in_code = not in_code
+            buf.append(ch)
+        elif ch == "|" and not in_code:
+            cells.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    cells.append("".join(buf).strip())
+    return cells
 
 
 def _render_markdown(text: str) -> tuple[str, str]:
@@ -161,10 +184,22 @@ def _render_markdown(text: str) -> tuple[str, str]:
             buf.append(lines[i].strip())
             i += 1
         out.append(f"<p>{_inline(' '.join(buf))}</p>")
-    toc_html = "<ul>" + "".join(
-        f'<li class="toc-l{l}"><a href="#{a}">{html.escape(t)}</a></li>' for l, t, a in toc
-    ) + "</ul>"
-    return "\n".join(out), toc_html
+    groups: list[tuple[tuple[int, str, str], list[tuple[int, str, str]]]] = []
+    for item in toc:
+        if item[0] == 2 or not groups:
+            groups.append((item, []))
+        else:
+            groups[-1][1].append(item)
+    toc_parts = ["<ul>"]
+    for h2, children in groups:
+        toc_parts.append(f'<li><a href="#{h2[2]}">{html.escape(h2[1])}</a>')
+        if children:
+            toc_parts.append("<ul>" + "".join(
+                f'<li><a href="#{a}">{html.escape(t)}</a></li>' for _, t, a in children
+            ) + "</ul>")
+        toc_parts.append("</li>")
+    toc_parts.append("</ul>")
+    return "\n".join(out), "".join(toc_parts)
 
 
 _cache: dict[tuple[int, int, str], str] = {}

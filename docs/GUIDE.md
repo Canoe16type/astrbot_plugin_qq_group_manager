@@ -3,7 +3,7 @@
 
 # QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
-> 当前版本：1.15.1
+> 当前版本：1.15.2
 
 > **免责**
 >
@@ -1534,13 +1534,13 @@ intent `1<<24`（GROUP_MEMBER_EVENT），插件通过运行时注入 `member_eve
 | --- | --- |
 | 报 Bug / 提建议 | [Issue 模板](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) |
 | 报障前该带什么 | [SUPPORT.md](../SUPPORT.md)（版本、自检输出、记录 ID、脱敏要求） |
-| 开发与测试 | [CONTRIBUTING.md](../CONTRIBUTING.md)（环境、457 例测试、代码约定） |
+| 开发与测试 | [CONTRIBUTING.md](../CONTRIBUTING.md)（环境、460 例测试、代码约定） |
 | 行为准则 | [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) |
 | 安全漏洞（私密） | [SECURITY.md](../SECURITY.md) |
 | 更新记录 | [CHANGELOG](../CHANGELOG.md) |
 | 开发工具（自检/基准/构建/预览） | [devtools 仓库](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools)（非插件本体，不装进 AstrBot） |
 
-当前版本 **1.15.1**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
+当前版本 **1.15.2**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
 
 ## 版本记录
 

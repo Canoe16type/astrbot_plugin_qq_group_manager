@@ -1,6 +1,6 @@
 import unittest
 
-from qgm.features.status.guide import render_guide
+from qgm.features.status.guide import _split_row, render_guide
 
 
 class GuideHtmlTest(unittest.TestCase):
@@ -11,6 +11,13 @@ class GuideHtmlTest(unittest.TestCase):
         self.assertIn("<h2", html)
         self.assertIn("<!doctype html>", html)
         self.assertIn('data-theme="dark"', render_guide("dark"))
+
+    def test_table_escaped_pipe(self):
+        self.assertEqual(_split_row(r"| `/群管 记录 禁言 [@用户\|OpenID]` | x |"), ["`/群管 记录 禁言 [@用户|OpenID]`", "x"])
+
+    def test_toc_nesting(self):
+        html = render_guide()
+        self.assertIn('<ul><li><a href="#guide-h-', html)
 
 
 if __name__ == "__main__":
