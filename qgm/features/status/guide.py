@@ -14,27 +14,27 @@ _CSS = """
 :root{--bg:#e9f1f6;--pan:#f7fbfd;--ink:#20343f;--ink2:#415965;--dim:#6d8390;--line:#d5e2ea;--acc:#278f87;--soft:#e6f0f5;--pre:#e8f1f6;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 :root[data-theme=dark]{--bg:#0f1a22;--pan:#14232c;--ink:#e5f0f5;--ink2:#b8ccd6;--dim:#8298a5;--line:#29404d;--acc:#56c7bb;--soft:#1a2c36;--pre:#10212a}
 *{box-sizing:border-box}html,body{margin:0;padding:0;background:var(--bg);color:var(--ink2)}
-body{font:14px/1.8 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif}
-.layout{display:flex;align-items:flex-start;max-width:1180px;margin:0 auto;padding:26px 28px;gap:34px}
+body{font:14.5px/1.85 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-serif}
+.layout{display:flex;align-items:flex-start;max-width:1240px;margin:0 auto;padding:28px 32px;gap:38px}
 .toc{position:sticky;top:18px;flex:0 0 220px;max-height:calc(100vh - 36px);overflow:auto;border-right:1px solid var(--line);padding:0 18px 30px 0}
 .toc-title{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--dim);margin:0 0 10px}
 .toc ul{list-style:none;margin:0;padding:0}.toc li{margin:1px 0}.toc a{display:block;color:var(--dim);text-decoration:none;font-size:11px;line-height:1.5;padding:4px 7px;border-radius:5px}
-.toc a:hover{background:var(--soft);color:var(--ink)}.toc ul ul a{padding-left:20px;font-size:10.5px}
-.doc{flex:1;min-width:0;max-width:820px;background:var(--pan);border:1px solid var(--line);border-radius:12px;padding:28px 34px 50px;box-shadow:0 8px 28px #173a4a0d}
-.doc h1{font-size:26px;line-height:1.3;margin:0 0 18px;color:var(--ink);letter-spacing:-.02em}
-.doc h2{font-size:19px;line-height:1.4;margin:30px 0 10px;padding-bottom:7px;border-bottom:1px solid var(--line);color:var(--ink);scroll-margin-top:16px}
-.doc h3{font-size:15px;margin:21px 0 7px;color:var(--ink);scroll-margin-top:16px}
+.toc a:hover{background:var(--soft);color:var(--ink)}.toc a.active{background:var(--soft);color:var(--acc);font-weight:600;box-shadow:inset 2px 0 0 var(--acc)}.toc ul ul a{padding-left:20px;font-size:10.5px}
+.doc{flex:1;min-width:0;max-width:900px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:28px 38px 54px;box-shadow:0 10px 30px #173a4a0d}
+.doc h1{font-size:28px;line-height:1.3;margin:6px 0 20px;color:var(--ink);letter-spacing:-.025em}
+.doc h2{font-size:20px;line-height:1.4;margin:34px 0 11px;padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--ink);scroll-margin-top:16px}
+.doc h3{font-size:15.5px;margin:24px 0 8px;color:var(--ink);scroll-margin-top:16px}
 .doc h4,.doc h5,.doc h6{font-size:13px;margin:15px 0 6px;color:var(--ink)}
-.doc p{margin:9px 0}.doc ul,.doc ol{margin:9px 0 9px 22px;padding:0}.doc li{margin:3px 0}
+.doc p{margin:10px 0}.doc ul,.doc ol{margin:10px 0 10px 23px;padding:0}.doc li{margin:4px 0}
 .doc blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--acc);background:var(--soft);color:var(--dim);border-radius:0 7px 7px 0}
 .doc code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .doc pre{margin:12px 0;padding:12px 14px;background:var(--pre);border:1px solid var(--line);border-radius:8px;overflow:auto}
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
 .doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12.5px;display:block;overflow:auto}
 .doc th,.doc td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top;min-width:80px;word-break:break-word}
-.doc th{background:var(--soft);color:var(--ink);font-weight:600}.doc a{color:var(--acc);text-decoration:none}.doc a:hover{text-decoration:underline}
+.doc th{background:var(--soft);color:var(--ink);font-weight:600;position:sticky;top:0;z-index:1}.doc tbody tr:nth-child(even){background:var(--soft)}.doc a{color:var(--acc);text-decoration:none}.doc a:hover{text-decoration:underline}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
-.search{position:sticky;top:0;z-index:2;background:var(--bg);padding:0 0 10px}.search input{width:100%;border:1px solid var(--line);background:var(--pan);border-radius:8px;padding:8px 10px;color:var(--ink);outline:none;font:12px system-ui}
+.search{position:sticky;top:0;z-index:2;background:var(--bg);padding:0 0 10px}.doc-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:10px;color:var(--dim)}.doc-meta span{padding:2px 7px;border:1px solid var(--line);border-radius:99px;background:var(--soft)}.doc-meta .accent{color:var(--acc);border-color:var(--acc)}#backtop{position:fixed;right:24px;bottom:24px;width:30px;height:30px;border-radius:99px;border:1px solid var(--line);background:var(--pan);color:var(--ink2);cursor:pointer;box-shadow:0 4px 14px #173a4a14;display:none;z-index:5}.search input{width:100%;border:1px solid var(--line);background:var(--pan);border-radius:8px;padding:8px 10px;color:var(--ink);outline:none;font:12px system-ui}
 .search input:focus{border-color:var(--acc)}
 @media(max-width:820px){.layout{display:block;padding:16px}.toc{position:static;max-height:190px;border-right:0;border-bottom:1px solid var(--line);padding:0 0 10px;margin-bottom:12px}.doc{padding:20px 18px 36px;border-radius:9px}.doc h1{font-size:21px}.doc h2{font-size:17px}}
 """
@@ -43,6 +43,16 @@ _JS = """
 const q=document.getElementById('guide-search');
 if(q){q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();document.querySelectorAll('.toc a').forEach(a=>{a.style.display=!v||a.textContent.toLowerCase().includes(v)?'block':'none'});});}
 document.querySelectorAll('.toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const el=document.getElementById(a.getAttribute('href').slice(1));if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
+const links=[...document.querySelectorAll('.toc a')];
+const heads=[...document.querySelectorAll('.doc h2,.doc h3')];
+const byId=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
+if('IntersectionObserver' in window){
+  const ob=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.remove('active'));const a=byId.get(e.target.id);if(a)a.classList.add('active');}});},{rootMargin:'0px 0px -75% 0px',threshold:0});
+  heads.forEach(h=>ob.observe(h));
+}
+const top=document.createElement('button');top.id='backtop';top.textContent='↑';top.title='回到顶部';document.body.appendChild(top);
+top.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
+window.addEventListener('scroll',()=>{top.style.display=window.scrollY>500?'block':'none';},{passive:true});
 """
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -222,7 +232,11 @@ def render_guide(theme: str = "light") -> str:
 def _render_uncached(theme: str) -> str:
     text = _guide_path().read_text(encoding="utf-8")
     body, toc = _render_markdown(text)
+    import re as _re
+    m = _re.search(r"当前版本\*\*([0-9.]+)\*\*", text)
+    ver = m.group(1) if m else ""
+    meta = f'<div class="doc-meta"><span class="accent">QQ 官机群管手册</span><span>版本 {html.escape(ver) if ver else "当前"}</span><span>适用 AstrBot 4.24.1+</span></div>'
     return f"""<!doctype html>
 <html lang="zh-CN" data-theme="{theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>群管使用指南</title><style>{_CSS}</style></head>
-<body><div class="layout"><aside class="toc"><div class="search"><input id="guide-search" placeholder="搜索目录…"></div><div class="toc-title">目录</div>{toc}</aside><main class="doc">{body}</main></div><script>{_JS}</script></body></html>"""
+<body><div class="layout"><aside class="toc"><div class="search"><input id="guide-search" placeholder="搜索目录…"></div><div class="toc-title">目录</div>{toc}</aside><main class="doc">{meta}{body}</main></div><script>{_JS}</script></body></html>"""
