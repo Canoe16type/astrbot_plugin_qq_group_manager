@@ -235,10 +235,10 @@ def _render_markdown(text: str) -> tuple[str, str]:
             groups[-1][1].append(item)
     toc_parts = ["<ul>"]
     for h2, children in groups:
-        toc_parts.append(f'<li><a data-anchor="{h2[2]}" role="link" tabindex="0">{html.escape(h2[1])}</a>')
+        toc_parts.append(f'<li><a href="#{h2[2]}" data-anchor="{h2[2]}" role="link" tabindex="0">{html.escape(h2[1])}</a>')
         if children:
             toc_parts.append("<ul>" + "".join(
-                f'<li><a data-anchor="{a}" role="link" tabindex="0">{html.escape(t)}</a></li>' for _, t, a in children
+                f'<li><a href="#{a}" data-anchor="{a}" role="link" tabindex="0">{html.escape(t)}</a></li>' for _, t, a in children
             ) + "</ul>")
         toc_parts.append("</li>")
     toc_parts.append("</ul>")

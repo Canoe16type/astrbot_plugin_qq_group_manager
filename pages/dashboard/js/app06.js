@@ -121,7 +121,9 @@ function render(){
     frame.setAttribute("sandbox", "allow-scripts");
     frame.style.cssText = "display:block;width:100%;height:calc(100vh - 118px);border:0;background:#f5f8fb";
     dlist.style.overflow = "hidden";
-    frame.srcdoc = guideHtml;
+    if (window._guideBlobUrl) URL.revokeObjectURL(window._guideBlobUrl);
+    window._guideBlobUrl = URL.createObjectURL(new Blob([guideHtml], { type: "text/html" }));
+    frame.src = window._guideBlobUrl;
     dlist.replaceChildren(frame);
     return;
   }
