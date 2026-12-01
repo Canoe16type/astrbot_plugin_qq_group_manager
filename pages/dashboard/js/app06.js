@@ -41,13 +41,8 @@ dlist.onclick=e=>{                        /* 复制 Markdown 写法 / 点问题�
 };
 const TABMETA={
   guide:['使用指南','完整 docs/GUIDE.md，自包含 HTML 阅读器'],
-  panel:['面板功能','1.14 数据备份、导入恢复与迁移检查'],
-  terms:['术语词典','平台术语已核对 QQ 官方文档，插件术语整理自插件 docs/GUIDE.md'],
-  cmd:['指令手册','群内发送；标「管理员指令」的需要权限'],
   md:['Markdown 大全','按 QQ 官方「Markdown 消息」核对：每条给可复制的写法，并演示渲染效果'],
   tplvars:['模板变量','每个模板变量的含义、纯文本 / Markdown 差异与空值行为'],
-  faq:['常见问题','整理自插件 docs/GUIDE.md 的 FAQ'],
-  docs:['文档索引','插件文档是本地文件，QQ 文档在开放平台']
 };
 /* 搜索排序：搜索串命中「标题/指令名」的排在只有正文提到关键词的前面。
    否则搜「禁言」会先冒出正文里捎带提到它的置信度说明，要滑半天才找到指令本身。 */
@@ -155,26 +150,10 @@ function render(){
       : emptyBox("search", "没有匹配项，试试「标题」「图片」「链接」「列表」「@」")) + tabHint(q);
     return;
   }
-  if(curTab==='docs'){
-    const local=list.filter(d=>!d.doc), ext=list.filter(d=>d.doc);
-    const rowL=d=>`<div class="doclink flat"><svg class="ico"><use href="#i-doc"/></svg>
-        <div style="flex:1"><b>${d.term}</b><small>${d.def}</small><small class="mono">${d.file}</small></div>
-        <button class="mini ghost" data-copy="${d.file}" title="复制文件路径">复制路径</button></div>`;
-    dlist.innerHTML = `<div class="dgroup">提示：面板嵌在沙箱 iframe 里，若浏览器拦截新窗口，「打开」会自动把链接复制到剪贴板</div>` + (
-      (local.length?`<div class="dgroup">插件文档（随插件发布的本地文件，面板里打不开，去插件目录看）</div>`+local.map(rowL).join(''):'')
-      +(ext.length?`<div class="dgroup">QQ 机器人开放平台官方文档</div>`+ext.map(d=>
-        `<div class="doclink">`+
-        `<svg class="ico"><use href="#i-doc"/></svg>`+
-        `<div style="flex:1"><b>${d.term}</b><small>${d.def}</small><small>${d.doc[1].replace(/^https?:\/\//i,'')}</small></div>`+
-        `<a class="mini" href="${d.doc[1]}" target="_blank" rel="noopener" data-doc="${d.doc[1]}" title="${d.doc[1]}">打开</a>`+
-        `<button class="mini ghost" data-copy="${d.doc[1]}" title="复制链接"><svg class="ico s"><use href="#i-copy"/></svg></button>`+
-        `</div>`).join(''):'')
-      || emptyBox("search", "没有匹配项")) + tabHint(q);
-  }else{
+
     dlist.innerHTML = (list.length
       ? `<div class="dgroup">${TABMETA[curTab][0]} · ${TABMETA[curTab][1]}</div>`+list.map(card).join('')
       : emptyBox("search", "本分类没有匹配项，试试错误码数字（如 11251）或指令名（如 禁言）")) + tabHint(q);
-  }
 }
 function openHelp(tab,id){
   if(tab){curTab=tab;[...document.querySelectorAll('#seg button')].forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));}

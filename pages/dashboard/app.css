@@ -2117,4 +2117,3 @@ body{
 /* GUIDE 自包含阅读器 */
 .drawer.docmode #dlist{padding:0!important;overflow:hidden!important}
 .drawer.docmode .dsearch{display:none!important}
-.drawer.docmode .guide-frame{display:block;width:100%;height:calc(100vh - 108px);border:0;background:#f5f8fb}

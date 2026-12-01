@@ -39,31 +39,7 @@ _CSS = """
 @media(max-width:820px){.layout{display:block;padding:16px}.toc{position:static;max-height:190px;border-right:0;border-bottom:1px solid var(--line);padding:0 0 10px;margin-bottom:12px}.doc{padding:20px 18px 36px;border-radius:9px}.doc h1{font-size:21px}.doc h2{font-size:17px}}
 """
 
-_JS = """
-const q=document.getElementById('guide-search');
-if(q){q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();document.querySelectorAll('.toc a').forEach(a=>{a.style.display=!v||a.textContent.toLowerCase().includes(v)?'block':'none'});});}
-document.querySelectorAll('.toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const el=document.getElementById(a.dataset.anchor);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
-document.addEventListener('click',e=>{
-  const a=e.target.closest && e.target.closest('a');
-  if(!a) return;
-  const target=a.dataset && a.dataset.anchor;
-  if(target){
-    e.preventDefault();
-    const el=document.getElementById(target);
-    if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
-  }
-});
-const links=[...document.querySelectorAll('.toc a')];
-const heads=[...document.querySelectorAll('.doc h2,.doc h3')];
-const byId=new Map(links.map(a=>[a.dataset.anchor,a]));
-if('IntersectionObserver' in window){
-  const ob=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.remove('active'));const a=byId.get(e.target.id);if(a)a.classList.add('active');}});},{rootMargin:'0px 0px -75% 0px',threshold:0});
-  heads.forEach(h=>ob.observe(h));
-}
-const top=document.createElement('button');top.id='backtop';top.textContent='↑';top.title='回到顶部';document.body.appendChild(top);
-top.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});
-window.addEventListener('scroll',()=>{top.style.display=window.scrollY>500?'block':'none';},{passive:true});
-"""
+
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 _OL_RE = re.compile(r"^\s*\d+\.\s+(.*)$")
@@ -272,4 +248,4 @@ def _render_uncached(theme: str) -> str:
     return f"""<!doctype html>
 <html lang="zh-CN" data-theme="{theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>群管使用指南</title><style>{_CSS}</style></head>
-<body><div class="gbody"><div class="layout"><aside class="toc"><div class="search"><input id="guide-search" placeholder="搜索目录…"></div><div class="toc-title">目录</div>{toc}</aside><main class="doc">{meta}{body}</main></div></div><script>{_JS}</script></body></html>"""
+<body><div class="gbody"><div class="layout"><aside class="toc"><div class="search"><input id="guide-search" placeholder="搜索目录…"></div><div class="toc-title">目录</div>{toc}</aside><main class="doc">{meta}{body}</main></div></div></body></html>"""
