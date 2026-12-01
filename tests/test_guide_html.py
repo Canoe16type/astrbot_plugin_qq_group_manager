@@ -15,9 +15,13 @@ class GuideHtmlTest(unittest.TestCase):
     def test_table_escaped_pipe(self):
         self.assertEqual(_split_row(r"| `/群管 记录 禁言 [@用户\|OpenID]` | x |"), ["`/群管 记录 禁言 [@用户|OpenID]`", "x"])
 
-    def test_toc_nesting(self):
+    def test_toc_nesting_and_anchor_targets(self):
+        import re
         html = render_guide()
-        self.assertIn('<ul><li><a href="#guide-h-', html)
+        self.assertIn('<ul><li><a href="#', html)
+        ids = set(re.findall(r'id="([^"]+)"', html))
+        links = set(re.findall(r'href="#([^"]+)"', html))
+        self.assertEqual(sorted(links - ids), [])
 
 
 if __name__ == "__main__":

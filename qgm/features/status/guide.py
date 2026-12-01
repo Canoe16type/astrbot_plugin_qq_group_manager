@@ -43,6 +43,16 @@ _JS = """
 const q=document.getElementById('guide-search');
 if(q){q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();document.querySelectorAll('.toc a').forEach(a=>{a.style.display=!v||a.textContent.toLowerCase().includes(v)?'block':'none'});});}
 document.querySelectorAll('.toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const el=document.getElementById(a.getAttribute('href').slice(1));if(el)el.scrollIntoView({behavior:'smooth',block:'start'});}));
+document.addEventListener('click',e=>{
+  const a=e.target.closest && e.target.closest('a');
+  if(!a) return;
+  const href=a.getAttribute('href')||'';
+  if(href.startsWith('#')){
+    e.preventDefault();
+    const el=document.getElementById(decodeURIComponent(href.slice(1)));
+    if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+  }
+});
 const links=[...document.querySelectorAll('.toc a')];
 const heads=[...document.querySelectorAll('.doc h2,.doc h3')];
 const byId=new Map(links.map(a=>[a.getAttribute('href').slice(1),a]));
@@ -63,6 +73,15 @@ _TABLE_SEP_RE = re.compile(r"^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$")
 
 def _guide_path() -> Path:
     return Path(__file__).resolve().parents[3] / "docs" / "GUIDE.md"
+
+
+def _slugify(text: str) -> str:
+    """GitHub 风格 slug：删标点、空格转短横线，保留中文。"""
+    text = re.sub(r"<[^>]+>", "", text)
+    text = text.replace("`", "").strip().lower()
+    text = re.sub(r"[^0-9a-z\u4e00-\u9fff\- ]", "", text)
+    text = text.replace(" ", "-").strip("-")
+    return text or "section"
 
 
 def _inline(s: str) -> str:
@@ -116,6 +135,7 @@ def _render_markdown(text: str) -> tuple[str, str]:
     lines = text.splitlines()
     out: list[str] = []
     toc: list[tuple[int, str, str]] = []
+    _used_ids: set[str] = set()
     i, hid = 0, 0
     while i < len(lines):
         line = lines[i]
@@ -139,7 +159,13 @@ def _render_markdown(text: str) -> tuple[str, str]:
             level = len(m.group(1))
             title = m.group(2).strip()
             hid += 1
-            anchor = f"guide-h-{hid}"
+            base = _slugify(title)
+            anchor = base
+            k = 2
+            while anchor in _used_ids:
+                anchor = f"{base}-{k}"
+                k += 1
+            _used_ids.add(anchor)
             if level in (2, 3):
                 toc.append((level, title, anchor))
             out.append(f'<h{level} id="{anchor}">{_inline(title)}</h{level}>')
