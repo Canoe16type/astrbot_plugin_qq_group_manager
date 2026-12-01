@@ -169,7 +169,7 @@ const EMPTY_ICONS = {
   load: "i-refresh", warn: "i-warn", ok: "i-ok", door: "i-door", mute: "i-mute",
   records: "i-records", recall: "i-recall", logs: "i-logs", groups: "i-groups",
   robot: "i-robot", settings: "i-settings", shield: "i-shield", search: "i-search",
-  book: "i-book", review: "i-review", overview: "i-overview",
+  book: "i-book", review: "i-review", overview: "i-overview", safe: "i-safe",
 };
 function emptyBox(icon, text) {
   const id = EMPTY_ICONS[icon] || icon || "i-overview";
