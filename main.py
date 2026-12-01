@@ -48,7 +48,7 @@ from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
 
 from .plugin_logger import LOG_CONTEXT, PluginLogger
 from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
-from .qgm.kernel import data_schema
+from .qgm.kernel import data_schema, data_migration
 from .qgm.features.records import history_store
 from .qgm.features.status import group_state
 from .qgm.kernel.text import short_id
@@ -1191,7 +1191,18 @@ class QQGroupManager(Star):
         """
         self._refresh_timezone()
         try:
-            data_schema.ensure(self._plugin_data_dir(), getattr(self, "version", ""))
+            data_dir = self._plugin_data_dir()
+            old_version = str(data_schema.read(data_dir).get("plugin_version") or "")
+            manifest = data_schema.ensure(data_dir)
+            new_version = str(manifest.get("plugin_version") or "")
+            if old_version and new_version and old_version != new_version:
+                report = data_migration.report(data_dir)
+                self.logger.info(
+                    f"[数据][迁移] 升级检查 {old_version} → {new_version}: "
+                    f"status={report.get('status')} issues={len(report.get('issues') or [])}"
+                )
+                if report.get("status") != "ok":
+                    self.logger.warning(f"[数据][迁移] 报告：{report.get('issues')}")
         except Exception as e:
             self.logger.warning(f"[数据] schema manifest 写入失败: {e}")
         self._ensure_poll_task()
