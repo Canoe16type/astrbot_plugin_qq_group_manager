@@ -18,7 +18,7 @@ body{font:14.5px/1.85 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-seri
 .layout{display:flex;align-items:flex-start;max-width:1240px;margin:0 auto;padding:28px 32px;gap:38px}
 .toc{position:sticky;top:18px;flex:0 0 220px;max-height:calc(100vh - 36px);overflow:auto;border-right:1px solid var(--line);padding:0 18px 30px 0}
 .toc-title{font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--dim);margin:0 0 10px}
-.toc ul{list-style:none;margin:0;padding:0}.toc li{margin:1px 0}.toc a{display:block;color:var(--dim);text-decoration:none;font-size:11px;line-height:1.5;padding:4px 7px;border-radius:5px}
+.toc ul{list-style:none;margin:0;padding:0}.toc li{margin:1px 0}.toc a{display:block;cursor:pointer;color:var(--dim);text-decoration:none;font-size:11px;line-height:1.5;padding:4px 7px;border-radius:5px}
 .toc a:hover{background:var(--soft);color:var(--ink)}.toc a.active{background:var(--soft);color:var(--acc);font-weight:600;box-shadow:inset 2px 0 0 var(--acc)}.toc ul ul a{padding-left:20px;font-size:10.5px}
 .doc{flex:1;min-width:0;max-width:900px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:28px 38px 54px;box-shadow:0 10px 30px #173a4a0d}
 .doc h1{font-size:28px;line-height:1.3;margin:6px 0 20px;color:var(--ink);letter-spacing:-.025em}
@@ -32,7 +32,7 @@ body{font:14.5px/1.85 system-ui,-apple-system,"Segoe UI","PingFang SC",sans-seri
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
 .doc table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12.5px;display:block;overflow:auto}
 .doc th,.doc td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top;min-width:80px;word-break:break-word}
-.doc th{background:var(--soft);color:var(--ink);font-weight:600;position:sticky;top:0;z-index:1}.doc tbody tr:nth-child(even){background:var(--soft)}.doc a{color:var(--acc);text-decoration:none}.doc a:hover{text-decoration:underline}
+.doc th{background:var(--soft);color:var(--ink);font-weight:600;position:sticky;top:0;z-index:1}.doc tbody tr:nth-child(even){background:var(--soft)}.doc a{color:var(--acc);text-decoration:none;cursor:pointer}.doc a:hover{text-decoration:underline}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
 .search{position:sticky;top:0;z-index:2;background:var(--bg);padding:0 0 10px}.doc-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid var(--line);font-size:10px;color:var(--dim)}.doc-meta span{padding:2px 7px;border:1px solid var(--line);border-radius:99px;background:var(--soft)}.doc-meta .accent{color:var(--acc);border-color:var(--acc)}#backtop{position:fixed;right:24px;bottom:24px;width:30px;height:30px;border-radius:99px;border:1px solid var(--line);background:var(--pan);color:var(--ink2);cursor:pointer;box-shadow:0 4px 14px #173a4a14;display:none;z-index:5}.search input{width:100%;border:1px solid var(--line);background:var(--pan);border-radius:8px;padding:8px 10px;color:var(--ink);outline:none;font:12px system-ui}
 .search input:focus{border-color:var(--acc)}
@@ -99,7 +99,7 @@ def _inline(s: str) -> str:
     def _link(m):
         label, url = m.group(1), m.group(2)
         if url.startswith("#"):
-            return f'<a href="#" data-anchor="{url[1:]}" rel="noopener">{label}</a>'
+            return f'<a data-anchor="{url[1:]}" role="link" tabindex="0">{label}</a>'
         return f'<a href="{url}" rel="noopener">{label}</a>'
 
     s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", _link, s)
@@ -235,10 +235,10 @@ def _render_markdown(text: str) -> tuple[str, str]:
             groups[-1][1].append(item)
     toc_parts = ["<ul>"]
     for h2, children in groups:
-        toc_parts.append(f'<li><a href="#" data-anchor="{h2[2]}">{html.escape(h2[1])}</a>')
+        toc_parts.append(f'<li><a data-anchor="{h2[2]}" role="link" tabindex="0">{html.escape(h2[1])}</a>')
         if children:
             toc_parts.append("<ul>" + "".join(
-                f'<li><a href="#" data-anchor="{a}">{html.escape(t)}</a></li>' for _, t, a in children
+                f'<li><a data-anchor="{a}" role="link" tabindex="0">{html.escape(t)}</a></li>' for _, t, a in children
             ) + "</ul>")
         toc_parts.append("</li>")
     toc_parts.append("</ul>")
