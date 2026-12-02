@@ -3,7 +3,7 @@
 
 # QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
-> 当前版本：1.15.3
+> 当前版本：1.15.4
 
 > **免责**
 >
@@ -1709,7 +1709,7 @@ data/plugin_data/astrbot_plugin_qq_group_manager/backups/
 | 更新记录 | [CHANGELOG](../CHANGELOG.md) |
 | 开发工具（自检/基准/构建/预览） | [devtools 仓库](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools)（非插件本体，不装进 AstrBot） |
 
-当前版本 **1.15.3**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
+当前版本 **1.15.4**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
 
 ## 版本记录
 

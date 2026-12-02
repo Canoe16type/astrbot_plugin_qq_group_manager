@@ -22,10 +22,19 @@ help: |
 support_platforms:
   - qq_official
   - qq_official_webhook
-version: 1.15.3
+version: 1.15.4
 astrbot_version: ">=4.24.1,<5"
 author: Canoe16type
 repo: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
+links:
+  repository: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
+  issues: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues
+  changelog: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/CHANGELOG.md
+contributors:
+  - name: Canoe16type
+    contact:
+      email: oc16games@outlook.com
+      homepage: https://github.com/Canoe16type
 entry: main.py
 tags:
   - QQ
