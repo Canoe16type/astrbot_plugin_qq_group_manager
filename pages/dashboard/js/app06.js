@@ -116,7 +116,7 @@ function render(){
     const host = document.createElement("div");
     host.className = "guide-shadow-host";
     host.dataset.theme = document.documentElement.dataset.theme || "light";
-    host.style.cssText = "display:block;width:100%;height:calc(100vh - 118px);overflow:auto";
+    host.style.cssText = "display:block;width:100%;height:calc(100vh - 178px);overflow:auto";
     const sr = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
     style.textContent = Array.from(parsed.querySelectorAll("style")).map((x) => x.textContent).join("\n");

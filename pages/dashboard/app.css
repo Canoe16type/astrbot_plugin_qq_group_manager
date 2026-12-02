@@ -2117,3 +2117,10 @@ body{
 /* GUIDE 自包含阅读器 */
 .drawer.docmode #dlist{padding:0!important;overflow:hidden!important}
 .drawer.docmode .dsearch{display:none!important}
+
+
+/* 帮助中心问题反馈 */
+.help-feedback{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 14px 10px;border-top:1px solid var(--line);font-size:9px;color:var(--dim);flex:0 0 auto}
+.help-feedback span{font-weight:600;color:var(--dim)}
+.help-feedback a{color:var(--acc);text-decoration:none;background:var(--soft2);border:1px solid var(--line);border-radius:6px;padding:4px 7px}
+.help-feedback a:hover{text-decoration:underline}

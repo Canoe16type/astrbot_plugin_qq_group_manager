@@ -27,9 +27,9 @@ astrbot_version: ">=4.24.1,<5"
 author: Canoe16type
 repo: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
 links:
-  repository: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
+  homepage: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
   issues: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues
-  changelog: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/CHANGELOG.md
+  documentation: https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX
 contributors:
   - name: Canoe16type
     contact:
