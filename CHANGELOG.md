@@ -20,7 +20,6 @@
 
 - 补充插件 `metadata.yaml` 的 `links`（仓库 / Issues / CHANGELOG）与 `contributors` 信息，适配 AstrBot 4.30 插件详情页展示
 - 不改变插件配置、运行逻辑或旧版 AstrBot 行为
-- 帮助中心新增问题反馈入口：GitHub Issues / 邮件 / 腾讯文档；插件详情页 documentation 指向腾讯文档收集表
 
 测试：461 例通过。
 

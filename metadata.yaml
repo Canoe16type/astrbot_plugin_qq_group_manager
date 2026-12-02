@@ -29,7 +29,7 @@ repo: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
 links:
   homepage: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
   issues: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues
-  documentation: https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX
+  documentation: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/docs/GUIDE.md
 contributors:
   - name: Canoe16type
     contact:
