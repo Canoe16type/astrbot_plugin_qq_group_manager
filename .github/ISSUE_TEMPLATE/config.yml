@@ -12,6 +12,3 @@ contact_links:
   - name: 邮件反馈（oc16games@outlook.com）
     url: mailto:oc16games@outlook.com
     about: 不想公开 Issue 时，可发送版本、复现步骤和脱敏日志。
-  - name: 腾讯文档反馈收集
-    url: https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX
-    about: 不想公开 Issue、也不想发邮件时，可用腾讯文档表单反馈。
