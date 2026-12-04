@@ -570,16 +570,11 @@ async function loadOnboarding() {
     const r = await bridge.apiGet("mod/onboarding");
     const items = r.items || [];
     const done = items.length > 0 && items.every((x) => x.ok);
-    if (done && localStorage.getItem("qgm_onboarding_done") === "1") {
+    if (r.dismissed || done) {
       card.hidden = true;
+      if (done && !r.dismissed) bridge.apiPost("mod/onboarding/dismiss", {}).catch(() => {});
       return;
     }
-    if (done) {
-      localStorage.setItem("qgm_onboarding_done", "1");
-      card.hidden = true;
-      return;
-    }
-    localStorage.removeItem("qgm_onboarding_done");
     card.hidden = false;
     const okCount = items.filter((x) => x.ok).length;
     const txt = $("onboardingProgressText");

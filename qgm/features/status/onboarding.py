@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import time
+from pathlib import Path
+
 from ...kernel import data_health
 
 
@@ -75,3 +79,22 @@ async def checks(host) -> list[dict]:
     for i, item in enumerate(items, 1):
         item["step"] = i
     return items
+
+
+def _state_path(host) -> Path:
+    return Path(host._plugin_data_dir()) / "onboarding_state.json"
+
+
+def is_dismissed(host) -> bool:
+    try:
+        return bool(json.loads(_state_path(host).read_text(encoding="utf-8")).get("dismissed"))
+    except Exception:
+        return False
+
+
+def dismiss(host) -> None:
+    path = _state_path(host)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"dismissed": True, "updated_at": int(time.time())}, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)

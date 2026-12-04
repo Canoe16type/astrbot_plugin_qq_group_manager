@@ -241,7 +241,16 @@ async def web_mod_guide(host):
 
 async def web_mod_onboarding(host):
         try:
-            return json_response({"items": await onboarding.checks(host)})
+            return json_response({"items": await onboarding.checks(host), "dismissed": onboarding.is_dismissed(host)})
         except Exception as e:
             host.logger.warning(f"[新手检查] 执行失败：{e}")
             return json_response({"items": [], "error": str(e)}, status_code=500)
+
+
+async def web_mod_onboarding_dismiss(host):
+        try:
+            onboarding.dismiss(host)
+            return json_response({"ok": True})
+        except Exception as e:
+            host.logger.warning(f"[新手检查] 保存状态失败：{e}")
+            return json_response({"ok": False, "error": str(e)}, status_code=500)
