@@ -46,7 +46,7 @@ from astrbot.api.web import json_response, request, stream_response
 
 from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
 
-from .plugin_logger import LOG_CONTEXT, PluginLogger
+from .plugin_logger import LOG_CONTEXT
 from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
 from .qgm.kernel import data_schema, data_migration
 from .qgm.features.records import history_store
@@ -167,7 +167,7 @@ class _TplText(str):
 # AstrBot 找不到该目录、静默跳过删除（"删了数据其实没删"）。此处统一为目录名，
 # 并通过 _migrate_legacy_data_dir() 一次性迁移旧目录。
 # 日志出口统一走 astrbot.api.logger（AstrBot 会按插件路由到 astrbot.plugin.<id>，
-# 收进 data/logs）。初始化早期（self.logger / PluginLogger 还没构造完）也用它，
+# 收进 data/logs）。初始化早期（self.logger / LogBuffer 还没构造完）也用它，
 # 插件不得使用 stdlib logging，出口只能是 astrbot.api.logger。
 # 腾讯 QQ 官方机器人的两种接入形态（都是同一套开放平台 API、同样的 appid/secret）：
 #   - qq_official：AstrBot 内置 WebSocket 适配器（botpy），成员事件注入只对它有效；
@@ -304,7 +304,7 @@ def _with_log_context(func):
     """自动把「实例/群/成员」写入本协程内所有日志（contextvars 传播）。
 
     这样不用逐个改 200+ 个 logger 调用点，也能保证日志都带上下文；
-    手动已经带了 `_ctx()` 的日志不会重复加前缀（PluginLogger 会判断）。
+    手动已经带了 `_ctx()` 的日志不会重复加前缀（LogBuffer 会判断）。
     """
     @functools.wraps(func)
     async def wrapper(self, *args, **kwargs):
@@ -1307,7 +1307,7 @@ class QQGroupManager(Star):
 
         # 日志是攒批落盘的，退出前把队列刷干净并停掉后台线程
         try:
-            self.logger.close()
+            self.log_buffer.close()
         except Exception:
             # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
             pass

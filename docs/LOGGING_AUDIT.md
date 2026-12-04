@@ -25,4 +25,6 @@
 
 ## 边界
 
+`host.logger` 统一指向 `astrbot.api.logger`；`LogBuffer` 只作为 Handler 挂载，不替代官方 logger。
+
 旧模块中仍有历史格式日志，但都带组件前缀，可按组件搜索；新增和关键链路统一走 `qgm/kernel/observability.py`。

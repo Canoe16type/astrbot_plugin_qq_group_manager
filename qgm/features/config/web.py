@@ -117,7 +117,7 @@ async def web_config_bulk_save(host):
         if "log" in applied:
             log_cfg = applied["log"]
             try:
-                host.logger.reconfigure(
+                host.log_buffer.reconfigure(
                     level=log_cfg.get("log_level"),
                     to_file=log_cfg.get("log_to_file"),
                     max_entries=log_cfg.get("log_max_entries"),

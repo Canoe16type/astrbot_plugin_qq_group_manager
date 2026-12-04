@@ -9,7 +9,8 @@ from pathlib import Path
 
 from astrbot.api.star import Star
 from ..qq_api import QQApi
-from ..plugin_logger import PluginLogger
+from ..plugin_logger import LogBuffer
+from astrbot.api import logger
 from .. import lexicon as lexicon_lib, member_registry as member_registry_lib, moderation, variant as variant_lib
 from .kernel.constants import PLUGIN_NAME, plugin_root
 
@@ -17,7 +18,7 @@ from .kernel.constants import PLUGIN_NAME, plugin_root
 def init_plugin(host, context, config=None):
         Star.__init__(host, context)
         host.config = config
-        host.logger = PluginLogger(
+        host.log_buffer = LogBuffer(
             max_entries=int(host._read_config_value(("log", "log_max_entries"), default=300, legacy_keys=("log_max_entries",))),
             level=str(host._read_config_value(("log", "log_level"), default="DEBUG", legacy_keys=("log_level",))),
             to_file=bool(host._read_config_value(("log", "log_to_file"), default=True, legacy_keys=("log_to_file",))),
@@ -25,11 +26,12 @@ def init_plugin(host, context, config=None):
             log_dir=host._plugin_data_dir(),
             plugin_name=PLUGIN_NAME,
         )
+        host.logger = logger
         try:
-            host.logger.concise = bool(host._read_config_value(
+            host.log_buffer.concise = bool(host._read_config_value(
                 ("log", "log_concise"), default=False, legacy_keys=("log_concise",)))
         except Exception:
-            host.logger.concise = False
+            host.log_buffer.concise = False
         host._check_plugin_set()
         host._schema_cache: dict | None = None  # _conf_schema.json 缓存（设置页用）
         host._apis: dict[str, QQApi] = {}

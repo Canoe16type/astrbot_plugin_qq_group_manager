@@ -22,8 +22,8 @@ async def web_logs(host):
         level = request.query.get("level", type=str) or "ALL"
         keyword = request.query.get("keyword", type=str) or ""
         limit = request.query.get("limit", 200, type=int)
-        return json_response({"logs": host.logger.search(level, keyword, limit),
-                              **host.logger.log_status()})
+        return json_response({"logs": host.log_buffer.search(level, keyword, limit),
+                              **host.log_buffer.log_status()})
 
 async def web_logs_stream(host):
         """SSE 日志流。
@@ -33,11 +33,11 @@ async def web_logs_stream(host):
         前端就表现为「断开几十秒」。注释行会被 EventSource 忽略，不影响数据。
         """
         async def gen():
-            idx = host.logger.last_index
+            idx = host.log_buffer.last_index
             idle = 0
             try:
                 while True:
-                    entries = host.logger.get_since(idx)
+                    entries = host.log_buffer.get_since(idx)
                     for e in entries:
                         yield f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
                         idx = e["index"]
@@ -57,9 +57,9 @@ async def web_logs_stream(host):
 
 async def web_logs_clear(host):
         """清空内存日志，并删除磁盘上的日志文件（真正释放空间）。"""
-        n = host.logger.clear(remove_files=True)
+        n = host.log_buffer.clear(remove_files=True)
         host.logger.info(f"WebUI 清空日志：内存 {n} 条 + 磁盘文件已删除")
-        return json_response({"cleared": n, **host.logger.log_status()})
+        return json_response({"cleared": n, **host.log_buffer.log_status()})
 
 
 async def web_status(host):
@@ -122,8 +122,8 @@ async def web_status(host):
             },
             "log": {
                 "level": str(host._read_config_value(("log", "log_level"), default="DEBUG", legacy_keys=("log_level",))),
-                "entries": host.logger.last_index + 1,
-                "file": host.logger.file_path,
+                "entries": host.log_buffer.last_index + 1,
+                "file": host.log_buffer.file_path,
             },
         })
 

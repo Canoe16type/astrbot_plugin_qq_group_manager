@@ -6,8 +6,6 @@
 
 from __future__ import annotations
 
-import logging
-
 
 def mask_id(value: str, keep_start: int = 6, keep_end: int = 4) -> str:
     s = str(value or "")
@@ -21,7 +19,14 @@ def preview(value: str, limit: int = 160) -> str:
     return s if len(s) <= limit else s[:limit] + "…"
 
 
-def event(logger: logging.Logger, level: int, component: str, action: str,
+DEBUG = 10
+INFO = 20
+WARNING = 30
+ERROR = 40
+CRITICAL = 50
+
+
+def event(logger, level: int, component: str, action: str,
           reason: str = "", **fields) -> None:
     parts = [f"[{component}][{action}]"]
     if reason:
@@ -36,11 +41,11 @@ def event(logger: logging.Logger, level: int, component: str, action: str,
         parts.append(f"{key}={value}")
     message = " ".join(parts)
     method_name = {
-        logging.DEBUG: "debug",
-        logging.INFO: "info",
-        logging.WARNING: "warning",
-        logging.ERROR: "error",
-        logging.CRITICAL: "critical",
+        DEBUG: "debug",
+        INFO: "info",
+        WARNING: "warning",
+        ERROR: "error",
+        CRITICAL: "critical",
     }.get(level, "info")
     method = getattr(logger, method_name, None)
     if callable(method):
@@ -50,16 +55,16 @@ def event(logger: logging.Logger, level: int, component: str, action: str,
 
 
 def debug(logger, component, action, reason="", **fields):
-    event(logger, logging.DEBUG, component, action, reason, **fields)
+    event(logger, DEBUG, component, action, reason, **fields)
 
 
 def info(logger, component, action, reason="", **fields):
-    event(logger, logging.INFO, component, action, reason, **fields)
+    event(logger, INFO, component, action, reason, **fields)
 
 
 def warning(logger, component, action, reason="", **fields):
-    event(logger, logging.WARNING, component, action, reason, **fields)
+    event(logger, WARNING, component, action, reason, **fields)
 
 
 def error(logger, component, action, reason="", **fields):
-    event(logger, logging.ERROR, component, action, reason, **fields)
+    event(logger, ERROR, component, action, reason, **fields)

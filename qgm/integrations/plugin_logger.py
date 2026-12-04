@@ -11,7 +11,7 @@
 
 import contextvars
 import json
-import logging
+from logging import Handler
 import os
 import re
 import threading
@@ -25,7 +25,7 @@ from astrbot.api import logger as astrbot_logger
 _ACTIVE_HANDLER = None
 
 
-class _QGMHandler(logging.Handler):
+class _QGMHandler(Handler):
     """挂在 astrbot.api.logger 上，把本插件日志同步进环形缓冲/文件。
 
     不自行创建 Logger，也不改动全局级别；只做展示层缓冲。
@@ -35,8 +35,16 @@ class _QGMHandler(logging.Handler):
         super().__init__()
         self.owner = owner
 
-    def emit(self, record: logging.LogRecord) -> None:
-        if not getattr(record, "qgm", False):
+    def emit(self, record) -> None:
+        try:
+            if not str(record.pathname).startswith(str(self.owner.plugin_root)):
+                return
+            if record.levelno < self.owner.level:
+                return
+            if record.levelno == 20 and getattr(self.owner, "concise", False):
+                if not any(k in record.getMessage() for k in self.owner.CONCISE_KEEP):
+                    return
+        except Exception:
             return
         try:
             self.owner._write(record.levelno, record.getMessage())
@@ -69,7 +77,7 @@ HEADER_RE = re.compile(
     r"^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\] \[(DEBUG|INFO|WARNING|ERROR)\] ?(.*)$", re.S)
 
 
-class PluginLogger:
+class LogBuffer:
     """线程安全的环形缓冲日志器。"""
 
     def __init__(self, max_entries: int = DEFAULT_MAX_ENTRIES, level: str = "DEBUG",
@@ -77,6 +85,7 @@ class PluginLogger:
                  keep_days: int = DEFAULT_KEEP_DAYS, plugin_name: str | None = None):
         # 日志文件前缀跟插件 id 对齐（卸载时同目录一并删除，不会留下孤儿日志）
         self.plugin_name = plugin_name or "astrbot_plugin_qq_group_manager"
+        self.plugin_root = str(Path(__file__).resolve().parents[2])
         self._lock = threading.RLock()
         self.max_entries = max(100, int(max_entries))
         self.level = LEVELS.get(str(level).upper(), 10)

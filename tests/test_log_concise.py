@@ -13,7 +13,7 @@ pl = importlib.import_module("plugins.astrbot_plugin_qq_group_manager.plugin_log
 
 class ConciseModeTest(unittest.TestCase):
     def _logger(self, concise):
-        lg = pl.PluginLogger(max_entries=50, level="INFO", to_file=False)
+        lg = pl.LogBuffer(max_entries=50, level="INFO", to_file=False)
         lg.concise = concise
         return lg
 

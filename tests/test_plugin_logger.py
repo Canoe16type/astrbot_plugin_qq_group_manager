@@ -25,7 +25,7 @@ import plugin_logger  # noqa: E402
 class TestDailyRollover(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.logger = plugin_logger.PluginLogger(
+        self.logger = plugin_logger.LogBuffer(
             to_file=True, log_dir=self.tmp.name, keep_days=14,
             plugin_name="test_plugin",
         )
@@ -83,7 +83,7 @@ class TestDailyRollover(unittest.TestCase):
 class TestInitOrder(unittest.TestCase):
     def test_flusher_starts_after_attrs(self):
         with tempfile.TemporaryDirectory() as d:
-            lg = plugin_logger.PluginLogger(to_file=True, log_dir=d, plugin_name="t")
+            lg = plugin_logger.LogBuffer(to_file=True, log_dir=d, plugin_name="t")
             try:
                 self.assertIsNotNone(lg._flusher)
                 self.assertTrue(lg._flusher.is_alive())
