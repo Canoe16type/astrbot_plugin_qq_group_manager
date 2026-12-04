@@ -572,7 +572,11 @@ async function loadOnboarding() {
     const done = items.length > 0 && items.every((x) => x.ok);
     if (r.dismissed || done) {
       card.hidden = true;
-      if (done && !r.dismissed) bridge.apiPost("mod/onboarding/dismiss", {}).catch(() => {});
+      if (done && !r.dismissed) {
+        bridge.apiPost("mod/onboarding/dismiss", {}).then(() => {
+          showTextModal("新手引导完成", "全部检查已通过，新手引导已关闭。\n感谢使用群管插件；如果之后遇到问题，欢迎通过帮助中心或 GitHub Issues 反馈。");
+        }).catch(() => {});
+      }
       return;
     }
     card.hidden = false;

@@ -250,6 +250,7 @@ async def web_mod_onboarding(host):
 async def web_mod_onboarding_dismiss(host):
         try:
             onboarding.dismiss(host)
+            host.logger.info("[新手检查][完成] 全部检查通过，已关闭首页新手引导")
             return json_response({"ok": True})
         except Exception as e:
             host.logger.warning(f"[新手检查] 保存状态失败：{e}")
