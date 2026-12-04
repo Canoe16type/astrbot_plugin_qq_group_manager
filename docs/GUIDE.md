@@ -222,6 +222,12 @@ onboarding_state.json
 
 环境要求：腾讯 QQ 官方机器人适配器（`qq_official`）。OneBot v11、NapCat、Lagrange、go-cqhttp 等第三方协议端不支持。
 
+### 面板页面入口
+
+- AstrBot 4.30+：优先使用 `views/qq_group_manager/index.html`
+- AstrBot 4.29 及更早：继续使用 `pages/dashboard/index.html`
+- 两份页面内容保持一致，`tests/test_views_parity.py` 会防止漂移
+
 ### 从旧版本升级
 
 | 起点 | 建议 |

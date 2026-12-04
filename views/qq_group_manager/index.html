@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QQ官机群管理 · 控制台</title>
+<link rel="stylesheet" href="app.css?v=1.15.0">
+</head>
+<body>
+<div id="docUrls" hidden
+     data-msg="https://bot.q.qq.com/wiki/develop/api-v2/autogen/api/v2_groups_group_openid_messages.post.html"
+     data-overview="https://bot.q.qq.com/wiki/develop/api-v2/server-inter/message/overview.html"
+     data-remove="https://bot.q.qq.com/wiki/develop/api-v2/autogen/event/group_member_remove.html"
+     data-addrobot="https://bot.q.qq.com/wiki/develop/api-v2/autogen/event/group_add_robot.html"
+     data-memberadd="https://bot.q.qq.com/wiki/develop/api-v2/autogen/event/group_member_add.html"
+     data-md="https://bot.q.qq.com/wiki/develop/api-v2/server-inter/message/type/markdown.html"
+     data-text="https://bot.q.qq.com/wiki/develop/api-v2/server-inter/message/trans/text-chain.html"
+     data-jsdelivr="https://cdn.jsdelivr.net/gh/{u}/{r}@{b}/{p}"></div>
+<svg style="display:none">
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.4C10.6 4.9 8.4 4.2 5.4 4.2H4v14.1h1.9c2.6 0 4.6.6 6.1 1.9 1.5-1.3 3.5-1.9 6.1-1.9H20V4.2h-1.4c-3 0-5.2.7-6.6 2.2z"/><path d="M12 6.4v13.8"/></symbol>
+  <symbol id="i-overview" viewBox="0 0 24 24"><path d="M4 19V9M10 19V4M16 19v-7M2 19h20"/></symbol>
+  <symbol id="i-groups" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c0-3 2.5-5.5 5.5-5.5s5.5 2.5 5.5 5.5"/><circle cx="17.5" cy="9.5" r="2.4"/><path d="M16 14.6c2.6-.5 5 1.4 5 4.9"/></symbol>
+  <symbol id="i-review" viewBox="0 0 24 24"><path d="M12 3.2l7.5 3.2v5.4c0 4.3-2.9 8.1-7.5 9.4-4.6-1.3-7.5-5.1-7.5-9.4V6.4z"/><path d="M8.8 12.2l2.4 2.4 4.4-4.6"/></symbol>
+  <symbol id="i-records" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="1.4"/></symbol>
+  <symbol id="i-logs" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M13.5 3v4.5H18M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.6a2.6 2.6 0 1 1 3.4 2.5c-.6.2-.8.6-.8 1.2v.4"/><circle cx="12" cy="17" r=".9" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.5V10h-5.2"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.3 14.2a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V20a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H4a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.56-1.11 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H10a1.7 1.7 0 0 0 1.03-1.56V4a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V10a1.7 1.7 0 0 0 1.56 1.03H20a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.56 1.03z"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.2"/><path d="M15.6 15.6 20.5 20.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18.5 14v4.5a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2H10"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5L13 17.5"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3.5"/><path d="M12 4v4"/><circle cx="9.2" cy="13.3" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.8" cy="13.3" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.3 12.3l2.6 2.6 5-5.4"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.2l8.4 15.2H3.6z"/><path d="M12 10v4.2"/><circle cx="12" cy="17" r=".95" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-door" viewBox="0 0 24 24"><path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15"/><path d="M4 12h9"/><path d="M10.5 8.5 14 12l-3.5 3.5"/></symbol>
+  <symbol id="i-recall" viewBox="0 0 24 24"><path d="M9.5 5.5 4.5 10.5l5 5"/><path d="M4.5 10.5h8.5a6.5 6.5 0 0 1 0 13H9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6.4v5.1c0 4 3 7.2 7 9 4-1.8 7-5 7-9V6.4z"/><path d="M9.3 12.1l2 2 3.4-3.9"/></symbol>
+  <symbol id="i-safe" viewBox="0 0 24 24"><path d="M12 3.2l7 3v5.2c0 4.2-2.8 7.6-7 9-4.2-1.4-7-4.8-7-9V6.2z"/><rect x="8.5" y="10" width="7" height="5.2" rx="1.4"/><path d="M10.2 10V8.9a1.8 1.8 0 0 1 3.6 0V10"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H4v6h2.5l4.5 3.5z"/><path d="M14.5 9.5l5 5M19.5 9.5l-5 5"/></symbol>
+</svg>
+
+<div class="app">
+  <aside class="rail">
+    <div class="brand">
+      <div class="mark"><img src="logo.png" alt=""></div>
+      <div class="btxt"><b>QQ官机群管理</b><span>GROUP CONSOLE</span></div>
+    </div>
+    <nav class="nav tabs" id="mainTabs">
+      <button class="tab active" data-tab="status"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="lbl">概览</span></button>
+      <button class="tab" data-tab="settings"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.42 1.42-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2v-.48a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-1.42-1.42.06-.06A1.7 1.7 0 0 0 9.4 15a1.7 1.7 0 0 0-1.56-1.03H8v-2h.48A1.7 1.7 0 0 0 10.04 10 1.7 1.7 0 0 0 9.7 8.12l-.06-.06 1.42-1.42.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 14 5.48V5h2v.48a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 1.42 1.42-.06.06A1.7 1.7 0 0 0 20 9.4c.43.26.94.4 1.56.4H22v2h-.48A1.7 1.7 0 0 0 20 12.96 1.7 1.7 0 0 0 19.4 15Z"/></svg><span class="lbl">设置</span></button>
+      <button class="tab" data-tab="ops"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span class="lbl">群管</span><span class="badge hidden" id="reqBadge">0</span></button>
+      <button class="tab" data-tab="approval"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21h16"/><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17"/><path d="M14 12h.01"/></svg><span class="lbl">入群审批</span></button>
+      <button class="tab" data-tab="moderation"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="lbl">群规审核</span></button>
+      <button class="tab" data-tab="members"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">成员档案</span></button>
+      <button class="tab" data-tab="lexicons"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg><span class="lbl">词典</span></button>
+      <button class="tab" data-tab="records"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="lbl">记录</span></button>
+      <button class="tab" data-tab="logs"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg><span class="lbl">日志</span></button>
+    </nav>
+    <div class="railfoot">
+      <div class="side-status"><span class="dot"></span>机器人在线<br><span class="side-sub">qq_official · 群管模式</span></div>
+
+    </div>
+  </aside>
+
+  <div class="mobile-nav-mask" id="mobileNavMask" hidden></div>
+  <div class="main">
+    <header class="top">
+      <button class="iconbtn mobile-nav-toggle" id="mobileNavToggle" aria-label="打开导航">☰</button>
+      <div class="top-left">
+        <h1 id="topTitle">工作台 / 概览</h1>
+        <div class="sub" id="topSub" hidden></div>
+      </div>
+      <div class="top-right">
+        <div class="chip"><span class="led pulse"></span><span>运行正常</span><span class="ctxt mono" id="tzChip" title="时间按 AstrBot 全局配置 timezone 显示">UTC+8</span></div>
+        <button class="iconbtn" id="themeToggle" title="切换深浅主题">
+          <svg class="ico only-light"><use href="#i-moon"/></svg>
+          <svg class="ico only-dark"><use href="#i-sun"/></svg>
+        </button>
+        <button class="hbtn" id="helpBtn"><svg class="ico s"><use href="#i-help"/></svg><span>帮助</span><kbd>Ctrl+K</kbd></button>
+      </div>
+    </header>
+    <div class="scroll">
+
+<!-- ============ 概览 ============ -->
+ <section id="tab-status" class="panel active">
+ <div class="overview-head">
+  <div>
+   <div class="eyebrow">OVERVIEW</div>
+   <h2>运行概览</h2>
+   <p class="sub">机器人平台、功能开关与全局设置一览。</p>
+  </div>
+  <div class="overview-actions">
+   <span class="hero-badge on" id="heroState">● --</span>
+   <button id="btnPollNow" class="btn btn-primary">立即轮询</button>
+   <button id="btnRefreshStatus" class="btn ghost">↻ 刷新</button>
+   <button id="btnGoSettings" class="btn ghost">插件设置</button>
+  </div>
+  <div class="page-mascot"><img src="logo.png" alt=""><span><b>今天也要好好群管</b>先看状态，再做设置。</span></div>
+ </div>
+ <div class="overview-statusline">
+  <span id="heroDesc">加载中…</span>
+  <span class="tnote" id="tzNote">时间统一按 AstrBot <span class="mono">timezone</span>：<span class="mono" id="tzCur">Asia/Shanghai</span>（<span id="tzLbl">UTC+8</span>）；后台时长单位为秒</span>
+ </div>
+
+ <div class="card onboarding-card" id="onboardingCard">
+  <div class="section-line"><h3>开始使用群管 <span class="badge ice">新手引导</span></h3><button class="btn ghost small" id="btnOnboardingRefresh">↻ 重新检查</button></div>
+  <p class="desc">按步骤完成配置。全部就绪后本卡会自动隐藏，不再自动出现。</p>
+  <div class="onboarding-progress"><span id="onboardingProgressText">检查中…</span><div class="onboarding-bar"><i id="onboardingBar"></i></div></div>
+  <div id="onboardingList" class="onboarding-list"><div class="empty" style="margin:8px"><span>检查中…</span></div></div>
+ </div>
+
+ <div class="kpi-row" id="kpiRow"></div>
+
+ <div class="card overview-quick">
+  <div class="card-head"><h3>快捷操作</h3><span class="hint">常用入口</span></div>
+  <div class="quick-grid">
+   <button type="button" data-go-tab="ops">群管与申请 <span>去处理</span></button>
+   <button type="button" data-go-tab="moderation">群规审核 <span>查看判定</span></button>
+   <button type="button" data-go-tab="records">统一记录 <span>查看记录</span></button>
+   <button type="button" data-go-tab="logs">运行日志 <span>查看日志</span></button>
+  </div>
+ </div>
+
+ <div class="card-grid">
+ <div class="card">
+ <h3>机器人平台 <span class="hint">AppID 动态获取，不写死</span></h3>
+ <div id="platformList" class="grid-2"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-robot"/></svg><span>加载中…</span></div></div>
+ </div>
+
+ <div class="card">
+ <h3>功能开关 <span class="hint">点击任一功能，直接跳到「设置」里对应的位置</span></h3>
+ <div id="featureList" class="grid-4"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-settings"/></svg><span>加载中…</span></div></div>
+ </div>
+
+ <div class="card">
+ <h3>管理员判定</h3>
+ <div id="adminInfo" class="kv"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-shield"/></svg><span>加载中…</span></div></div>
+ </div>
+
+ </div>
+
+
+ <div class="card">
+ <div class="card-head">
+ <h3>已知群 <span class="hint">机器人互动过的群，会自动记录</span></h3>
+ <button class="btn ghost small" id="btnGoMod"> 去配置群规</button>
+ </div>
+ <div id="groupList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-groups"/></svg><span>加载中…</span></div></div>
+ </div>
+ </section>
+
+ 
+<!-- ============ 群管（待审批 + 当前禁言） ============ -->
+ <section id="tab-ops" class="panel">
+ <div class="page-head">
+  <div class="eyebrow">GROUP MANAGEMENT</div>
+  <h2>群管</h2>
+  <p>群列表、当前禁言和入群申请一览；审批后结果会写入处理记录。</p>
+ </div>
+
+ <div class="stat-strip ops-kpis">
+  <div class="stat-cell"><span>已知群</span><b id="ops-kpi-groups">0</b></div>
+  <div class="stat-cell"><span>待处理申请</span><b id="ops-kpi-pending">0</b></div>
+  <div class="stat-cell"><span>当前禁言</span><b id="ops-kpi-mutes">0</b></div>
+  <div class="stat-cell"><span>当前范围</span><b id="ops-kpi-scope" style="font-size:13px">全部群</b></div>
+ </div>
+
+ <div class="verdict-toolbar ops-toolbar">
+  <div class="ops-filter">
+   <span class="hint">查看范围</span>
+   <select id="opsGroup" class="select"><option value="all">全部群（汇总）</option></select>
+   <span class="hint" id="opsScopeHint"></span>
+  </div>
+  <div class="verdict-actions">
+   <button id="btnRefreshOpsGroups" class="btn ghost small">↻ 刷新群列表</button>
+   <button id="btnRefreshRequests" class="btn ghost small">↻ 刷新申请</button>
+   <button id="btnRefreshMutes" class="btn ghost small">↻ 刷新禁言</button>
+  </div>
+ </div>
+
+ <div class="verdict-card">
+  <div class="section-line"><h3>群列表</h3><span class="hint">仅显示机器人已加入的 QQ 群</span></div>
+  <div class="table-wrap">
+   <table class="tbl ops-tbl">
+    <thead><tr><th>群名称</th><th>群号 / openid</th><th>机器人</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody id="ops-group-rows"><tr><td colspan="5" style="color:var(--dim)">加载中…</td></tr></tbody>
+   </table>
+  </div>
+ </div>
+
+ <div class="verdict-lower">
+  <div class="verdict-card">
+   <div class="section-line"><h3>待处理的入群申请 <span class="hint" id="ops-pending-label"></span></h3></div>
+   <div id="requestList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-door"/></svg><span>加载中…</span></div></div>
+  </div>
+  <div class="verdict-card">
+   <div class="section-line"><h3>当前禁言中的成员 <span class="hint" id="ops-mute-label"></span></h3></div>
+   <div id="muteList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-mute"/></svg><span>加载中…</span></div></div>
+  </div>
+ </div>
+ </section>
+
+<!-- ============ 成员档案（openid -> 昵称/备注） ============ -->
+ <section id="tab-approval" class="panel">
+ <div class="page-head">
+ <div class="eyebrow">JOIN POLICY</div>
+ <h2>入群自动审批</h2>
+ <p>
+ 用 QQ 官方的「入群自动审批策略」管白名单：<b>白名单里的号码申请入群会自动通过</b>，其余照旧走人工审核。
+ 注意两点 —— ① <b>机器人必须在该群拥有管理员身份</b>，策略才会真正生效；② 策略是机器人级别的，
+ 一个机器人最多 20 条，每条最多关联 100 个群。
+ </p>
+ </div>
+
+ <div class="stat-strip ops-kpis" id="appr-kpis">
+  <div class="stat-cell"><span>策略数</span><b id="appr-kpi-count">0</b></div>
+  <div class="stat-cell"><span>启用中</span><b id="appr-kpi-enabled">0</b></div>
+  <div class="stat-cell"><span>关联群</span><b id="appr-kpi-groups">0</b></div>
+  <div class="stat-cell"><span>白名单号码</span><b id="appr-kpi-users">0</b></div>
+ </div>
+
+ <div class="verdict-toolbar ops-toolbar">
+  <div class="ops-filter">
+   <span class="hint">机器人</span>
+   <select class="sel" id="appr-platform" title="策略按机器人（AppID）维度管理"></select>
+   <span class="lex-hint">60 QPM · 创建/删除后有 1~3 秒延迟</span>
+  </div>
+  <div class="verdict-actions">
+   <button class="btn small" id="btn-appr-refresh">↻ 刷新</button>
+   <button class="btn small btn-primary" id="btn-appr-new">＋ 新建策略</button>
+  </div>
+ </div>
+
+ <div class="card">
+ <div class="card-head">
+ <h3>策略列表</h3>
+ <span class="sub" id="appr-count"></span>
+ </div>
+ <div class="table-wrap">
+ <table>
+ <thead>
+ <tr><th>策略</th><th>关联群</th><th>白名单</th><th>状态</th><th>到期</th><th>备注</th><th>操作</th></tr>
+ </thead>
+ <tbody id="appr-rows">
+ <tr><td colspan="7"><div class="empty"><svg class="ico eico spin" aria-hidden="true"><use href="#i-refresh"/></svg><span>加载中…</span></div></td></tr>
+ </tbody>
+ </table>
+ </div>
+ </div>
+
+ <div class="card" id="appr-editor" hidden>
+ <div class="card-head">
+ <h3 id="appr-editor-title">新建策略</h3>
+ <button class="btn small btn-ghost" id="btn-appr-editor-close">收起</button>
+ </div>
+ <div class="appr-form">
+ <label>关联群标识
+ <select class="sel" id="appr-mode">
+ <option value="id">QQ 群号（推荐）</option>
+ <option value="openid">群 openid</option>
+ </select>
+ </label>
+ <label id="appr-op-wrap" hidden>群变更操作
+ <select class="sel" id="appr-group-op">
+ <option value="">不修改关联群</option>
+ <option value="add">新增到本策略</option>
+ <option value="del">从本策略移除</option>
+ </select>
+ </label>
+ <label class="wide">群列表（逗号 / 空格 / 换行分隔，最多 100 个）
+ <textarea id="appr-groups" rows="3" placeholder="123456789, 987654321"></textarea>
+ </label>
+ <label>到期时间（留空＝一年后）
+ <input type="datetime-local" id="appr-expire">
+ </label>
+ <label>备注（最多 255 字）
+ <input type="text" id="appr-remark" maxlength="255" placeholder="例如：老群友回流白名单">
+ </label>
+ <label class="chk">
+ <input type="checkbox" id="appr-enable" checked> 创建后立即启用
+ </label>
+ </div>
+ <div class="row-actions">
+ <button class="btn" id="btn-appr-save">保存</button>
+ <button class="btn btn-ghost" id="btn-appr-cancel">取消</button>
+ <span class="lex-hint" id="appr-editor-hint"></span>
+ </div>
+ </div>
+
+ <div class="card" id="appr-wl" hidden>
+ <div class="card-head">
+ <h3 id="appr-wl-title">白名单</h3>
+ <button class="btn small btn-ghost" id="btn-appr-wl-close">收起</button>
+ </div>
+ <p class="lex-hint">
+ 号码一律按字符串提交，避免大整数精度问题；单次最多 1 万个，单策略上限 10 万。
+ 加完白名单后点「立即扫描」，官方会异步扫一遍已有关联群（约 10 分钟）。
+ </p>
+ <label class="wide">QQ 号码（逗号 / 空格 / 换行分隔）
+ <textarea id="appr-wl-users" rows="4" placeholder="1234567, 1234568"></textarea>
+ </label>
+ <div class="row-actions">
+ <button class="btn small" id="btn-appr-wl-add">＋ 加入白名单</button>
+ <button class="btn small btn-ghost" id="btn-appr-wl-del">－ 移出白名单</button>
+ <button class="btn small btn-ghost" id="btn-appr-wl-exec">⚡ 立即扫描</button>
+ <span class="lex-hint" id="appr-wl-hint"></span>
+ </div>
+ </div>
+ </section>
+
+ <section id="tab-members" class="panel">
+ <div class="page-head">
+ <div class="eyebrow">MEMBER ARCHIVE</div>
+ <h2> 成员档案</h2>
+ <p>官方事件只有 <code>member_openid</code>，档案负责保存昵称/备注，并统计入群、退群次数；退群通知和多次退群文案从这里取名字与次数。</p>
+ </div>
+
+ <div class="stat-strip mem-kpis">
+  <div class="stat-cell"><span>档案数</span><b id="mem-kpi-total">0</b></div>
+  <div class="stat-cell"><span>在群</span><b id="mem-kpi-active">0</b></div>
+  <div class="stat-cell"><span>已退群</span><b id="mem-kpi-left">0</b></div>
+  <div class="stat-cell"><span>已命名</span><b id="mem-kpi-named">0</b></div>
+ </div>
+
+ <div class="log-controls mem-toolbar">
+ <span class="hint">群</span>
+ <select id="memGroup" class="select"><option value="">选择群…</option></select>
+ <span class="hint">状态</span>
+ <select id="memStatus" class="select">
+ <option value="all">全部</option>
+ <option value="active">在群</option>
+ <option value="left">已退群</option>
+ <option value="named">已命名</option>
+ <option value="unnamed">未命名</option>
+ </select>
+ <span class="hint">排序</span>
+ <select id="memSort" class="select">
+ <option value="last_seen">最近发言</option>
+ <option value="msg_count">发言最多</option>
+ <option value="first_seen">入群时间</option>
+ <option value="name">昵称</option>
+ <option value="left_at">最近退群</option>
+ </select>
+ <input id="memSearch" class="input" type="search" placeholder="搜昵称 / 备注 / openid" />
+ <button id="btnMemReload" class="btn ghost small">↻ 刷新</button>
+ <button id="btnMemSync" class="btn ghost small" title="调用官方群成员列表接口补昵称；无权限会明确提示">⬇ 官方同步</button>
+ <button id="btnMemImport" class="btn ghost small" title="按行粘贴：openid,昵称,备注">⇪ 批量导入</button>
+ <button id="btnMemClearLeft" class="btn ghost small" title="删掉所有「已退群」的记录">🧹 清理已退群</button>
+ </div>
+ <div id="memSyncHint" class="hint" style="margin:0 0 8px"></div>
+
+ <div id="memStats" class="hint" style="margin:8px 0"></div>
+
+ <div class="card">
+ <div class="card-head">
+ <h3> 档案列表</h3>
+ <span class="hint" id="memPageInfo"></span>
+ </div>
+ <div id="memList"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-groups"/></svg><span>先在上面选一个群</span></div></div>
+ <div class="log-controls" style="margin-top:10px">
+ <button id="memPrev" class="btn ghost small">← 上一页</button>
+ <button id="memNext" class="btn ghost small">下一页 →</button>
+ </div>
+ </div>
+
+ <div id="memImportBox" class="card" hidden>
+ <div class="card-head"><h3> 批量导入</h3><span class="hint">每行一条：openid,昵称,备注（后两项可省）</span></div>
+ <textarea id="memImportText" placeholder="C3D4E5F6A1B2...  , 小明 , 老群友
+A1B2C3D4E5F6...  , 小红"></textarea>
+ <div class="log-controls" style="margin-top:8px;justify-content:flex-end">
+ <button id="memImportDo" class="btn">导入</button>
+ <button id="memImportCancel" class="btn ghost">取消</button>
+ </div>
+ </div>
+ </section>
+
+<!-- ============ 群规审核（并入本页，独立 page 已废弃） ============ -->
+ <section id="tab-moderation" class="panel mod-scope">
+ <div class="page-head">
+ <h2> 群规审核</h2>
+ <p>左侧选群，右侧按「群规 / 举报设置 / 判定与试跑」分栏配置，所有设置按群独立保存；审核话术统一在「设置 → 消息模板」。</p>
+ </div>
+ <div class="mod-app">
+ <aside class="mod-sidebar">
+ <div class="side-head">
+ <span class="side-title">群列表</span>
+ <button id="btn-refresh" class="btn btn-ghost" title="刷新">↻</button>
+ </div>
+ <input id="search" class="mod-search" placeholder="搜索群号…" />
+ <ul id="group-list" class="mod-group-list"></ul>
+ <div class="side-tip">
+ <b>提示</b>：所有设置按群独立保存，互不影响。<br />
+ 默认只对 <code>/群管 举报</code> 生效。
+ </div>
+ </aside>
+ <div class="mod-backdrop" id="mod-group-backdrop" hidden></div>
+
+ <div class="mod-main">
+ <div class="mod-head">
+ <button class="btn btn-group-picker" id="btn-group-picker" type="button" title="打开群列表">☰ 切换群</button>
+ <div class="head-left">
+ <h1 id="group-title">请选择左侧群</h1>
+ <span id="group-sub" class="sub"></span>
+ </div>
+ <div class="head-right" id="head-status">
+ <button class="btn" id="btn-rename-group" title="给这个群起个备注名（只在本面板显示）">✎ 备注</button>
+ <button class="btn" id="btn-refresh-names" title="选中群时重拉当前群名；未选群时只补还没有名字的群">↻ 补群名</button>
+ </div>
+ <div class="page-mascot"><img src="logo.png" alt=""><span><b>先看证据，再落处罚</b>判定记录可按 ID 追溯。</span></div>
+ </div>
+ <div class="name-edit" id="name-edit" hidden>
+ <input type="text" id="name-input" maxlength="40" placeholder="例如：书友会主群（仅面板显示，不影响群本身）" />
+ <button class="btn btn-primary" id="btn-save-name">保存</button>
+ <button class="btn" id="btn-clear-name">清空</button>
+ <button class="btn btn-ghost" id="btn-cancel-name">取消</button>
+ </div>
+ <div class="name-hint" id="name-hint"></div>
+
+ <nav class="mod-tabs">
+ <button class="mod-tab active" data-mod-tab="rules">群规提示词</button>
+ <button class="mod-tab" data-mod-tab="settings">举报设置</button>
+ <button class="mod-tab" data-mod-tab="verdicts">判定与试跑</button>
+ </nav>
+
+ <!-- ① 群规 -->
+ <section class="mod-pane active" id="mod-pane-rules">
+ <p class="desc">
+ 这里的规则会写进该群的审核提示词。<b>判定依据</b>取“维度和规则”：命中关键词说“根据关键词”，
+ 命中群规则说“根据群规”，纯语义判断说“根据语义分析”，看图判断说“根据图片识别”。
+ </p>
+ <div id="rules-list" class="rules"></div>
+ <div class="row-actions">
+ <button class="btn" id="btn-add-rule">＋ 添加一条规则</button>
+ <button class="btn btn-primary" id="btn-save-rules">保存本群群规</button>
+ <button class="btn" id="btn-export-rules" title="生成可直接粘到群公告的文本（只含启用的规则），支持复制与下载 .txt">⭳ 导出群规</button>
+ <button class="btn" id="btn-transfer-rules" title="把本群已保存的群规复制到另一个群，可追加或覆盖">⇄ 转移到其他群</button>
+ </div>
+ </section>
+
+ <!-- ② 举报设置 -->
+ <section class="mod-pane" id="mod-pane-settings">
+ <p class="desc">举报设置同样按群独立。修改后点底部“保存”。</p>
+ <h4 class="settings-title">核心开关</h4>
+ <div class="grid switch-zone">
+ <label class="field check"><input type="checkbox" id="s-enabled" /><span>启用本群 <code>/群管 举报</code> 审核</span></label>
+ <label class="field check"><input type="checkbox" id="s-dry_run" /><span><b>试运行</b>（只判定、不撤回不禁言，建议新群先开着）</span></label>
+ <label class="field check"><input type="checkbox" id="s-report_ack_enabled" /><span><b>举报受理回执</b>：收到举报先回一句「已收到，正在核对」，再给结果（关闭后仅在走模型时回执）</span></label>
+ </div>
+ <h4 class="settings-title">审核维度</h4>
+ <p class="desc">按实现分层：语义与群规共用一次模型调用，不能只关其中一个。</p>
+ <div class="grid switch-zone">
+ <label class="field check"><input type="checkbox" id="s-enable_keyword" /><span>维度：<b>关键词层</b>（词库 + 本群自定义词，零 API 成本）</span></label>
+ <label class="field check"><input type="checkbox" id="s-enable_model" /><span>维度：<b>模型层</b>（语义 + 群规；关闭＝不调用模型，判定只剩关键词层）</span></label>
+ <label class="field check"><input type="checkbox" id="s-enable_vision" /><span>维度：<b>图片</b>参与判定（关闭＝只看文字，图片不进提示词）</span></label>
+ <label class="field check"><input type="checkbox" id="s-keep_context" /><span>静默留存最近消息（仅供审核取上下文，仅存本地）</span></label>
+ <label class="field check"><input type="checkbox" id="s-reply_when_clean" /><span>未违规时也在群里回复一句</span></label>
+ </div>
+ <h4 class="settings-title">判定参数</h4>
+ <div class="grid input-zone">
+ <label class="field"><span>上下文条数</span><input type="number" id="s-context_size" min="0" max="20" /></label>
+ <label class="field"><span>置信度阈值（低于此值不自动执行）</span><input type="number" id="s-confidence_threshold" step="0.01" min="0" max="1" /></label>
+ <label class="field"><span>警告置信度下限（低于主阈值时仅警告）</span><input type="number" id="s-warn_confidence_threshold" step="0.05" min="0" max="1" title="警告不改变成员状态，风险低：置信度落在 [警告下限, 主阈值) 时只发警告；默认 0.6" /></label>
+ <label class="field"><span>单次禁言上限（秒）</span><input type="number" id="s-max_mute_seconds" min="60" /></label>
+ <label class="field"><span>撤回尝试时限（秒，官方硬限 120；0=不限，总是尝试）</span><input type="number" id="s-recall_max_age_seconds" min="0" /></label>
+ </div>
+ <h4 class="settings-title">处罚策略</h4>
+ <div class="grid switch-zone">
+ </div>
+ <div class="grid switch-zone">
+ <label class="field check"><input type="checkbox" id="s-smart_penalty" /><span><b>智能分级处罚</b>：轻微→警告、中度→撤回+警告、高危→禁言；高危但置信度不足→转人工待办（默认关）</span></label>
+ <label class="field"><span>智能分级：前科达到几次升一档</span><input type="number" id="s-smart_tier_bump_at" min="1" max="20" step="1" title="窗口复用「复犯累进」的天数；升档只改动作，时长按 +50%/次 温和加成，上限 3×" /></label>
+ <label class="field"><span>智能分级：前科达到几次直接禁言（0=不启用）</span><input type="number" id="s-smart_force_mute_priors" min="0" max="99" step="1" title="到该次数后不看本次档位，一律按最高档处理；仍受置信度闸门约束（不足则转人工待办）" /></label>
+ <label class="field"><span>智能分级：累犯加刑倍率上限</span><input type="number" id="s-smart_max_multiplier" min="1" max="10" step="0.5" title="每次前科 +50%，到该倍率封顶；仍受单次禁言上限截断" /></label>
+ <label class="field check"><input type="checkbox" id="s-rule_floor_high" /><span><b>严重违规地板</b>：判为「严重」时，即使命中短时长群规也至少按 high 档基础时长处罚</span></label>
+ <label class="field check"><input type="checkbox" id="s-escalate_enabled" /><span><b>复犯累进</b>：窗口内重复违规，禁言时长按倍数递增</span></label>
+ <label class="field check"><input type="checkbox" id="s-todo_enabled" /><span><b>待办队列</b>：低置信未处理 / 变体疑似 / 变体累计达标 自动进待办，等人确认</span></label>
+ </div>
+ <div class="grid input-zone">
+ <label class="field"><span>复犯：前科统计窗口（天）</span><input type="number" id="s-escalate_window_days" min="1" max="365" /></label>
+ <label class="field"><span>复犯：每次前科增加倍率（1＝每次翻倍）</span><input type="number" id="s-escalate_step" step="0.5" min="0" max="10" /></label>
+ <label class="field"><span>复犯：倍率上限</span><input type="number" id="s-escalate_max_multiplier" step="0.5" min="1" max="20" /></label>
+ </div>
+ <details class="settings-advanced">
+ <summary>高级：巡检、成本与变体</summary>
+ <div class="grid switch-zone" style="margin-top:10px">
+ <label class="field check"><input type="checkbox" id="s-auto_scan" /><span><b>本群自动巡检</b>（默认关，仅本群生效）</span></label>
+ <label class="field check"><input type="checkbox" id="s-auto_scan_llm" /><span>巡检时调用模型（默认关，只跑零成本关键词）</span></label>
+ </div>
+ <p class="desc">模型成本防护（防刷屏把额度烧完、防 provider 卡住堵队列）</p>
+ <div class="grid input-zone">
+ <label class="field"><span>每人每小时举报上限（0=不限）</span><input type="number" id="s-report_limit_per_hour" min="0" /></label>
+  <label class="field"><span>每日模型调用上限（次，0=不限）</span><input type="number" id="s-daily_budget" step="1" min="0" /></label>
+  <label class="field"><span>同群模型排队上限（条，0=不限）</span><input type="number" id="s-llm_queue_limit" step="1" min="0" title="同一群同时排队等待模型判定的消息数，超过的部分跳过模型层、只按关键词层处理" /></label>
+  <label class="field"><span>单次模型超时（秒，0=不限）</span><input type="number" id="s-llm_timeout" step="1" min="0" title="provider 卡住超过该时长按失败处理，避免占住同群队列" /></label>
+ </div>
+
+ <div class="beta-box">
+  <div class="beta-head">
+   <span class="beta-badge">关键词增强</span>
+   <b>变体检测（谐音 / 形近 / 缩写）</b>
+   <span class="hint">默认只做关键词兜底，不单独当语义判定</span>
+  </div>
+  <p class="beta-note">变体只从关键词派生，用于抓拼音、形近、缩写等写法；<b>不会自动禁言</b>。模型开启时默认只记录（shadow），模型关闭时默认撤回 + 记录；缩写/模糊通道始终只记录。</p>
+  <div class="beta-grid">
+   <label class="field"><span>变体模式</span>
+    <select id="s-variant_mode" class="select">
+     <option value="auto">自动（模型开：只记录；模型关：撤回）</option>
+     <option value="off">关闭</option>
+     <option value="shadow">仅记录</option>
+     <option value="recall">撤回 + 记录</option>
+    </select>
+   </label>
+   <div class="hint" id="variantEff">当前生效：仅记录（shadow）；变体不会禁言</div>
+   <label class="field check"><input type="checkbox" id="s-variant_confusable" /><span>形近字通道（如 末→未）</span></label>
+   <label class="field check"><input type="checkbox" id="s-variant_abbr" /><span>拼音缩写通道（<code>jwx</code> / <code>jiaweixin</code>；只记录）</span></label>
+   <label class="field check"><input type="checkbox" id="s-variant_fuzzy" /><span>允许 1 个音节模糊差异（误报会明显增加）</span></label>
+   <label class="field"><span>谐音匹配最小字数（默认 3；填 2 误报显著上升）</span><input type="number" id="s-variant_min_chars" min="2" max="12" /></label>
+  </div>
+ </div>
+ </details>
+ <h4 class="settings-title">名单与自定义规则</h4>
+ <label class="field block">
+ <span>豁免成员（每行一个 openid，管理员自动豁免）</span>
+ <textarea id="s-whitelist" rows="3" spellcheck="false"></textarea>
+ </label>
+ <label class="field block">
+ <span>本群自定义关键词（每行 <code>类型: 正则</code>，如 <code>ad: 加vx</code>；类型见下）</span>
+ <textarea id="s-keywords" rows="4" spellcheck="false"></textarea>
+ </label>
+ <div class="row-actions">
+ <button class="btn btn-primary" id="btn-save-settings">保存本群举报设置</button>
+ </div>
+ </section>
+
+
+<section class="mod-pane" id="mod-pane-verdicts">
+ <div class="scope-bar" hidden style="display:none">
+  <span>当前作用群：<b id="recScopeGroup">未选择</b><span class="hint" id="recScopeHint">判定记录与试跑都作用于这个群</span></span>
+  <button class="btn" id="btnRecScopeGo">切换群 →</button>
+ </div>
+
+ <div class="verdict-head">
+  <div>
+   <div class="eyebrow">MODERATION LOG</div>
+   <h2>判定记录</h2>
+   <p class="sub">每一次判断，都有依据可查。</p>
+  </div>
+  <span class="hint" id="verdictScopeHint">当前群：未选择</span>
+ </div>
+
+ <div class="verdict-stats-grid" id="verdictUsage">
+  <div class="stat-strip today">
+   <div class="stat-cell"><span>今日判定</span><b id="vdJudged">0</b></div>
+   <div class="stat-cell"><span>今日违规</span><b id="vdConfirmed">0</b></div>
+   <div class="stat-cell"><span>今日处罚</span><b id="vdExecuted">0</b></div>
+   <div class="stat-cell"><span>今日调用</span><b id="vdCalls">0</b></div>
+  </div>
+  <div class="stat-strip total">
+   <div class="stat-cell"><span>累计判定</span><b id="vdTotalJudged">0</b></div>
+   <div class="stat-cell"><span>累计违规</span><b id="vdTotalConfirmed">0</b></div>
+   <div class="stat-cell"><span>累计处罚</span><b id="vdTotalExecuted">0</b></div>
+   <div class="stat-cell"><span>累计调用</span><b id="vdTotalCalls">0</b></div>
+  </div>
+  <div class="model-strip">
+   <div><span>输入</span><b id="vdInput">0</b></div>
+   <div><span>缓存</span><b id="vdCached">0</b></div>
+   <div><span>输出</span><b id="vdOutput">0</b></div>
+   <div><span>命中率</span><b id="vdRate">0%</b></div>
+   <div><span>平均耗时</span><b id="vdLatency">0ms</b></div>
+  </div>
+ </div>
+
+ <div class="verdict-toolbar">
+  <div class="verdict-actions">
+   <button class="btn ghost small" id="btnVerdictRefresh">↻ 刷新记录</button>
+   <button class="btn ghost small" id="btnVerdictExport">⭳ 导出 CSV</button>
+   <button class="btn ghost small" id="btnVerdictStatsExport">⭳ 导出统计 CSV</button>
+   <span class="tool-sep"></span>
+   <span class="hint">删除</span>
+   <input type="number" id="prune-days" min="1" value="90" style="width:72px" title="只删判定记录，不动禁言/撤回记录" />
+   <span class="hint">天以前的记录</span>
+   <button class="btn ghost small" id="btnPruneVerdicts" title="手动清理，不会自动执行；可先导出 CSV 备份">清理</button>
+   <button class="btn danger small" id="btnVerdictClearOne">清空本群记录</button>
+   <button class="btn danger small" id="btnVerdictClearAll">清空全部群记录</button>
+  </div>
+  <span class="hint verdict-clear-note" id="verdictClearMsg">清空会同步清空对应变体统计；按天数清理只删记录，不清累计统计；不会撤销已执行的禁言</span>
+ </div>
+
+ <div class="verdict-card">
+  <div class="section-line"><h3>最近判定记录</h3><span class="hint">仅显示本插件执行的操作</span></div>
+  <div class="table-wrap">
+   <table class="tbl">
+    <thead><tr><th>ID</th><th>时间</th><th>对象</th><th>原文</th><th>维度</th><th>类型</th><th>置信度</th><th>动作</th><th>缓存</th><th>操作</th></tr></thead>
+    <tbody id="verdict-rows"></tbody>
+   </table>
+  </div>
+ </div>
+
+ <div class="verdict-lower">
+  <div class="verdict-card">
+   <div class="section-line"><h3>变体通道统计（累计）</h3><span class="hint" id="variantStatsSummary"></span></div>
+   <div class="table-wrap">
+    <table class="lex-tbl rec-usage-tbl">
+     <thead><tr><th>通道</th><th>命中</th><th>shadow</th><th>撤回</th><th>撤回失败</th></tr></thead>
+     <tbody id="variantStatsRows"><tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr></tbody>
+    </table>
+   </div>
+  </div>
+  <div class="verdict-card">
+   <div class="section-line"><h3>待办（人工兜底）<span class="hint" id="todo-count">—</span></h3><button class="btn ghost small" id="btnTodoRefresh">↻ 刷新</button></div>
+   <p class="desc">低置信未执行、变体疑似、累计达标会进入这里；只展示近 7 天。</p>
+   <div class="table-wrap">
+    <table class="tbl"><thead><tr><th>时间</th><th>类型</th><th>对象</th><th>建议时长</th><th>操作</th></tr></thead><tbody id="todo-rows"></tbody></table>
+   </div>
+  </div>
+ </div>
+
+ <div class="verdict-lower">
+  <div class="verdict-card">
+   <div class="section-line"><h3>变体提醒名单<span class="hint" id="admin-count">—</span></h3><button class="btn ghost small" id="btnAdminRefresh">↻ 刷新</button></div>
+   <p class="desc">累计达标时只 @ 名单成员；<code>/群管 管理登记</code> 加入。</p>
+   <div class="table-wrap">
+    <table class="tbl"><thead><tr><th>昵称</th><th>openid</th><th>身份来源</th><th>登记时间</th><th>操作</th></tr></thead><tbody id="admin-rows"></tbody></table>
+   </div>
+  </div>
+  <div class="verdict-card">
+   <div class="section-line"><h3>试跑</h3><span class="hint">不执行动作，不写数据</span></div>
+   <div class="test-box">
+    <textarea id="test-text" rows="2" placeholder="粘贴一条消息内容试试判定结果…"></textarea>
+    <div class="test-row"><span class="hint">假设前科</span><input type="number" id="test-prior" min="0" max="99" step="1" value="0" style="width:64px" title="模拟该成员已有多少次前科，用于验证升档/加刑；只影响这次试跑，不写任何数据" /><span class="hint">次</span><button class="btn btn-primary" id="btn-test">试跑</button></div>
+   </div>
+   <pre id="test-result" class="test-result"></pre>
+  </div>
+ </div>
+ </section>
+
+ </div>
+ </div>
+ <div id="modToast" class="mod-toast"></div>
+ </section>
+
+<!-- ============ 记录（禁言 / 撤回 / 判定记录） ============ -->
+ <section id="tab-lexicons" class="panel">
+ <div class="page-head">
+ <div class="eyebrow">LEXICON</div>
+ <h2> 词典</h2>
+ <p>
+ 关键词维度使用的词库。内置词库来自公开上游，来源/协议见 <code>lexicons/SOURCES.md</code>；上传词库存本地，启用后立即生效。
+ </p>
+ </div>
+
+ <div class="card">
+ <div class="lex-stats" id="lex-stats"></div>
+ <div class="row-actions lex-actions">
+ <button class="btn small" id="btn-lex-refresh">↻ 重新扫描</button>
+ <button class="btn small" id="btn-lex-on">✅ 全部启用</button>
+ <button class="btn small" id="btn-lex-default"> 仅内置默认</button>
+ <button class="btn small" id="btn-lex-off"> 全部停用</button>
+ <span class="lex-hint">停用词库＝只关这一层关键词，代码内置的通用套路正则和「本群自定义关键词」照常生效。</span>
+ </div>
+ </div>
+
+ <div class="card">
+ <div class="card-head">
+ <h3>词库列表</h3>
+ <span class="sub" id="lex-count"></span>
+ </div>
+ <div class="table-wrap">
+ <table class="lex-tbl">
+ <thead>
+ <tr><th>启用</th><th>词库</th><th>词条数</th><th>来源</th><th>操作</th></tr>
+ </thead>
+ <tbody id="lex-rows">
+ <tr><td colspan="5"><div class="empty"><svg class="ico eico spin" aria-hidden="true"><use href="#i-refresh"/></svg><span>加载中…</span></div></td></tr>
+ </tbody>
+ </table>
+ </div>
+ </div>
+
+ 
+
+ <div class="card">
+ <div class="card-head">
+ <h3>＋ 上传词库</h3>
+ <span class="sub">JSON / TXT / CSV，UTF-8 编码</span>
+ </div>
+ <div class="lex-grid">
+ <label class="field"><span>选择文件</span><input type="file" id="lex-up-file" accept=".json,.txt,.csv" /></label>
+ <label class="field"><span>词库名称</span><input type="text" id="lex-up-name" maxlength="40" placeholder="例如：本地广告词库" /></label>
+ <label class="field"><span>默认类型（纯词表按这个归类）</span><select id="lex-up-cat"></select></label>
+ <label class="field"><span>匹配方式</span>
+ <select id="lex-up-match">
+ <option value="auto" title="自动：看得出是正则才按正则处理，否则按字面量">auto（自动识别）</option>
+ <option value="literal" title="全部按字面量处理，不会被当成正则">literal（字面量，推荐）</option>
+ <option value="regex" title="全部按正则表达式处理，写错会解析失败">regex（正则）</option>
+ </select>
+ </label>
+ <label class="field"><span>写入方式</span>
+ <select id="lex-up-mode">
+ <option value="new">新建</option>
+ <option value="overwrite">覆盖已有</option>
+ <option value="append">追加到已有</option>
+ </select>
+ </label>
+ <label class="field" id="lex-up-target-wrap" hidden style="grid-column:1/-1"><span>目标词库</span><select id="lex-up-target"></select></label>
+ </div>
+ <textarea id="lex-up-text" rows="6" placeholder="也可以直接把词库内容粘贴到这里（一行一条，支持 # 注释、[ad] 分节、ad: 词语 指定类型）"></textarea>
+ <div class="row-actions">
+ <button class="btn small" id="btn-lex-parse"> 先看看能解析出多少条</button>
+ <button class="btn small btn-primary" id="btn-lex-upload"> 上传并启用</button>
+ <span class="lex-hint" id="lex-up-msg"></span>
+ </div>
+ </div>
+
+ <div class="card">
+ <div class="card-head">
+ <h3> 一键获取上游词库</h3>
+ <span class="sub">给自己手上的一份词表填地址，插件负责下载、解析、落地</span>
+ </div>
+ <p class="desc">
+ 插件不内置下载地址。填 http/https 原始纯词表（UTF-8/GBK、≤2MB）；同名词库会覆盖更新，来源与合规由你自行负责。
+ </p>
+ <div class="lex-grid">
+ <label class="field" style="grid-column:1/-1"><span>上游地址（一行一条的纯词表，http/https，≤2 MB）</span><input type="text" id="lex-fetch-url" placeholder="https://…（自己找的一份纯词表原始地址）" /></label>
+ <div class="row-actions" style="grid-column:1/-1;margin:-2px 0 2px">
+ <button class="btn small btn-ghost" id="btn-lex-fetch-jsd" title="把 GitHub raw 地址换成 cdn.jsdelivr.net 镜像，国内一般能直连">转成 jsDelivr 地址</button>
+ <span class="lex-hint">GitHub 连不上时先点这个，比第三方加速站稳</span>
+ </div>
+ <label class="field" style="grid-column:1/-1"><span>GitHub 加速地址（可选，直连失败才用；填前缀或含 {url} 的模板）</span><input type="text" id="lex-fetch-mirror" placeholder="https://ghproxy.net/{url}" /></label>
+ <label class="field check"><input type="checkbox" id="lex-fetch-force" /><span>只走加速（GitHub 完全连不上时勾上）</span></label>
+ <label class="field" style="grid-column:1/-1"><span>默认归类（纯词表按这个归类）</span><select id="lex-fetch-cat"></select></label>
+ <label class="field check"><input type="checkbox" id="lex-fetch-auto" /><span>获取后自动启用</span></label>
+ </div>
+ <div class="row-actions">
+ <button class="btn small btn-primary" id="btn-lex-fetch">一键获取</button>
+ <span class="lex-hint" id="lex-fetch-msg">上游通用词表误伤率通常高于内置库，建议先在「命中测试」里跑一遍再启用</span>
+ </div>
+ </div>
+
+ <div class="card">
+ <div class="card-head">
+ <h3> 白名单</h3>
+ <span class="sub">命中白名单词的规则直接跳过</span>
+ </div>
+ <p class="desc">
+ 公开词库里难免有宽泛词（例如「淘宝」「电影」这类），把词加进白名单就能立刻消掉误伤，
+ 不用改词库文件。<b>白名单只影响关键词维度</b>，其他维度判定不受影响。
+ </p>
+ <div id="lex-allow-chips" class="lex-chips"></div>
+ <textarea id="lex-allow-input" rows="3" placeholder="一行一个，或用逗号分隔；也可以直接粘贴一批词"></textarea>
+ <div class="row-actions">
+ <button class="btn small btn-primary" id="btn-lex-allow-add">＋ 加入白名单</button>
+ <button class="btn small" id="btn-lex-allow-remove">－ 从白名单移除</button>
+ <button class="btn small btn-ghost" id="btn-lex-allow-clear">清空手动词条</button>
+ <span class="lex-hint" id="lex-allow-msg"></span>
+ </div>
+ </div>
+
+ <div class="card">
+ <div class="card-head">
+ <h3> 命中测试</h3>
+ <span class="sub">看看这句话会被哪些规则命中</span>
+ </div>
+ <div class="test-box">
+ <textarea id="lex-test-text" rows="2" placeholder="粘贴一条群消息，例如：加我vx：abc123 进群领福利"></textarea>
+ <button class="btn btn-primary" id="btn-lex-test">测试</button>
+ </div>
+ <label class="field check"><input type="checkbox" id="lex-test-all" /><span>包含已停用的词库（用来判断「开了会是什么效果」）</span></label>
+ <div id="lex-test-result"></div>
+ </div>
+ </section>
+
+ <section id="tab-records" class="panel">
+ <div class="page-head">
+ <div class="eyebrow">AUDIT RECORDS</div>
+ <h2> 处理记录</h2>
+ <p>插件执行过的判定、禁言、撤回、踢人记录；审核试跑与待办已移回「群规审核」。</p>
+ </div>
+ <nav class="rec-tabs">
+  <button type="button" class="rec-tab active" data-rec-kind="">全部</button>
+  <button type="button" class="rec-tab" data-rec-kind="verdict">判定 V</button>
+  <button type="button" class="rec-tab" data-rec-kind="mute">禁言 M</button>
+  <button type="button" class="rec-tab" data-rec-kind="recall">撤回 R</button>
+  <button type="button" class="rec-tab" data-rec-kind="kick">踢人 K</button>
+ </nav>
+
+ <div class="rec-pane active" id="rec-pane-all">
+  <div class="stat-strip records-kpis">
+   <div class="stat-cell"><span>全部记录</span><b id="rec-kpi-total">0</b></div>
+   <div class="stat-cell"><span>判定</span><b id="rec-kpi-verdict">0</b></div>
+   <div class="stat-cell"><span>禁言</span><b id="rec-kpi-mute">0</b></div>
+   <div class="stat-cell"><span>撤回</span><b id="rec-kpi-recall">0</b></div>
+   <div class="stat-cell"><span>踢人</span><b id="rec-kpi-kick">0</b></div>
+  </div>
+  <div class="card">
+   <div class="card-head">
+    <h3>插件处理记录 <span class="hint">（仅记录本插件执行的操作 · 表格可左右滑动）</span></h3>
+    <div class="log-controls">
+     <select id="recFilterGroup" class="select"><option value="all">全部群</option></select>
+     <select id="recFilterKind" class="select">
+      <option value="">全部类型</option>
+      <option value="verdict">判定</option>
+      <option value="mute">禁言</option>
+      <option value="recall">撤回</option>
+      <option value="kick">踢人</option>
+     </select>
+     <select id="recFilterDays" class="select">
+      <option value="0">全部时间</option>
+      <option value="1">今天</option>
+      <option value="7">近 7 天</option>
+      <option value="30">近 30 天</option>
+     </select>
+     <input id="recFilterTarget" class="input" placeholder="目标昵称 / ID 后 6 位（当前页）" style="width:180px" />
+     <button id="btnRecLoad" class="btn ghost small">↻ 刷新</button>
+     <button id="btnRecExport" class="btn ghost small">导出 CSV</button>
+     <button id="btnRecClear" class="btn danger small">清空当前类型</button>
+    </div>
+   </div>
+   <p class="desc">其他管理员在手机 QQ 上的撤回/禁言不在此列；「禁言名单」是当前平台状态，不是历史记录。</p>
+   <div class="table-wrap">
+    <table class="lex-tbl rec-tbl">
+     <thead><tr><th style="width:70px">ID</th><th style="width:104px">时间</th><th style="width:92px">类型</th><th>对象</th><th>原因 / 来源</th><th style="width:90px">操作人</th><th style="width:82px">状态</th><th style="width:68px">操作</th></tr></thead>
+     <tbody id="recRows"><tr><td colspan="8"><div class="empty"><span>加载中…</span></div></td></tr></tbody>
+    </table>
+   </div>
+   <div class="hint" id="recCount"></div>
+   <div class="log-controls" style="justify-content:flex-end;margin-top:8px">
+    <button id="btnRecPrev" class="btn ghost small">上一页</button>
+    <span class="hint" id="recPageInfo" style="margin:0 8px"></span>
+    <button id="btnRecNext" class="btn ghost small">下一页</button>
+   </div>
+  </div>
+  <div class="records-lower">
+   <section class="card panel"><h3>记录说明</h3><p>记录 ID 前缀区分类型，方便直接搜索。</p><div class="mini-list"><div class="mini-row"><span>V · 判定<small>审核结果与模型用量</small></span><span class="badge bad">判定</span></div><div class="mini-row"><span>M · 禁言<small>操作人、时长、原因</small></span><span class="badge warn">禁言</span></div><div class="mini-row"><span>R · 撤回<small>消息 ID、发送者</small></span><span class="badge ice">撤回</span></div><div class="mini-row"><span>K · 踢人<small>理由、成功/失败明细</small></span><span class="badge bad">踢人</span></div></div></section>
+   <section class="card panel"><h3>模型用量</h3><p>今日与累计，仅统计有 usage 的判定记录。</p><div class="usage-block"><div class="usage-label">今日</div><div class="usage" id="rec-usage-today"></div></div><div class="usage-block"><div class="usage-label">累计</div><div class="usage" id="rec-usage-total"></div></div></section>
+  </div>
+ </div>
+
+ <div class="modal-mask" id="recDetailMask">
+  <div class="modal-box rec-detail-box">
+   <div class="modal-title" id="recDetailTitle">记录详情</div>
+   <div class="modal-msg" id="recDetailBody"></div>
+   <div class="modal-btns"><button class="btn btn-primary" id="recDetailClose">关闭</button></div>
+  </div>
+ </div>
+
+ </section>
+
+<!-- ============ 日志 ============ -->
+ <section id="tab-logs" class="panel">
+ <div class="page-head">
+  <div class="eyebrow">SYSTEM LOGS</div>
+  <h2>运行日志</h2>
+  <p>按级别和关键字查看插件运行情况；日志保存在本机插件数据目录。</p>
+ </div>
+ <div class="stat-strip log-kpis">
+  <div class="stat-cell"><span>当前缓冲</span><b id="log-kpi-total">0</b></div>
+  <div class="stat-cell"><span>INFO</span><b id="log-kpi-info">0</b></div>
+  <div class="stat-cell"><span>WARN</span><b id="log-kpi-warn">0</b></div>
+  <div class="stat-cell"><span>ERROR</span><b id="log-kpi-error">0</b></div>
+ </div>
+ <div class="card">
+ <div class="card-head">
+ <h3> 插件运行日志 <span class="hint" id="logFileHint"></span></h3>
+ <div class="log-controls">
+ <select id="logLevel" class="select">
+ <option value="ALL">全部级别</option>
+ <option value="DEBUG">DEBUG</option>
+ <option value="INFO">INFO</option>
+ <option value="WARNING">WARNING</option>
+ <option value="ERROR">ERROR</option>
+ </select>
+ <input id="logKeyword" class="input" type="text" placeholder="关键字搜索…" />
+ <button id="btnLogClear" class="btn danger small"> 清空</button>
+ </div>
+ </div>
+ <div class="log-toolbar">
+ <label class="check"><input type="checkbox" id="logAutoScroll" checked /> 自动滚动</label>
+ <span class="pill" id="sseState">实时流: 未连接</span>
+ </div>
+ <div id="logList" class="log-list"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-logs"/></svg><span>暂无日志</span></div></div>
+ </div>
+ <div class="logs-lower">
+  <section class="card log-mini"><h3>日志级别</h3><p>排障优先看 WARN 和 ERROR。</p><div class="mini-list"><div class="mini-row"><span>INFO<small>正常操作与状态变化</small></span><span class="badge ok">信息</span></div><div class="mini-row"><span>WARN<small>可恢复异常、权限不足</small></span><span class="badge warn">警告</span></div><div class="mini-row"><span>ERROR<small>接口失败、异常堆栈</small></span><span class="badge bad">错误</span></div></div></section>
+  <section class="card log-mini"><h3>最近错误</h3><p>从当前日志缓冲中取最近 ERROR。</p><div id="logRecentErrors" class="mini-list"><div class="empty" style="margin:0;padding:12px"><span>暂无错误</span></div></div></section>
+ </div>
+ </section>
+
+<!-- ============ 插件设置（与 AstrBot 配置同一份 schema，双向同步） ============ -->
+ <section id="tab-settings" class="panel">
+ <div class="page-head">
+ <div class="eyebrow">PLUGIN SETTINGS</div>
+ <h2> 插件设置</h2>
+ <p>表单由插件配置 schema（<code>_conf_schema.json</code>）自动生成，和 AstrBot 自己的配置面板读写同一份配置，改完两边都是最新值。</p>
+ </div>
+
+ <div class="card data-backup-card">
+  <div class="section-line"><h3><svg class="ico s"><use href="#i-safe"/></svg>数据备份 <span class="badge ice">仅本插件</span></h3><button class="btn ghost small" id="btnBackupNow">＋ 立即备份</button></div>
+  <p class="desc">备份范围仅限本插件的群映射、成员档案、审核/处罚记录和词库状态；不包含 AstrBot 本体配置、其他插件数据或 QQ 群文件。清空记录前也会自动备份。</p>
+  <div class="backup-categories">
+   <label title="known_groups.json / members.json / member_stats.json / member_daily_stats.json"><input type="checkbox" data-bkp-cat="groups" checked><span><b>群与成员</b><small>群名与群映射、成员昵称/备注、入退群次数</small></span></label>
+   <label title="mod_verdicts.jsonl / mute_history.json / recall_history.json / kick_history.json"><input type="checkbox" data-bkp-cat="records" checked><span><b>审核与处罚记录</b><small>判定、禁言、撤回、踢人的操作留痕</small></span></label>
+   <label title="mod_settings.json / mod_templates.json / msg_formats.json / mod_rules.json / mod_admins.json / mod_group_meta.json"><input type="checkbox" data-bkp-cat="settings" checked><span><b>插件设置与消息模板</b><small>群设置、消息模板格式与内容、群规、管理员、群备注</small></span></label>
+   <label title="group_intro_state.json / variant_stats.json / lexicon_state.json"><input type="checkbox" data-bkp-cat="state" checked><span><b>统计与运行状态</b><small>变体统计、入群介绍、词典状态</small></span></label>
+  </div>
+  <div id="backupList" class="backup-list"><div class="empty" style="margin:8px"><span>加载中…</span></div></div>
+  <div class="backup-actions"><button class="btn ghost small" id="btnBackupRefresh">↻ 刷新列表</button><button class="btn ghost small" id="btnBackupImport">⭱ 导入备份</button><button class="btn ghost small" id="btnMigrationCheck">☷ 迁移检查</button><input type="file" id="backupFile" accept=".zip,application/zip" hidden><span class="hint" id="backupCount"></span></div>
+ </div>
+
+ <div class="seg" id="setSeg" style="margin:0 0 12px;max-width:280px">
+   <button class="on" data-sub="general">常规设置</button>
+   <button data-sub="templates">消息模板</button>
+ </div>
+
+
+ <div class="md-help-bar" id="tplMdBar" style="display:none">
+ <svg class="ico s"><use href="#i-help"/></svg>
+ <span>模板格式选 <b>Markdown</b> 后可用标题、加粗、链接、图片等语法；不知道怎么写就看「Markdown 大全」，每条都有可复制的写法。</span>
+ <button class="btn ghost small" id="tplMdHelp" title="在帮助中心打开 Markdown 语法大全">
+ <svg class="ico s"><use href="#i-book"/></svg>Markdown 怎么写？</button>
+ <button class="btn ghost small" id="tplVarHelp" title="打开帮助中心的「模板变量」页">
+ <svg class="ico s"><use href="#i-help"/></svg>消息模板变量怎么填？</button>
+ </div>
+
+ <div class="set-toolbar">
+ <input id="setSearch" class="input" type="text" placeholder=" 搜索配置项…" style="min-width:200px" />
+ <label class="check"><input type="checkbox" id="setOnlyDirty" /> 只看已改动</label>
+ <button class="btn ghost small" id="btnSetExpand">展开全部</button>
+ <button class="btn ghost small" id="btnSetCollapse">收起全部</button>
+ <button class="btn ghost small" id="btnSetReload">↻ 重新读取</button>
+ <span class="spacer"></span>
+ <span class="set-dirty" id="setDirtyInfo">已改动 <b>0</b> 项</span>
+ </div>
+
+ <div id="setGroups"><div class="empty"><svg class="ico eico" aria-hidden="true"><use href="#i-groups"/></svg><span>加载中…</span></div></div>
+ <div id="setNoMatch" class="set-empty" style="display:none;text-align:center;padding:26px 0"> 没有匹配的配置项（换个关键词，或关掉「只看已改动」）</div>
+
+
+
+ <div class="set-savebar" id="setSaveBar">
+ <span class="set-dirty">已改动 <b id="setDirtyCount">0</b> 项，保存后立即写入配置文件</span>
+ <span class="spacer"></span>
+ <button class="btn ghost" id="btnSetDiscard">放弃改动</button>
+ <button class="btn" id="btnSetSave"> 保存全部改动</button>
+ </div>
+ </section>
+    </div>
+  </div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="dhead">
+    <svg class="ico" style="color:var(--acc)"><use href="#i-help"/></svg>
+    <h3>帮助中心</h3>
+    <span class="kbd">ESC 关闭</span>
+    <button class="iconbtn" id="closeBtn" style="margin-left:8px"><svg class="ico s"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="dbody">
+    <div class="seg" id="seg">
+      <button class="on" data-tab="guide">使用指南</button>
+      <button data-tab="md">Markdown</button>
+      <button data-tab="tplvars">模板变量</button>
+    </div>
+    <label class="dsearch"><svg class="ico s"><use href="#i-search"/></svg>
+      <input id="dq" placeholder="搜索 Markdown 写法 / 模板变量…"></label>
+    <div id="dlist"></div>
+    <div class="help-feedback">
+      <span>问题反馈</span>
+      <a href="https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues" target="_blank" rel="noopener">GitHub Issues</a>
+      <a href="mailto:oc16games@outlook.com?subject=QQ%E5%AE%98%E6%9C%BA%E7%BE%A4%E7%AE%A1%E5%8F%8D%E9%A6%88">邮件反馈</a>
+    </div>
+  </div>
+</aside>
+<dialog id="tplDlg" class="tpl-dlg">
+  <div class="tpl-dlg-head">
+    <div>
+      <h3 id="tplDlgTitle">消息模板</h3>
+      <p class="tpl-dlg-sub" id="tplDlgHint"></p>
+    </div>
+    <div class="seg sm" id="tplDlgSeg">
+      <button class="on" data-fmt="text">纯文本</button>
+      <button data-fmt="markdown">Markdown</button>
+      <button data-fmt="image">图片</button>
+    </div>
+    <button class="iconbtn" id="tplDlgClose" title="关闭"><svg class="ico s"><use href="#i-close"/></svg></button>
+  </div>
+  <div class="tpl-dlg-body">
+    <div class="tpl-dlg-pane">
+      <label class="tpl-dlg-label">模板内容（支持 {变量}）</label>
+      <textarea id="tplDlgText" class="input tpl-dlg-text" spellcheck="false"></textarea>
+      <div class="tpl-mod-row" id="tplModRow">
+        <span class="tpl-mod-label">插入模块</span>
+        <button type="button" class="tpl-mod-chip" data-mod="{at}" title="在这条消息里 @ 该成员（QQ 官方 @ 标签，群里点得动）">@群员</button>
+        <button type="button" class="tpl-mod-chip" data-mod="{avatar:40}" title="该成员头像，40px 小图（不拉大图，省流量；仅 Markdown 格式生效）">头像·小</button>
+        <button type="button" class="tpl-mod-chip" data-mod="{avatar}" title="该成员头像，100px（默认尺寸；仅 Markdown 格式生效）">头像</button>
+        <button type="button" class="tpl-mod-chip" data-mod="{avatar:160}" title="该成员头像，160px 大图（仅 Markdown 格式生效）">头像·大</button>
+      </div>
+      <div class="tpl-dlg-imgrow" id="tplImgRow" style="display:none">
+        <label class="tpl-dlg-label">图片地址（http/https）</label>
+        <input id="tplImgUrl" class="input" type="text" placeholder="https://…">
+        <div class="tpl-dlg-size">
+          <label>宽 <input id="tplImgW" class="input" type="number" min="0" step="1" placeholder="208"></label>
+          <label>高 <input id="tplImgH" class="input" type="number" min="0" step="1" placeholder="320"></label>
+        </div>
+      </div>
+      <div class="tpl-dlg-actions">
+        <button class="btn ghost small" id="tplDlgReset">↺ 填回默认</button>
+        <span class="spacer"></span>
+        <button class="btn small" id="tplDlgSave">保存此项</button>
+      </div>
+    </div>
+    <div class="tpl-dlg-pane">
+      <label class="tpl-dlg-label">QQ 渲染效果预览</label>
+      <div class="tpl-preview" id="tplPreview"></div>
+    </div>
+  </div>
+</dialog>
+<script src="js/app01.js?v=1.15.0" defer></script>
+<script src="js/app02.js?v=1.15.0" defer></script>
+<script src="js/app03.js?v=1.15.0" defer></script>
+<script src="js/app04.js?v=1.15.0" defer></script>
+<script src="js/app05.js?v=1.15.0" defer></script>
+<script src="js/app06.js?v=1.15.0" defer></script>
+</body>
+</html>
