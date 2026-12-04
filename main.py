@@ -57,6 +57,7 @@ from .qgm.features.audit import record as audit_record
 from .qgm.features.audit import format as audit_format
 from .qgm.features import permissions
 from .qgm.compat import botpy as compat_botpy
+from .qgm.compat import probe as compat_probe
 from .qgm.features.templates import modules as tpl_modules
 from .qgm.features.templates import send as tpl_send
 from .qgm.features.groups import lifecycle as group_lifecycle
@@ -1106,13 +1107,13 @@ class QQGroupManager(Star):
     @qgm_group.command("禁言")
     @_with_log_context
     async def g_mute(self, event: AstrMessageEvent):
-        """禁言 @用户 时长 [理由]｜禁言 解除 @用户｜禁言 名单｜禁言 历史"""
+        """禁言 @用户 时长 [理由]｜禁言 解除 @用户｜禁言 名单"""
         await self._run_command(event, forced_cmd="/禁言", skip=1)
 
     @qgm_group.command("踢人")
     @_with_log_context
     async def g_kick(self, event: AstrMessageEvent):
-        """踢人 [拉黑] @成员... [理由]｜踢人 记录 [N]（官方内邀能力）"""
+        """踢人 [拉黑] @成员... [理由]；踢人记录请用 /群管 记录 踢人"""
         await self._run_command(event, forced_cmd="/踢人", skip=1)
 
     @qgm_group.command("撤回")
@@ -1190,6 +1191,10 @@ class QQGroupManager(Star):
         否则群里没人发消息时轮询不启动，入群申请通知永远不会推送。
         """
         self._refresh_timezone()
+        try:
+            compat_probe.run(self.logger)
+        except Exception as e:
+            self.logger.warning(f"[兼容][探针] 执行失败: {e}")
         try:
             data_dir = self._plugin_data_dir()
             old_version = str(data_schema.read(data_dir).get("plugin_version") or "")

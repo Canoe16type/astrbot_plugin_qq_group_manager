@@ -562,6 +562,25 @@ function applyVisibility() {
   const noMatch = $("setNoMatch");
   if (noMatch) noMatch.style.display = totalVisible ? "none" : "";
 }
+async function loadOnboarding() {
+  const box = $("onboardingList");
+  if (!box) return;
+  try {
+    const r = await bridge.apiGet("mod/onboarding");
+    const items = r.items || [];
+    box.innerHTML = items.length ? items.map((x) => `
+      <div class="onboarding-row ${x.ok ? "ok" : "warn"}">
+        <span class="onboarding-dot"></span>
+        <span class="onboarding-main"><b>${esc(x.label)}</b><small>${esc(x.detail || "")}</small></span>
+        <small class="onboarding-action">${x.ok ? "已就绪" : esc(x.action || "")}</small>
+      </div>`).join("") : emptyBox("warn", "检查未返回结果");
+  } catch (e) {
+    box.innerHTML = emptyBox("warn", "新手检查失败：" + esc(e.message));
+  }
+}
+if ($("btnOnboardingRefresh")) $("btnOnboardingRefresh").addEventListener("click", loadOnboarding);
+loadOnboarding();
+
 function backupReasonLabel(reason) {
   const r = String(reason || "");
   if (r === "manual") return "手动创建";

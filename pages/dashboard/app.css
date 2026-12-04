@@ -2124,3 +2124,16 @@ body{
 .help-feedback span{font-weight:600;color:var(--dim)}
 .help-feedback a{color:var(--acc);text-decoration:none;background:var(--soft2);border:1px solid var(--line);border-radius:6px;padding:4px 7px}
 .help-feedback a:hover{text-decoration:underline}
+
+
+/* 新手检查 */
+#tab-settings .onboarding-card{margin:0 0 12px!important;border-left:3px solid var(--acc)}
+#tab-settings .onboarding-list{padding:0 14px 10px}
+#tab-settings .onboarding-row{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:10px}
+#tab-settings .onboarding-row:last-child{border-bottom:0}
+#tab-settings .onboarding-dot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex:0 0 auto;background:var(--bad)}
+#tab-settings .onboarding-row.ok .onboarding-dot{background:var(--acc)}
+#tab-settings .onboarding-main{flex:1;min-width:0}
+#tab-settings .onboarding-main b{display:block;color:var(--ink)}
+#tab-settings .onboarding-main small{display:block;color:var(--dim);font-size:9px;margin-top:1px}
+#tab-settings .onboarding-action{max-width:42%;text-align:right;color:var(--dim);font-size:9px}

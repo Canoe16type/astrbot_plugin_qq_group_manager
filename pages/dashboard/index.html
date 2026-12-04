@@ -892,6 +892,12 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <p>表单由插件配置 schema（<code>_conf_schema.json</code>）自动生成，和 AstrBot 自己的配置面板读写同一份配置，改完两边都是最新值。</p>
  </div>
 
+ <div class="card onboarding-card" id="onboardingCard">
+  <div class="section-line"><h3>新手检查 <span class="badge ice">只读</span></h3><button class="btn ghost small" id="btnOnboardingRefresh">↻ 重新检查</button></div>
+  <p class="desc">检查群、管理员、模型、备份和数据文件；不会修改配置。</p>
+  <div id="onboardingList" class="onboarding-list"><div class="empty" style="margin:8px"><span>检查中…</span></div></div>
+ </div>
+
  <div class="card data-backup-card">
   <div class="section-line"><h3><svg class="ico s"><use href="#i-safe"/></svg>数据备份 <span class="badge ice">仅本插件</span></h3><button class="btn ghost small" id="btnBackupNow">＋ 立即备份</button></div>
   <p class="desc">备份范围仅限本插件的群映射、成员档案、审核/处罚记录和词库状态；不包含 AstrBot 本体配置、其他插件数据或 QQ 群文件。清空记录前也会自动备份。</p>

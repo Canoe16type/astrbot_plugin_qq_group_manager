@@ -5,7 +5,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.15.4-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.16.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
@@ -280,7 +280,7 @@ data/plugin_data/astrbot_plugin_qq_group_manager/
 
 - Bug / 功能建议：[GitHub Issues](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues)
 - 其他 / 不想公开：`oc16games@outlook.com`
-- 匿名满意度问卷：[腾讯文档](https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX)
+- 网络无法访问 GitHub：[腾讯文档反馈收集](https://docs.qq.com/form/page/DWGVkZ3B0WnhubFNX)
 
 反馈时带上：插件版本、AstrBot 版本、平台类型、复现步骤、脱敏日志。
 

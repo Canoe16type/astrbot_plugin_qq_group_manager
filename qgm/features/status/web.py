@@ -11,6 +11,7 @@ from astrbot.api.web import json_response, request, stream_response
 
 from ...kernel.constants import PLUGIN_NAME, PLUGIN_VERSION
 from ...kernel import data_health, data_migration
+from . import onboarding
 from . import guide as guide_html
 from ...kernel.timefmt import fmt_ts
 
@@ -236,3 +237,11 @@ async def web_mod_guide(host):
         except Exception as e:
             host.logger.warning(f"[帮助] 渲染 GUIDE.md 失败：{e}")
             return json_response({"html": "", "error": str(e)}, status_code=500)
+
+
+async def web_mod_onboarding(host):
+        try:
+            return json_response({"items": await onboarding.checks(host)})
+        except Exception as e:
+            host.logger.warning(f"[新手检查] 执行失败：{e}")
+            return json_response({"items": [], "error": str(e)}, status_code=500)

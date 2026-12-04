@@ -1,0 +1,65 @@
+"""首次使用检查：只读，不修改配置。"""
+
+from __future__ import annotations
+
+from ...kernel import data_health
+
+
+async def checks(host) -> list[dict]:
+    items: list[dict] = []
+
+    groups = list(getattr(host, "_known_groups", {}) or {})
+    items.append({
+        "key": "group", "label": "机器人已加入群", "ok": bool(groups),
+        "detail": f"已记录 {len(groups)} 个群" if groups else "还没有互动过的群",
+        "action": "把机器人拉进群，或先在群里 @ 它一次",
+    })
+
+    admins = host._read_config_value(("admin", "admin_openids"), default=[], legacy_keys=("admin_openids",)) or []
+    items.append({
+        "key": "admin", "label": "管理员已配置", "ok": bool(admins),
+        "detail": f"插件额外管理员 {len(admins)} 人" if admins else "未配置额外管理员 OpenID",
+        "action": "在设置 → 管理员中填写，或使用 AstrBot 管理员/QQ 群角色",
+    })
+
+    provider_ok = False
+    provider_detail = "未找到可用模型 Provider"
+    try:
+        provider = await host.context.get_using_provider_async()
+        provider_ok = provider is not None
+        if provider is not None:
+            provider_detail = "已找到默认模型 Provider"
+    except Exception as e:
+        provider_detail = f"读取 Provider 失败: {e}"
+    items.append({
+        "key": "provider", "label": "审核模型可用", "ok": provider_ok,
+        "detail": provider_detail,
+        "action": "在 AstrBot 服务商配置中设置默认对话模型",
+    })
+
+    try:
+        backups = data_health.backup_info(host._plugin_data_dir())
+    except Exception:
+        backups = []
+    items.append({
+        "key": "backup", "label": "已有数据备份", "ok": bool(backups),
+        "detail": f"已有 {len(backups)} 份备份" if backups else "还没有备份",
+        "action": "设置 → 数据备份 → 立即备份",
+    })
+
+    try:
+        health = data_health.inspect(host._plugin_data_dir())
+        bad = list(health.get("errors") or [])
+        missing = list(health.get("missing") or [])
+        data_ok = not bad
+        detail = "数据文件结构正常" if data_ok else f"异常 {len(bad)} 个，缺失 {len(missing)} 个"
+    except Exception as e:
+        data_ok = False
+        detail = f"数据健康检查失败: {e}"
+    items.append({
+        "key": "data", "label": "数据文件可读", "ok": data_ok,
+        "detail": detail,
+        "action": "设置 → 数据备份 → 迁移检查，先看报告",
+    })
+
+    return items
