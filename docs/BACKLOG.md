@@ -51,11 +51,11 @@ shadow 模式的数据已进入 `variant_stats` / 日志，但面板缺少集中
 - 高危规则保存时二次确认
 - 或默认拒绝保存，允许显式高级选项覆盖
 
-## 误报 / 不需要改
+## 待复核
 
 ### `ci.yml` 的 `branches: ain]`
 
-误报。当前文件是：
+公开 `main @ cc96328` 重新 clone 后是：
 
 ```yaml
 on:
@@ -63,9 +63,14 @@ on:
     branches: [main]
 ```
 
-没有 `ain]` typo。
+当前无法复现 `ain]`。可能是另一个分支/提交或旧 clone；在拿到具体 commit 前保持“待复核”，不直接判误报。
 
-### 根目录 shim 注释“撒谎”
+### 根目录 shim 注释与兜底行为不一致（P3）
 
-误报。`button_kit.py`、`lexicon.py`、`plugin_logger.py`、`qq_api.py`、`variant.py` 是兼容 shim，注释描述的是 `sys.path` 回退，和实现一致。  
-`member_event.py`、`member_registry.py`、`moderation.py` 不是 shim。
+`plugin_logger.py` 的 `except ImportError` 注释原写“测试脚本把插件目录直接加进 sys.path”，但 `qgm/integrations/plugin_logger.py` 顶层依赖 `from astrbot.api import logger`。  
+无 astrbot 环境下按该路径加载仍会 `ModuleNotFoundError`。
+
+处理：
+
+- 已把注释改为“非包加载（插件目录在 sys.path）；仍需 astrbot 已安装”
+- 或后续改成延迟获取 logger，让无 astrbot 环境也能导入（低优先级）
