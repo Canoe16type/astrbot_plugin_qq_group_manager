@@ -27,3 +27,5 @@
 ```text
 group=... openid=前6…后4 result=ok reason=... elapsed=12.3ms
 ```
+
+组件级覆盖矩阵见 `docs/LOGGING_AUDIT.md`。
