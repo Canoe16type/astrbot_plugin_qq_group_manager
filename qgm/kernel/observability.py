@@ -34,7 +34,19 @@ def event(logger: logging.Logger, level: int, component: str, action: str,
         elif key in ("text", "content", "message"):
             value = preview(value)
         parts.append(f"{key}={value}")
-    logger.log(level, " ".join(parts))
+    message = " ".join(parts)
+    method_name = {
+        logging.DEBUG: "debug",
+        logging.INFO: "info",
+        logging.WARNING: "warning",
+        logging.ERROR: "error",
+        logging.CRITICAL: "critical",
+    }.get(level, "info")
+    method = getattr(logger, method_name, None)
+    if callable(method):
+        method(message)
+    else:
+        logger.log(level, message)
 
 
 def debug(logger, component, action, reason="", **fields):
