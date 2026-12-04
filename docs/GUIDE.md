@@ -3,7 +3,7 @@
 
 # QQ官机群管理 · 完整手册（astrbot_plugin_qq_group_manager）
 
-> 当前版本：1.16.1
+> 当前版本：1.16.2
 
 > **免责**
 >
@@ -324,7 +324,7 @@ AstrBot 平台设置里那个 id，例如 `qq_official_main:ABC123...`）；不�
 > 不带 `/` 时必须 @ 机器人，且首词必须是已知指令名，否则按普通聊天处理。  
 > 记录、成员、审批等详细说明见下文对应章节。
 
-### 指令结构（1.16.1）
+### 指令结构（1.16.2）
 
 指令按「大类 + 子命令」组织：`禁言`（解除 / 名单）、`记录`（判定 / 禁言 / 撤回 / 踢人）、`审批`（列表 / 通过 / 拒绝）、
 `状态`（日报 / 群 / 自检 / 群名）、`审核`、`群规`，外加撤回 / 举报 / 撤销 / 成员 / 管理登记 / 帮助。
@@ -2010,7 +2010,7 @@ data/plugin_data/astrbot_plugin_qq_group_manager/backups/
 | 更新记录 | [CHANGELOG](../CHANGELOG.md) |
 | 开发工具（自检/基准/构建/预览） | [devtools 仓库](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools)（非插件本体，不装进 AstrBot） |
 
-当前版本 **1.16.1**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
+当前版本 **1.16.2**：帮助中心/GUIDE 阅读器与兼容层整理；群昵称需要 AstrBot 4.30.0+。
 
 ## 版本记录
 

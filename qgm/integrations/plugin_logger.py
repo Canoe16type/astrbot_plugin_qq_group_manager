@@ -37,7 +37,7 @@ class _QGMHandler(Handler):
 
     def emit(self, record) -> None:
         try:
-            if not str(record.pathname).startswith(str(self.owner.plugin_root)):
+            if not (getattr(record, "qgm", False) or str(record.pathname).startswith(str(self.owner.plugin_root))):
                 return
             if record.levelno < self.owner.level:
                 return
