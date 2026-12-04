@@ -121,6 +121,54 @@
 
 ---
 
+## 首次使用与新手指引
+
+第一次打开面板时，首页会显示「开始使用群管」卡片，按顺序检查：
+
+1. 机器人已加入群
+2. 管理员权限可用
+3. 审核模型可用
+4. 已有数据备份
+5. 数据文件可读
+
+每项会显示当前状态和下一步操作；顶部有完成进度条。
+
+### 完成后的行为
+
+全部完成后：
+
+- 卡片自动隐藏
+- 完成状态保存到服务端：
+  ```text
+  data/plugin_data/astrbot_plugin_qq_group_manager/onboarding_state.json
+  ```
+- 写出日志：
+  ```text
+  [新手检查][完成] 全部检查通过，已关闭首页新手引导
+  ```
+- 只在首次完成时弹一次感谢提示；之后重载不再弹出
+
+不使用浏览器 `localStorage`，因为插件 Page 的 iframe 沙箱没有 `allow-same-origin`，直接访问会报 `SecurityError`。
+
+### 管理员项说明
+
+检查会同时看：
+
+- AstrBot `admins_id`
+- 插件额外管理员 `admin_openids`
+
+两者有任意一个就算已配置；如果都没有，仍可以使用 QQ 群主/群管理员身份，卡片会提示这一点。
+
+### 想重新检查
+
+完成状态记录后卡片不会自动回来。需要重新检查时，删除：
+
+```text
+onboarding_state.json
+```
+
+然后刷新面板即可。普通用户不需要手动操作。
+
 ## 功能总览
 
 | 模块 | 能力 |
@@ -1950,7 +1998,7 @@ data/plugin_data/astrbot_plugin_qq_group_manager/backups/
 | --- | --- |
 | 报 Bug / 提建议 | [Issue 模板](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose) |
 | 报障前该带什么 | [SUPPORT.md](../SUPPORT.md)（版本、自检输出、记录 ID、脱敏要求） |
-| 开发与测试 | [CONTRIBUTING.md](../CONTRIBUTING.md)（环境、463 例测试、代码约定） |
+| 开发与测试 | [CONTRIBUTING.md](../CONTRIBUTING.md)（环境、462 例测试、代码约定） |
 | 行为准则 | [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) |
 | 安全漏洞（私密） | [SECURITY.md](../SECURITY.md) |
 | 更新记录 | [CHANGELOG](../CHANGELOG.md) |
