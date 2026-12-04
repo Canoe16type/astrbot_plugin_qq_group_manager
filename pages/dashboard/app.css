@@ -2127,13 +2127,22 @@ body{
 
 
 /* 新手检查 */
-#tab-settings .onboarding-card{margin:0 0 12px!important;border-left:3px solid var(--acc)}
-#tab-settings .onboarding-list{padding:0 14px 10px}
-#tab-settings .onboarding-row{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:10px}
-#tab-settings .onboarding-row:last-child{border-bottom:0}
-#tab-settings .onboarding-dot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex:0 0 auto;background:var(--bad)}
-#tab-settings .onboarding-row.ok .onboarding-dot{background:var(--acc)}
-#tab-settings .onboarding-main{flex:1;min-width:0}
-#tab-settings .onboarding-main b{display:block;color:var(--ink)}
-#tab-settings .onboarding-main small{display:block;color:var(--dim);font-size:9px;margin-top:1px}
-#tab-settings .onboarding-action{max-width:42%;text-align:right;color:var(--dim);font-size:9px}
+#tab-status .onboarding-card{margin:0 0 12px!important;border-left:3px solid var(--acc)}
+#tab-status .onboarding-list{padding:0 14px 10px}
+#tab-status .onboarding-row{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:10px}
+#tab-status .onboarding-row:last-child{border-bottom:0}
+#tab-status .onboarding-dot{width:7px;height:7px;border-radius:50%;margin-top:4px;flex:0 0 auto;background:var(--bad)}
+#tab-status .onboarding-row.ok .onboarding-dot{background:var(--acc)}
+#tab-status .onboarding-main{flex:1;min-width:0}
+#tab-status .onboarding-main b{display:block;color:var(--ink)}
+#tab-status .onboarding-main small{display:block;color:var(--dim);font-size:9px;margin-top:1px}
+#tab-status .onboarding-action{max-width:42%;text-align:right;color:var(--dim);font-size:9px}
+
+
+/* 新手引导进度 */
+#tab-status .onboarding-card{margin:12px 0!important;border-left:3px solid var(--acc)}
+#tab-status .onboarding-progress{display:flex;align-items:center;gap:8px;padding:0 14px 8px;font-size:9px;color:var(--dim)}
+#tab-status .onboarding-bar{flex:1;height:4px;border-radius:99px;background:var(--soft2);overflow:hidden}
+#tab-status .onboarding-bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .25s}
+#tab-status .onboarding-step{width:17px;height:17px;border-radius:50%;background:var(--soft2);color:var(--dim);display:flex;align-items:center;justify-content:center;font-size:9px;flex:0 0 auto}
+#tab-status .onboarding-row.ok .onboarding-step{background:var(--acc);color:#fff}

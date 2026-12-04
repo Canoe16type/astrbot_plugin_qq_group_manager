@@ -15,11 +15,21 @@ async def checks(host) -> list[dict]:
         "action": "把机器人拉进群，或先在群里 @ 它一次",
     })
 
-    admins = host._read_config_value(("admin", "admin_openids"), default=[], legacy_keys=("admin_openids",)) or []
+    extra_admins = host._read_config_value(("admin", "admin_openids"), default=[], legacy_keys=("admin_openids",)) or []
+    astrbot_admins = []
+    try:
+        astrbot_admins = (host.context.get_config() or {}).get("admins_id") or []
+    except Exception:  # noqa: silent-cleanup（读取 AstrBot 管理员失败时仍允许 QQ 群角色）
+        pass
+    admin_ok = bool(extra_admins or astrbot_admins)
+    if admin_ok:
+        admin_detail = f"已配置管理员（AstrBot {len(astrbot_admins)} 人 / 插件 {len(extra_admins)} 人）"
+    else:
+        admin_detail = "未配置 AstrBot 管理员或插件 OpenID；仍可使用 QQ 群角色"
     items.append({
-        "key": "admin", "label": "管理员已配置", "ok": bool(admins),
-        "detail": f"插件额外管理员 {len(admins)} 人" if admins else "未配置额外管理员 OpenID",
-        "action": "在设置 → 管理员中填写，或使用 AstrBot 管理员/QQ 群角色",
+        "key": "admin", "label": "管理员权限可用", "ok": admin_ok,
+        "detail": admin_detail,
+        "action": "设置 → 管理员填写 OpenID，或直接使用群主/群管理员身份",
     })
 
     provider_ok = False
@@ -62,4 +72,6 @@ async def checks(host) -> list[dict]:
         "action": "设置 → 数据备份 → 迁移检查，先看报告",
     })
 
+    for i, item in enumerate(items, 1):
+        item["step"] = i
     return items

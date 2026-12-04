@@ -107,6 +107,13 @@
   <span class="tnote" id="tzNote">时间统一按 AstrBot <span class="mono">timezone</span>：<span class="mono" id="tzCur">Asia/Shanghai</span>（<span id="tzLbl">UTC+8</span>）；后台时长单位为秒</span>
  </div>
 
+ <div class="card onboarding-card" id="onboardingCard">
+  <div class="section-line"><h3>开始使用群管 <span class="badge ice">新手引导</span></h3><button class="btn ghost small" id="btnOnboardingRefresh">↻ 重新检查</button></div>
+  <p class="desc">按步骤完成配置。全部就绪后本卡会自动隐藏，不再自动出现。</p>
+  <div class="onboarding-progress"><span id="onboardingProgressText">检查中…</span><div class="onboarding-bar"><i id="onboardingBar"></i></div></div>
+  <div id="onboardingList" class="onboarding-list"><div class="empty" style="margin:8px"><span>检查中…</span></div></div>
+ </div>
+
  <div class="kpi-row" id="kpiRow"></div>
 
  <div class="card overview-quick">
@@ -890,12 +897,6 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="eyebrow">PLUGIN SETTINGS</div>
  <h2> 插件设置</h2>
  <p>表单由插件配置 schema（<code>_conf_schema.json</code>）自动生成，和 AstrBot 自己的配置面板读写同一份配置，改完两边都是最新值。</p>
- </div>
-
- <div class="card onboarding-card" id="onboardingCard">
-  <div class="section-line"><h3>新手检查 <span class="badge ice">只读</span></h3><button class="btn ghost small" id="btnOnboardingRefresh">↻ 重新检查</button></div>
-  <p class="desc">检查群、管理员、模型、备份和数据文件；不会修改配置。</p>
-  <div id="onboardingList" class="onboarding-list"><div class="empty" style="margin:8px"><span>检查中…</span></div></div>
  </div>
 
  <div class="card data-backup-card">

@@ -564,15 +564,33 @@ function applyVisibility() {
 }
 async function loadOnboarding() {
   const box = $("onboardingList");
-  if (!box) return;
+  const card = $("onboardingCard");
+  if (!box || !card) return;
   try {
     const r = await bridge.apiGet("mod/onboarding");
     const items = r.items || [];
+    const done = items.length > 0 && items.every((x) => x.ok);
+    if (done && localStorage.getItem("qgm_onboarding_done") === "1") {
+      card.hidden = true;
+      return;
+    }
+    if (done) {
+      localStorage.setItem("qgm_onboarding_done", "1");
+      card.hidden = true;
+      return;
+    }
+    localStorage.removeItem("qgm_onboarding_done");
+    card.hidden = false;
+    const okCount = items.filter((x) => x.ok).length;
+    const txt = $("onboardingProgressText");
+    const bar = $("onboardingBar");
+    if (txt) txt.textContent = `已完成 ${okCount}/${items.length} 项`;
+    if (bar) bar.style.width = `${items.length ? (okCount / items.length) * 100 : 0}%`;
     box.innerHTML = items.length ? items.map((x) => `
       <div class="onboarding-row ${x.ok ? "ok" : "warn"}">
-        <span class="onboarding-dot"></span>
+        <span class="onboarding-step">${x.step || ""}</span>
         <span class="onboarding-main"><b>${esc(x.label)}</b><small>${esc(x.detail || "")}</small></span>
-        <small class="onboarding-action">${x.ok ? "已就绪" : esc(x.action || "")}</small>
+        <small class="onboarding-action">${x.ok ? "已完成" : esc(x.action || "")}</small>
       </div>`).join("") : emptyBox("warn", "检查未返回结果");
   } catch (e) {
     box.innerHTML = emptyBox("warn", "新手检查失败：" + esc(e.message));
