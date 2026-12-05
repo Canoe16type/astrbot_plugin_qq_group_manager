@@ -128,7 +128,9 @@ async def handle_button(host, event, vid: int) -> bool:
            "sender_name": str(rec.get("target_name") or ""), "unattributed": False}
     review = host._mod_review_fast(group, rep, scene="申诉复核")
     if review is None:
-        review = await host._mod_review_llm(event, group, rep, [], scene="申诉复核")
+        review = await host._mod_review_llm(
+            event, group, rep, list(rec.get("context") or []), scene="申诉复核"
+        )
     if review is None:
         item["status"] = "failed"; _save(host, data)
         host.mod.update_verdict(vid, appeal_status="failed", appeal_result="复核不可用")
@@ -147,3 +149,19 @@ async def handle_button(host, event, vid: int) -> bool:
         host.logger.info(f"[申诉][拒绝] verdict={vid} action={action}")
         await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid))
     return True
+
+
+def list_text(host, limit: int = 20) -> str:
+    """管理员查看最近申诉记录。"""
+    items = _load(host).get("items", [])[-max(1, int(limit)):]
+    if not items:
+        return "暂无申诉记录。"
+    labels = {"pending": "复核中", "accepted": "通过·已撤销",
+              "rejected": "维持", "failed": "复核不可用"}
+    lines = []
+    for x in reversed(items):
+        lines.append(
+            f"#{x.get('verdict_id')} {labels.get(str(x.get('status')), x.get('status'))} "
+            f"group={str(x.get('group') or '')[-6:]} sender={str(x.get('sender') or '')[-6:]}"
+        )
+    return "最近申诉：\n" + "\n".join(lines)

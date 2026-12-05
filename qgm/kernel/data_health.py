@@ -16,6 +16,7 @@ FILES = (
     "member_stats.json",
     "member_daily_stats.json",
     "mod_verdicts.jsonl",
+    "appeals.json",
     "mute_history.json",
     "recall_history.json",
     "kick_history.json",
@@ -33,7 +34,7 @@ MANIFEST = "backup_manifest.json"
 APP_ID = "astrbot_plugin_qq_group_manager"
 CATEGORIES = {
     "groups": ("known_groups.json", "members.json", "member_stats.json", "member_daily_stats.json"),
-    "records": ("mod_verdicts.jsonl", "mute_history.json", "recall_history.json", "kick_history.json"),
+    "records": ("mod_verdicts.jsonl", "appeals.json", "mute_history.json", "recall_history.json", "kick_history.json"),
     "settings": ("mod_settings.json", "mod_templates.json", "msg_formats.json", "mod_rules.json",
                  "mod_admins.json", "mod_group_meta.json"),
     "state": ("group_intro_state.json", "variant_stats.json", "lexicon_state.json"),

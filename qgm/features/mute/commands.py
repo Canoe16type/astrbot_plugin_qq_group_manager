@@ -16,6 +16,7 @@ except ImportError:
     from qq_api import QQApi, QQApiError  # type: ignore
 
 from ..members import cache as members_cache
+from ..audit import appeal
 
 
 async def _cmd_mute(host, event, parts):
@@ -266,6 +267,14 @@ async def _cmd_recall(host, event, parts):
                 f"已记录撤回历史: id={rec['id']} source={source} "
                 f"content={'有原文' if quoted_content else '无原文(仅消息ID)'}"
             )
+            if quoted_content and target_openid:
+                v = host.mod.add_verdict({
+                    "group": g, "msg_id": message_id, "target": target_openid,
+                    "target_name": target_name, "text": quoted_content,
+                    "violation": True, "action": "recall", "executed": True,
+                    "source": "manual_recall", "reason": "手动撤回",
+                })
+                await appeal.send_button(host, v, event)
             await host._reply(event, host._render("msg_recall_ok"))
         except QQApiError as e:
             host.logger.warning(

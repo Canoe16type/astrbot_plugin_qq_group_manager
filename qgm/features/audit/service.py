@@ -165,6 +165,7 @@ async def report_violation(host, event, parts):
             "from_cache": result["cached"],
             "severity": result.get("severity") or verdict.get("severity") or "",
             "prior_offenses": result.get("prior_offenses") or 0,
+            "context": host._mod_context_lines(g, rep, settings),
             "escalation": result.get("escalation") or 1.0,
             # 变体检测：只记「方法/强度/条数」，不记命中的具体词（沿用不展示词条的约定）
             "variant_hit": bool(variant),

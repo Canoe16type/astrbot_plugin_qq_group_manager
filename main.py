@@ -63,6 +63,7 @@ from .qgm.features.templates import send as tpl_send
 from .qgm.features.groups import lifecycle as group_lifecycle
 from .qgm.features.config import store as config_store
 from .qgm.features.audit import service as audit_service
+from .qgm.features.audit import appeal
 from .qgm.features.audit import review as audit_review
 from .qgm.features.audit import revoke as audit_revoke
 from .qgm.features.audit import web as audit_web
@@ -1169,6 +1170,14 @@ class QQGroupManager(Star):
     async def g_members(self, event: AstrMessageEvent):
         """群成员档案（列表 / 改名 / 备注 / 删除 / 拉取昵称）"""
         await self._run_command(event, forced_cmd="/成员", skip=1)
+
+    @qgm_group.command("申诉列表")
+    @_with_log_context
+    async def g_appeals(self, event: AstrMessageEvent):
+        """管理员查看最近申诉。"""
+        if not self._is_admin(event):
+            return
+        await self._reply(event, appeal.list_text(self))
 
     @qgm_group.command("记录")
     @_with_log_context
