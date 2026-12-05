@@ -93,6 +93,8 @@ def _verdict_row(rec: dict) -> RecordRow:
             "match_by": rec.get("match_by") or "",
             "model": rec.get("model") or "",
             "usage": rec.get("usage") or {},
+            "appeal_status": rec.get("appeal_status") or "",
+            "appeal_result": rec.get("appeal_result") or "",
             "latency_ms": rec.get("latency_ms") or 0,
             "violation": bool(rec.get("violation")),
             "variant": rec.get("variant") or {},

@@ -501,6 +501,7 @@ async function loadRecords() {
         return esc(v.skipped_reason || (v.violation ? "未执行" : "-"));
       })()}</td>` +
       `<td>${v.from_cache ? "是" : "否"}</td>` +
+      `<td>${(() => { const ap = ({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[v.appeal_status]; return ap ? `<span class="tag" title="${esc(v.appeal_result || "")}">${ap}</span>` : "未申诉"; })()}</td>` +
       `<td style="white-space:nowrap"><button class="btn" data-fb="${v.id}">误判</button> ` +
       `<button class="btn" data-ok="${v.id}" title="判定正确，加入提示词正例">正确</button> ` +
       (v.executed && !v.revoked ? `<button class="btn" data-rv="${v.id}" title="撤销这条处罚并致歉">撤销</button> ` : "") +
@@ -749,7 +750,7 @@ async function exportVerdicts() {
     const cats = (detail && detail.cat_names) || CAT_LABELS;
     const head = ["时间（AstrBot 时区）", "群", "消息ID", "来源", "对象", "原文", "原文总长", "是否截断", "图片数",
       "维度", "类型", "是否违规", "严重度", "置信度", "理由", "命中规则",
-      "动作", "已执行", "试运行", "模型", "缓存命中", "人工标注", "标注备注"];
+      "动作", "已执行", "试运行", "模型", "缓存命中", "申诉", "人工标注", "标注备注"];
     const lines = [head.join(",")];
     items.forEach((v) => {
       lines.push([
@@ -760,6 +761,7 @@ async function exportVerdicts() {
         v.violation ? "是" : "否", v.severity, v.confidence, v.reason, v.rule_name,
         v.executed ? "已禁言" + fmtDur(v.ban_seconds) : (v.skipped_reason || (v.violation ? "未执行" : "-")),
         v.executed ? "是" : "否", v.dry_run ? "是" : "否", v.model, v.from_cache ? "是" : "否",
+        v.appeal_status ? `${({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[v.appeal_status] || v.appeal_status}${v.appeal_result ? "：" + v.appeal_result : ""}` : "未申诉",
         v.feedback === "false_positive" ? "误判" : (v.feedback === "true_positive" ? "正确" : ""),
         v.feedback_note || "",
       ].map(csvCell).join(","));
