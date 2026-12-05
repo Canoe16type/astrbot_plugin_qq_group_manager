@@ -5,7 +5,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.16.3-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.17.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
@@ -38,6 +38,8 @@
 | --- | --- |
 | **举报审核** | 成员引用消息发 `/群管 举报`，按关键词、变体、模型、群规判断并处置 |
 | **禁言 / 撤回 / 踢人** | 多时长禁言、解除、名单；引用撤回或按 ID 撤回；踢人成功失败留档 |
+| **处罚申诉** | AI 禁言/撤回消息带「申请复核」按钮，同一标准复核，误判撤销并排除前科 |
+| **群规模板** | 基础/严格广告/宽松闲聊三套模板，面板或命令预览后追加 |
 | **入群审批** | 入群申请推到群里，带「通过 / 拒绝」按钮，也可用 `/群管 审批` |
 | **成员档案** | 保存 `openid ↔ 昵称/备注`，统计入群/退群次数，退群通知带当天序号 |
 | **统一记录** | `/群管 记录` 查判定/禁言/撤回/踢人；普通成员可查自己的记录 |
@@ -175,6 +177,21 @@ flowchart TD
 - 踢人：单次最多 20 人，成功/失败留档
 - 撤回：引用消息或按消息 ID
 - 所有处罚生成记录 ID，可撤销
+
+### 处罚申诉
+
+- AI 禁言/撤回成功消息附「申请复核」按钮，被禁言成员也能点击
+- 复核复用同一模型、群规、阈值与上下文，不传“申诉从宽”提示
+- 未违规则撤销处罚并排除前科；维持则保留记录
+- 申诉状态写入判定记录、列表和 CSV
+- 同一判定只能申诉一次，按用户每日限次
+
+### 群规模板
+
+- 内置基础、严格广告、宽松闲聊三套模板
+- `/群管 群规 模板` 预览，`应用` 追加
+- 面板「群规提示词 → 套用模板」可视化追加
+- 不覆盖现有群规，不自动启用词库或正则
 
 ### 入群审批
 
