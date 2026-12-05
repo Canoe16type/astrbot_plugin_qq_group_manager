@@ -920,6 +920,20 @@ class QQGroupManager(Star):
             self.logger.debug(traceback.format_exc())
             return False
 
+    async def _cmd_button_test(self, event: AstrMessageEvent):
+        """临时：发送一个回调按钮，验证点击是否产生 interaction 事件。"""
+        if not self._is_admin(event):
+            return
+        btn = button_kit.make_button(
+            "qgm-test", "点我测试", "qgm:test:1", permission="everyone",
+            unsupport_tips="QQ 版本不支持按钮",
+        )
+        keyboard = button_kit.make_keyboard([[btn]])
+        await self._send_group_proactive(
+            event.get_group_id(), "按钮回调测试：请点击下面的按钮。",
+            event.get_platform_id(), keyboard=keyboard,
+        )
+
     async def _track_group_activity(self, event: AstrMessageEvent):
         """薄壳：见 qgm/features/status/service.py。"""
         return await status_service._track_group_activity(self, event)

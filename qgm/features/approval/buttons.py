@@ -16,6 +16,16 @@ async def _handle_button_interaction(host, event):
         if bi is None:
             return False
         data = str(getattr(bi, "data", "") or "")
+        if data.startswith("qgm:test:"):
+            host.logger.info(
+                f"[按钮测试] 收到 interaction group={str(event.get_group_id())[-6:]} "
+                f"sender={str(event.get_sender_id())[-6:]} data={data}"
+            )
+            await host._reply_button_result(
+                event, str(event.get_group_id()), event.get_platform_id(),
+                "按钮回调成功：这是对点击事件的直接响应。",
+            )
+            return True
         if not data.startswith(button_kit.CALLBACK_PREFIX):
             return False  # 其他插件/其他用途的按钮，不插手
 

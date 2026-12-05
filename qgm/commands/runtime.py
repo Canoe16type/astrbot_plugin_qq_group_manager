@@ -36,6 +36,11 @@ async def _handle_command(host, event, text, forced_cmd=None, skip=0):
             await host._cmd_rules(event, parts)
             return cmd
 
+        # 临时测试：验证按钮点击是否走 INTERACTION_CREATE，而不是填输入框
+        if cmd == "/按钮测试":
+            await host._cmd_button_test(event)
+            return cmd
+
         # /记录：普通成员可用「我的」，全量/汇总在命令内部再校验管理员
         if cmd == "/记录":
             if not host._target_group_allowed(event.get_group_id(), event.get_platform_id()):
