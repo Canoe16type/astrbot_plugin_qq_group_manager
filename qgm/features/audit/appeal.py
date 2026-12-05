@@ -9,6 +9,38 @@ from pathlib import Path
 from ...integrations import button_kit
 
 
+def _enabled(host) -> bool:
+    return bool(host._read_config_value(("appeal", "enable"), default=True,
+                                         legacy_keys=("appeal_enable",)))
+
+
+def _allow(host, action: str) -> bool:
+    key = "allow_mute" if action == "mute" else "allow_recall"
+    return bool(host._read_config_value(("appeal", key), default=True))
+
+
+def _msg_id(event) -> str:
+    try:
+        return str(getattr(getattr(event, "message_obj", None), "message_id", "") or "")
+    except Exception:
+        return ""
+
+
+async def _send_passive(host, event, text: str, msg_id: str = "") -> None:
+    """用按钮消息的 msg_id 发被动文本；拿不到就不发，绝不占主动额度。"""
+    msg_id = msg_id or _msg_id(event)
+    if not msg_id or event is None:
+        return
+    try:
+        api = host._api_for_group_or_default(
+            str(event.get_group_id() or ""), str(event.get_platform_id() or "")
+        )
+        if api is not None:
+            await api.send_group_message(str(event.get_group_id() or ""), text, msg_id=msg_id)
+    except Exception as e:  # noqa: silent-cleanup（被动回执失败不影响结果）
+        host.logger.debug(f"[申诉] 被动回执失败: {e}")
+
+
 def _path(host) -> Path:
     return Path(host._plugin_data_dir()) / "appeals.json"
 
@@ -31,7 +63,7 @@ def _save(host, data: dict) -> None:
 async def send_button(host, rec: dict, event=None) -> None:
     """用处罚消息的被动回复附带申诉按钮；没有 msg_id 就不发。"""
     action = str(rec.get("action") or "")
-    if action not in ("mute", "recall") or not rec.get("target"):
+    if not _enabled(host) or action not in ("mute", "recall") or not rec.get("target") or not _allow(host, action):
         return
     btn = button_kit.make_button(
         "qgm-appeal", "申请复核", f"qgm:appeal:{rec.get('id')}",
@@ -39,72 +71,75 @@ async def send_button(host, rec: dict, event=None) -> None:
     )
     kb = button_kit.make_keyboard([[btn]])
     try:
-        msg_id = str(getattr(getattr(event, "message_obj", None), "message_id", "") or "") if event is not None else ""
-        if not msg_id:
+        mid = _msg_id(event)
+        if not mid:
             return
-        pid = ""
-        try:
-            pid = str(event.get_platform_id() or "") if event is not None else ""
-        except Exception:
-            pid = ""
+        pid = str(event.get_platform_id() or "") if event is not None else ""
         api = host._api_for_group_or_default(str(rec.get("group") or ""), pid)
         if api is None:
             return
-        await api.send_group_message(
-            str(rec.get("group") or ""),
-            "如认为本次处罚有误，可点击「申请复核」；仅本人可提交，复核使用同一审核标准。",
-            msg_id=msg_id, keyboard=kb,
-        )
-    except Exception:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
-        pass
+        text = host._render("msg_appeal_prompt", record_id=rec.get("id"),
+                            username=rec.get("target_name") or "")
+        await api.send_group_message(str(rec.get("group") or ""), text, msg_id=mid, keyboard=kb)
+    except Exception as e:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
+        host.logger.debug(f"[申诉] 申诉按钮发送失败: {e}")
 
 
 async def handle_button(host, event, vid: int) -> bool:
     group = str(event.get_group_id() or "")
     sender = str(event.get_sender_id() or "")
     rec = host.mod.get_verdict(vid)
+    if not _enabled(host):
+        return True
     if not rec or str(rec.get("group") or "") != group:
-        await host._reply_button_result(event, group, event.get_platform_id(), "记录不存在或不属于本群。")
+        await _send_passive(host, event, "记录不存在或不属于本群。")
         return True
     if str(rec.get("target") or "") != sender:
-        await host._reply_button_result(event, group, event.get_platform_id(), "只能由被处罚本人申请复核。")
+        await _send_passive(host, event, host._render("msg_appeal_not_self"))
         return True
     if rec.get("revoked"):
-        await host._reply_button_result(event, group, event.get_platform_id(), "该处罚已撤销。")
+        await _send_passive(host, event, "该处罚已撤销。")
         return True
-    if str(rec.get("action") or "") not in ("mute", "recall"):
-        await host._reply_button_result(event, group, event.get_platform_id(), "该记录不支持复核。")
+    action = str(rec.get("action") or "")
+    if action not in ("mute", "recall") or not _allow(host, action):
+        await _send_passive(host, event, "该记录不支持复核。")
         return True
 
     data = _load(host)
     items = data.setdefault("items", [])
+    limit = int(host._read_config_value(("appeal", "max_per_day"), default=3))
+    today = int(time.time() // 86400)
+    used = sum(1 for x in items if x.get("sender") == sender and int(x.get("created_at") or 0) // 86400 == today)
+    if limit > 0 and used >= limit:
+        await _send_passive(host, event, host._render("msg_appeal_limit"))
+        return True
     if any(str(x.get("verdict_id")) == str(vid) and x.get("status") == "pending" for x in items):
-        await host._reply_button_result(event, group, event.get_platform_id(), "复核已在进行中。")
+        await _send_passive(host, event, host._render("msg_appeal_pending"))
         return True
     item = {"verdict_id": int(vid), "group": group, "sender": sender,
-            "status": "pending", "created_at": int(time.time())}
+            "status": "pending", "created_at": int(time.time()), "msg_id": _msg_id(event)}
     items.append(item)
     _save(host, data)
-    await host._reply_button_result(event, group, event.get_platform_id(), "已进入复核，请稍候。")
+    host.logger.info(f"[申诉][提交] group={group[-6:]} sender={sender[-6:]} verdict={vid}")
+    await _send_passive(host, event, host._render("msg_appeal_pending", record_id=vid))
 
     rep = {"text": str(rec.get("text") or ""), "sender": sender,
-           "sender_name": str(rec.get("target_name") or "")}
-    rep["unattributed"] = False
+           "sender_name": str(rec.get("target_name") or ""), "unattributed": False}
     review = host._mod_review_fast(group, rep, scene="申诉复核")
     if review is None:
         review = await host._mod_review_llm(event, group, rep, [], scene="申诉复核")
     if review is None:
-        item["status"] = "failed"
-        _save(host, data)
-        await host._reply_button_result(event, group, event.get_platform_id(), "复核暂不可用，请稍后再试。")
+        item["status"] = "failed"; _save(host, data)
+        host.logger.warning(f"[申诉][失败] verdict={vid} reason=review_unavailable")
+        await _send_passive(host, event, host._render("msg_appeal_failed"))
         return True
     if not review.get("violation"):
         await host._revoke_verdict(group, vid, operator="appeal", reason="申诉复核：未发现违规")
-        item["status"] = "accepted"
-        _save(host, data)
-        await host._reply_button_result(event, group, event.get_platform_id(), "复核完成：原处罚已撤销，不计入前科。")
+        item["status"] = "accepted"; _save(host, data)
+        host.logger.info(f"[申诉][接受] verdict={vid} action={action}")
+        await _send_passive(host, event, host._render("msg_appeal_accepted", record_id=vid))
     else:
-        item["status"] = "rejected"
-        _save(host, data)
-        await host._reply_button_result(event, group, event.get_platform_id(), "复核完成：维持原处罚。")
+        item["status"] = "rejected"; _save(host, data)
+        host.logger.info(f"[申诉][拒绝] verdict={vid} action={action}")
+        await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid))
     return True

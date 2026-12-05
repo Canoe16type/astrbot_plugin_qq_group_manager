@@ -506,6 +506,40 @@ AstrBot 平台设置里那个 id，例如 `qq_official_main:ABC123...`）；不�
 
 完整系统提示词不对外展示，避免被反向利用；复核走同一套审核代码，而不是单独的“宽松版提示词”。
 
+### 申诉设置
+
+| 配置 | 默认 | 说明 |
+| --- | --- | --- |
+| `appeal.enable` | 开 | 关闭后处罚消息不再附带申诉按钮 |
+| `appeal.allow_mute` | 开 | 是否允许禁言记录申诉 |
+| `appeal.allow_recall` | 开 | 是否允许撤回记录申诉 |
+| `appeal.max_per_day` | 3 | 每个用户每日最多申诉次数；0 表示不限 |
+
+踢人记录永远不支持申诉。
+
+### 申诉消息模板
+
+| 模板 key | 变量 | 用途 |
+| --- | --- | --- |
+| `msg_appeal_prompt` | `{record_id}` `{username}` | 处罚消息里的申诉按钮提示 |
+| `msg_appeal_pending` | `{record_id}` | 已受理，复核中 |
+| `msg_appeal_accepted` | `{record_id}` | 复核通过、处罚撤销 |
+| `msg_appeal_rejected` | `{record_id}` | 复核维持 |
+| `msg_appeal_failed` | 无 | 复核不可用 |
+| `msg_appeal_not_self` | 无 | 非本人点击 |
+| `msg_appeal_limit` | 无 | 当日次数上限 |
+
+### 申诉日志
+
+```text
+[申诉][提交] group=... sender=... verdict=...
+[申诉][接受] verdict=... action=mute|recall
+[申诉][拒绝] verdict=... action=mute|recall
+[申诉][失败] verdict=... reason=review_unavailable
+```
+
+按钮回执本身不额外发群消息：AstrBot 已完成 interaction ack，插件只记日志，避免消耗主动消息额度。申诉按钮和结果都通过原消息的 `msg_id` 被动回复。
+
 ### 管理登记（`/群管 管理登记`）
 
 管理登记解决的是“变体累计提醒要 @ 谁”的问题。
@@ -1573,6 +1607,7 @@ data/plugin_data/astrbot_plugin_qq_group_manager/backups/
 | admin | `admin_mode` / `admin_use_astrbot_admin` / `admin_use_qq_role` / `admin_openids` | 管理员判定模式、AstrBot 管理员、QQ 群角色、额外 OpenID |
 | moderation | `enable` / `moderation_provider_id` / `vision_provider_id` / `default_mute_seconds` / `common_ban` / `verdict_max_records` / `smart_tier_bump_at` / `smart_force_mute_priors` / `smart_max_multiplier` | 审核开关、文本/多模态模型、兜底时长、通用禁止项、判定上限、智能处罚分档 |
 | approval | `enable_approval` / `enable_join_request_notify` / `join_event_mode` / `poll_interval` / `poll_interval_fallback` / `notify_buttons` / `button_permission` / `button_max_requests` / `notify_auto_approved` / `report_enabled` / `report_time` / `report_group` | 审批、通知、事件/轮询、按钮权限、自动通过提示、定时日报 |
+| appeal | `enable` / `allow_mute` / `allow_recall` / `max_per_day` | 处罚申诉开关、允许动作、每日次数上限 |
 | recall | `enable_recall` / `recall_history_max_per_group` | 撤回开关、每群历史上限（0＝不限） |
 | lexicon | `upstream_url` / `upstream_mirror` / `upstream_force_mirror` / `upstream_category` / `upstream_auto_enable` | 内置词库上游、镜像、分类与自动启用 |
 | member_event | `enable_member_remove_notify` / `enable_member_add_welcome` / `member_remove_notify_mode` / `member_remove_try_fetch_name` / `auto_delete_on_leave` | 退群通知、入群欢迎、通知方式、昵称补取、离群自动删档 |

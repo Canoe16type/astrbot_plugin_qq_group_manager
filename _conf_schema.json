@@ -864,6 +864,48 @@
         "type": "string",
         "description": "入群/退群通知（含成员次数与当日序号）",
         "default": "👋 {username}（{short}）又离开了本群。\n\n- 这是第 {leave_count} 次退群\n- 今天第 {leave_today} 个退群成员{extra}"
+      },
+      "msg_appeal_prompt": {
+        "description": "申诉 · msg_appeal_prompt",
+        "type": "text",
+        "default": "如认为本次处罚有误，可点击「申请复核」；仅本人可提交，复核使用同一审核标准。",
+        "hint": "变量：{record_id} {username}"
+      },
+      "msg_appeal_pending": {
+        "description": "申诉 · msg_appeal_pending",
+        "type": "text",
+        "default": "已进入复核，请稍候。",
+        "hint": "变量：{record_id} {username}"
+      },
+      "msg_appeal_accepted": {
+        "description": "申诉 · msg_appeal_accepted",
+        "type": "text",
+        "default": "复核完成：原处罚已撤销，不计入前科。",
+        "hint": "变量：{record_id} {username}"
+      },
+      "msg_appeal_rejected": {
+        "description": "申诉 · msg_appeal_rejected",
+        "type": "text",
+        "default": "复核完成：维持原处罚。",
+        "hint": "变量：{record_id} {username}"
+      },
+      "msg_appeal_failed": {
+        "description": "申诉 · msg_appeal_failed",
+        "type": "text",
+        "default": "复核暂不可用，请稍后再试。",
+        "hint": "变量：{record_id} {username}"
+      },
+      "msg_appeal_not_self": {
+        "description": "申诉 · msg_appeal_not_self",
+        "type": "text",
+        "default": "只能由被处罚本人申请复核。",
+        "hint": "变量：{record_id} {username}"
+      },
+      "msg_appeal_limit": {
+        "description": "申诉 · 次数上限",
+        "type": "text",
+        "default": "今日申诉次数已达上限。",
+        "hint": "变量：无"
       }
     },
     "hint": "{变量} 会被替换为实际内容；留空则用默认文案"
@@ -910,5 +952,33 @@
       }
     },
     "hint": "排障时可临时调低级别；磁盘日志按「日志文件保留天数」自动清理，面板「清空」会连磁盘文件一起删"
+  },
+  "appeal": {
+    "description": "处罚申诉",
+    "type": "object",
+    "items": {
+      "enable": {
+        "description": "启用处罚申诉",
+        "type": "bool",
+        "default": true,
+        "hint": "处罚消息附带「申请复核」按钮；仅禁言/撤回支持。"
+      },
+      "allow_mute": {
+        "description": "允许申诉禁言",
+        "type": "bool",
+        "default": true
+      },
+      "allow_recall": {
+        "description": "允许申诉撤回",
+        "type": "bool",
+        "default": true
+      },
+      "max_per_day": {
+        "description": "每用户每日最多申诉次数",
+        "type": "int",
+        "default": 3,
+        "hint": "0 表示不限制。"
+      }
+    }
   }
 }
