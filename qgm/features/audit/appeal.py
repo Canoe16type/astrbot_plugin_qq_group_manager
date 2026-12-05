@@ -63,7 +63,17 @@ def _save(host, data: dict) -> None:
 async def send_button(host, rec: dict, event=None) -> None:
     """用处罚消息的被动回复附带申诉按钮；没有 msg_id 就不发。"""
     action = str(rec.get("action") or "")
-    if not _enabled(host) or action not in ("mute", "recall") or not rec.get("target") or not _allow(host, action):
+    if not _enabled(host):
+        host.logger.info("[申诉] 未发送按钮：appeal.enable=false")
+        return
+    if action not in ("mute", "recall"):
+        host.logger.info(f"[申诉] 未发送按钮：动作={action}，仅支持 mute/recall")
+        return
+    if not rec.get("target"):
+        host.logger.info(f"[申诉] 未发送按钮：记录未包含 target，verdict={rec.get('id')}")
+        return
+    if not _allow(host, action):
+        host.logger.info(f"[申诉] 未发送按钮：appeal.allow_{action}=false")
         return
     btn = button_kit.make_button(
         "qgm-appeal", "申请复核", f"qgm:appeal:{rec.get('id')}",
@@ -73,16 +83,18 @@ async def send_button(host, rec: dict, event=None) -> None:
     try:
         mid = _msg_id(event)
         if not mid:
+            host.logger.info(f"[申诉] 未发送按钮：事件没有 msg_id，verdict={rec.get('id')}")
             return
         pid = str(event.get_platform_id() or "") if event is not None else ""
         api = host._api_for_group_or_default(str(rec.get("group") or ""), pid)
         if api is None:
+            host.logger.info(f"[申诉] 未发送按钮：没有可用 API，verdict={rec.get('id')}")
             return
         text = host._render("msg_appeal_prompt", record_id=rec.get("id"),
                             username=rec.get("target_name") or "")
         await api.send_group_message(str(rec.get("group") or ""), text, msg_id=mid, keyboard=kb)
     except Exception as e:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
-        host.logger.debug(f"[申诉] 申诉按钮发送失败: {e}")
+        host.logger.warning(f"[申诉] 申诉按钮发送失败: {e}")
 
 
 async def handle_button(host, event, vid: int) -> bool:
