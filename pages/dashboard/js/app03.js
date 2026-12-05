@@ -910,6 +910,25 @@ async function saveRules() {
   }
 }
 
+/* ---------------- 群规模板 ---------------- */
+async function openRuleTemplates() {
+  let data;
+  try { data = await bridge.apiGet("mod/rules/templates"); }
+  catch (e) { return toast("读取群规模板失败：" + e.message, true); }
+  const items = (data && data.items) || [];
+  const body = items.map((t) => '<div class="card" style="margin:10px 0;padding:12px"><div class="section-line"><h4>' + esc(t.name) + '</h4></div><p class="desc">' + esc(t.desc || '') + '</p><div class="muted" style="font-size:11px;line-height:1.8">' + (t.rules || []).map((r) => '· ' + esc(r.name) + '｜' + esc(r.desc || '') + '｜' + Math.round((r.seconds || 0) / 60) + ' 分钟').join('<br>') + '</div><div style="margin-top:8px"><button class="btn btn-primary small" data-tpl="' + esc(t.name) + '">追加此模板</button></div></div>').join('');
+  const wrap = openOverlay("rule-templates", '<div class="overlay-head"><b>群规模板</b><button class="btn small" data-x="close">关闭</button></div><p class="desc">只追加到当前编辑列表，仍需点「保存本群群规」；不覆盖现有规则，不启用词库/正则。</p><div id="rule-tpl-list">' + body + '</div>');
+  wrap.querySelectorAll('[data-tpl]').forEach((btn) => {
+    btn.onclick = () => {
+      const t = items.find((x) => x.name === btn.dataset.tpl); if (!t) return;
+      if (!detail) return toast("先选择群", true);
+      detail.rules = detail.rules || []; const existing = new Set(detail.rules.map((r) => r.name)); let added = 0;
+      (t.rules || []).forEach((r) => { if (existing.has(r.name)) return; detail.rules.push({ name: r.name, desc: r.desc || '', category: "other", severity: "medium", seconds: r.seconds || 600, enabled: true }); existing.add(r.name); added++; });
+      renderRules(); wrap.remove(); toast(`已追加 ${added} 条，记得保存本群群规`);
+    };
+  });
+}
+
 /* ---------------- 群规导出 / 转移到其他群 ---------------- */
 function _ruleTypeLabel(cat) {
   const all = Object.assign({}, CAT_LABELS, (detail && detail.cat_names) || {});
@@ -1149,6 +1168,8 @@ async function initModeration() {
   $("btn-save-rules").onclick = saveRules;
   const _btnExport = $("btn-export-rules");
   if (_btnExport) _btnExport.onclick = exportRules;
+  const _btnTemplates = $("btn-rule-templates");
+  if (_btnTemplates) _btnTemplates.onclick = openRuleTemplates;
   const _btnTransfer = $("btn-transfer-rules");
   if (_btnTransfer) _btnTransfer.onclick = transferRules;
   $("btn-save-settings").onclick = saveSettings;
