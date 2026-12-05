@@ -109,15 +109,16 @@ async def handle_button(host, event, vid: int) -> bool:
     if not rec or str(rec.get("group") or "") != group:
         await _send_passive(host, event, "记录不存在或不属于本群。")
         return True
+    reply_id = str(rec.get("msg_id") or "")
     if str(rec.get("target") or "") != sender:
-        await _send_passive(host, event, host._render("msg_appeal_not_self"))
+        await _send_passive(host, event, host._render("msg_appeal_not_self"), reply_id)
         return True
     if rec.get("revoked"):
-        await _send_passive(host, event, "该处罚已撤销。")
+        await _send_passive(host, event, "该处罚已撤销。", reply_id)
         return True
     action = str(rec.get("action") or "")
     if action not in ("mute", "recall") or not _allow(host, action):
-        await _send_passive(host, event, "该记录不支持复核。")
+        await _send_passive(host, event, "该记录不支持复核。", reply_id)
         return True
 
     data = _load(host)
@@ -126,18 +127,18 @@ async def handle_button(host, event, vid: int) -> bool:
     today = int(time.time() // 86400)
     used = sum(1 for x in items if x.get("sender") == sender and int(x.get("created_at") or 0) // 86400 == today)
     if limit > 0 and used >= limit:
-        await _send_passive(host, event, host._render("msg_appeal_limit"))
+        await _send_passive(host, event, host._render("msg_appeal_limit"), reply_id)
         return True
     if any(str(x.get("verdict_id")) == str(vid) and x.get("status") == "pending" for x in items):
-        await _send_passive(host, event, host._render("msg_appeal_pending"))
+        await _send_passive(host, event, host._render("msg_appeal_pending"), reply_id)
         return True
     item = {"verdict_id": int(vid), "group": group, "sender": sender,
-            "status": "pending", "created_at": int(time.time()), "msg_id": _msg_id(event)}
+            "status": "pending", "created_at": int(time.time()), "msg_id": reply_id or _msg_id(event)}
     items.append(item)
     _save(host, data)
     host.mod.update_verdict(vid, appeal_status="pending", appeal_at=int(time.time()))
     host.logger.info(f"[申诉][提交] group={group[-6:]} sender={sender[-6:]} verdict={vid}")
-    await _send_passive(host, event, host._render("msg_appeal_pending", record_id=vid))
+    await _send_passive(host, event, host._render("msg_appeal_pending", record_id=vid), reply_id)
 
     rep = {"text": str(rec.get("text") or ""), "sender": sender,
            "sender_name": str(rec.get("target_name") or ""), "unattributed": False}
@@ -150,19 +151,19 @@ async def handle_button(host, event, vid: int) -> bool:
         item["status"] = "failed"; _save(host, data)
         host.mod.update_verdict(vid, appeal_status="failed", appeal_result="复核不可用")
         host.logger.warning(f"[申诉][失败] verdict={vid} reason=review_unavailable")
-        await _send_passive(host, event, host._render("msg_appeal_failed"))
+        await _send_passive(host, event, host._render("msg_appeal_failed"), reply_id)
         return True
     if not review.get("violation"):
         await host._revoke_verdict(group, vid, operator="appeal", reason="申诉复核：未发现违规")
         item["status"] = "accepted"; _save(host, data)
         host.mod.update_verdict(vid, appeal_status="accepted", appeal_result="复核未发现违规")
         host.logger.info(f"[申诉][接受] verdict={vid} action={action}")
-        await _send_passive(host, event, host._render("msg_appeal_accepted", record_id=vid))
+        await _send_passive(host, event, host._render("msg_appeal_accepted", record_id=vid), reply_id)
     else:
         item["status"] = "rejected"; _save(host, data)
         host.mod.update_verdict(vid, appeal_status="rejected", appeal_result=str(review.get("reason") or "维持原处罚"))
         host.logger.info(f"[申诉][拒绝] verdict={vid} action={action}")
-        await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid))
+        await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid), reply_id)
     return True
 
 
