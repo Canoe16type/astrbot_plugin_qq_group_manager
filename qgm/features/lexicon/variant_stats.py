@@ -59,12 +59,25 @@ def bump(host, group: str, channel: str, key: str) -> None:
         return
 
 
+def _resolve_group(groups: dict, group: str) -> str:
+    """面板可能传短群号，存储里通常是完整 openid；按后缀兼容。"""
+    target = str(group or "")
+    if not target:
+        return ""
+    if target in groups:
+        return target
+    for key in groups:
+        if str(key).endswith(target) or target.endswith(str(key)):
+            return str(key)
+    return target
+
+
 def clear(host, group: str = "") -> None:
     """清空指定群或全部群的变体统计；清空判定记录时同步调用。"""
     try:
         data = _load(host)
         if group:
-            data["groups"].pop(str(group), None)
+            data["groups"].pop(_resolve_group(data["groups"], group), None)
         else:
             data["groups"] = {}
         storage.write_json_atomic(str(_path(host)), data)
@@ -76,7 +89,7 @@ def summary(host, group: str = "") -> dict:
     data = _load(host)
     groups = data.get("groups") or {}
     if group:
-        g = groups.get(str(group)) or {}
+        g = groups.get(_resolve_group(groups, group)) or {}
         rows = g.get("channels") or {}
     else:
         agg = {"scans": 0, "hits": 0, "shadow": 0, "recall": 0, "recall_failed": 0, "channels": {}}

@@ -544,8 +544,10 @@ async function loadTodo() {
         `<td>${esc(it.created_at_text || ts2str(it.created_at))}</td>` +
         `<td><span class="tag ${String(it.kind || "").startsWith("variant") ? "hit" : ""}">${esc(TODO_KIND_LABEL[it.kind] || it.kind)}</span></td>` +
         `<td>${esc((it.target_name || it.target || "-").slice(0, 12))}</td>` +
-        `<td title="${esc(it.text || "")}">${esc((it.text || "").slice(0, 18))}` +
-        (vkind ? `<span class="hint"> · ${esc(vkind)}${it.variant_recalled ? " · 已撤回" : ""}</span>` : "") + strikeTxt + `</td>` +
+        `<td title="${esc(it.text || "")}"><div>${esc((it.text || "").slice(0, 36)) || "<span class=\"hint\">无原文</span>"}</div>` +
+        `<div class="hint">${esc(CAT_LABELS[it.category] || it.category || "未分类")}` +
+        (it.reason ? ` · ${esc(String(it.reason).slice(0, 48))}` : "") +
+        (vkind ? ` · ${esc(vkind)}${it.variant_recalled ? " · 已撤回" : ""}` : "") + `</div>` + strikeTxt + `</td>` +
         `<td>${esc(it.suggest_text || "-")}</td>` +
         `<td style="white-space:nowrap">` +
         `<button class="btn small" data-td-act="recall">撤回</button> ` +
