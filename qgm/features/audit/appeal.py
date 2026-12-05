@@ -92,7 +92,10 @@ async def send_button(host, rec: dict, event=None) -> None:
             return
         text = host._render("msg_appeal_prompt", record_id=rec.get("id"),
                             username=rec.get("target_name") or "")
-        await api.send_group_message(str(rec.get("group") or ""), text, msg_id=mid, keyboard=kb)
+        # 文本 msg_type=0 会显示正文但忽略 keyboard；按钮必须走 markdown 通道
+        await api.send_group_message(
+            str(rec.get("group") or ""), text, msg_id=mid, markdown=True, keyboard=kb
+        )
     except Exception as e:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
         host.logger.warning(f"[申诉] 申诉按钮发送失败: {e}")
 
