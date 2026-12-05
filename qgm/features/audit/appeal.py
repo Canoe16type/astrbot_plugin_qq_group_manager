@@ -28,8 +28,8 @@ def _save(host, data: dict) -> None:
     tmp.replace(p)
 
 
-async def send_button(host, rec: dict) -> None:
-    """在处罚成功消息后补一条带申诉按钮的提示。"""
+async def send_button(host, rec: dict, event=None) -> None:
+    """用处罚消息的被动回复附带申诉按钮；没有 msg_id 就不发。"""
     action = str(rec.get("action") or "")
     if action not in ("mute", "recall") or not rec.get("target"):
         return
@@ -39,12 +39,23 @@ async def send_button(host, rec: dict) -> None:
     )
     kb = button_kit.make_keyboard([[btn]])
     try:
-        await host._send_group_proactive(
+        msg_id = str(getattr(getattr(event, "message_obj", None), "message_id", "") or "") if event is not None else ""
+        if not msg_id:
+            return
+        pid = ""
+        try:
+            pid = str(event.get_platform_id() or "") if event is not None else ""
+        except Exception:
+            pid = ""
+        api = host._api_for_group_or_default(str(rec.get("group") or ""), pid)
+        if api is None:
+            return
+        await api.send_group_message(
             str(rec.get("group") or ""),
             "如认为本次处罚有误，可点击「申请复核」；仅本人可提交，复核使用同一审核标准。",
-            host._group_bot(str(rec.get("group") or "")), keyboard=kb,
+            msg_id=msg_id, keyboard=kb,
         )
-    except Exception:  # noqa: silent-cleanup（按钮失败不影响处罚）
+    except Exception:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
         pass
 
 

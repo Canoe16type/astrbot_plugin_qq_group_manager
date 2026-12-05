@@ -180,7 +180,7 @@ async def report_violation(host, event, parts):
             "latency_ms": int(verdict.get("latency_ms") or 0),
         })
         if result.get("executed") and not result.get("dry_run"):
-            await appeal.send_button(host, rec)
+            await appeal.send_button(host, rec, event)
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
             f"[审核] 已记录 动作={rec.get('action')} 违规={rec.get('violation')} "

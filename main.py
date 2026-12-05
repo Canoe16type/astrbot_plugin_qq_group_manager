@@ -1777,18 +1777,17 @@ class QQGroupManager(Star):
         self, event: Optional[AstrMessageEvent], group_openid: str,
         platform_id: str, text: str,
     ) -> None:
-        """按钮操作的回执：优先 passive（event_id=互动事件 id），再退主动消息/普通回复。"""
+        """按钮回执：只记录，不占用主动消息额度。
+
+        AstrBot 在分发 ButtonInteraction 前已经调用 QQ interaction ack；
+        interaction_id 不是消息 event_id，无法再发免费 passive 文本。
+        自定义回执若发主动消息会消耗官机额度，因此这里只写日志。
+        """
         content = str(text or "").strip()
-        if not content:
-            return
-        api = self._api_for_group_or_default(group_openid, platform_id or "") if group_openid else None
-        # interaction_id 不是消息事件 event_id，不能用于被动消息回执（QQ 会返回 40034025）。
-        # 按钮回执直接走主动消息，失败再走普通回复。
-        if api is not None and group_openid:
-            if await self._send_group_proactive(group_openid, text, platform_id or ""):
-                return
-        if event is not None:
-            await self._reply(event, text)
+        if content:
+            self.logger.debug(
+                f"[按钮] 回执（仅日志，不发送）group={str(group_openid)[-6:]} text={content[:120]}"
+            )
 
     async def _handle_button_interaction(self, event):
         """薄壳：见 qgm/features/approval/buttons.py。"""
