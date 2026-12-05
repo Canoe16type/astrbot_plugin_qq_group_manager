@@ -709,6 +709,7 @@ function showVerdictDetail(v) {
       : "-"],
     ["撤销", v.revoked ? `已于 ${ts2str(v.revoked.at)} 由 ${v.revoked.by_name || v.revoked.by || "-"} 撤销`
       + `（${v.revoked.reason || "未填理由"}）` + (v.revoked.unmute_needed ? (v.revoked.unmute_ok ? "，禁言已解除" : "，解禁失败") : "") : "-"],
+    ["申诉", v.appeal_status ? `${({pending:"复核中",accepted:"复核通过·已撤销",rejected:"复核维持",failed:"复核不可用"})[v.appeal_status] || v.appeal_status}${v.appeal_result ? "：" + v.appeal_result : ""}` : "未申诉"],
   ];
   const wrap = document.createElement("div");
   wrap.id = "vd-modal";

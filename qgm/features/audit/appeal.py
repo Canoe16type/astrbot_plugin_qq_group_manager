@@ -120,6 +120,7 @@ async def handle_button(host, event, vid: int) -> bool:
             "status": "pending", "created_at": int(time.time()), "msg_id": _msg_id(event)}
     items.append(item)
     _save(host, data)
+    host.mod.update_verdict(vid, appeal_status="pending", appeal_at=int(time.time()))
     host.logger.info(f"[申诉][提交] group={group[-6:]} sender={sender[-6:]} verdict={vid}")
     await _send_passive(host, event, host._render("msg_appeal_pending", record_id=vid))
 
@@ -130,16 +131,19 @@ async def handle_button(host, event, vid: int) -> bool:
         review = await host._mod_review_llm(event, group, rep, [], scene="申诉复核")
     if review is None:
         item["status"] = "failed"; _save(host, data)
+        host.mod.update_verdict(vid, appeal_status="failed", appeal_result="复核不可用")
         host.logger.warning(f"[申诉][失败] verdict={vid} reason=review_unavailable")
         await _send_passive(host, event, host._render("msg_appeal_failed"))
         return True
     if not review.get("violation"):
         await host._revoke_verdict(group, vid, operator="appeal", reason="申诉复核：未发现违规")
         item["status"] = "accepted"; _save(host, data)
+        host.mod.update_verdict(vid, appeal_status="accepted", appeal_result="复核未发现违规")
         host.logger.info(f"[申诉][接受] verdict={vid} action={action}")
         await _send_passive(host, event, host._render("msg_appeal_accepted", record_id=vid))
     else:
         item["status"] = "rejected"; _save(host, data)
+        host.mod.update_verdict(vid, appeal_status="rejected", appeal_result=str(review.get("reason") or "维持原处罚"))
         host.logger.info(f"[申诉][拒绝] verdict={vid} action={action}")
         await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid))
     return True

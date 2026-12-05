@@ -993,6 +993,10 @@ document.addEventListener('keydown',e=>{
         lines.push(["变体", `通道 ${ch} / 模式 ${mode} / 命中 ${vd.count || 0}`]);
       }
       if (it.detail && it.detail.variant_note) lines.push(["变体说明", it.detail.variant_note]);
+      if (it.detail && it.detail.appeal_status) {
+        const ap = ({pending:"复核中",accepted:"复核通过·已撤销",rejected:"复核维持",failed:"复核不可用"})[it.detail.appeal_status] || it.detail.appeal_status;
+        lines.push(["申诉", ap + (it.detail.appeal_result ? "：" + it.detail.appeal_result : "")]);
+      }
       if (it.kind === "verdict" && !(it.detail && it.detail.usage && it.detail.usage.total)) {
         lines.push(["Token", "无数据（旧记录，或模型未返回 usage）"]);
       }
