@@ -4,7 +4,7 @@ function renderLexStats() {
     ["启用词库", `${s.enabled_count || 0} / ${s.lexicon_count || 0}`],
     ["生效词条", lexNum(s.pattern_count)],
     ["其中字面量", lexNum(s.literal_count)],
-    ["其中正则", lexNum(s.regex_count)],
+    ["启用正则", lexNum(s.regex_count)],
     ["自定义词库", s.custom_count || 0],
     ["白名单", s.allow_count || 0],
     ["解析告警", (s.error_count || 0) + (s.warning_count || 0)],
