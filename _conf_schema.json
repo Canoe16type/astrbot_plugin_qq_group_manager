@@ -866,37 +866,37 @@
         "default": "👋 {username}（{short}）又离开了本群。\n\n- 这是第 {leave_count} 次退群\n- 今天第 {leave_today} 个退群成员{extra}"
       },
       "msg_appeal_prompt": {
-        "description": "申诉 · msg_appeal_prompt",
+        "description": "申诉 · 处罚消息提示",
         "type": "text",
         "default": "如认为本次处罚有误，可点击「申请复核」；仅本人可提交，复核使用同一审核标准。",
         "hint": "变量：{record_id} {username}"
       },
       "msg_appeal_pending": {
-        "description": "申诉 · msg_appeal_pending",
+        "description": "申诉 · 已受理",
         "type": "text",
         "default": "已进入复核，请稍候。",
         "hint": "变量：{record_id} {username}"
       },
       "msg_appeal_accepted": {
-        "description": "申诉 · msg_appeal_accepted",
+        "description": "申诉 · 复核通过",
         "type": "text",
         "default": "复核完成：原处罚已撤销，不计入前科。",
         "hint": "变量：{record_id} {username}"
       },
       "msg_appeal_rejected": {
-        "description": "申诉 · msg_appeal_rejected",
+        "description": "申诉 · 复核维持",
         "type": "text",
         "default": "复核完成：维持原处罚。",
         "hint": "变量：{record_id} {username}"
       },
       "msg_appeal_failed": {
-        "description": "申诉 · msg_appeal_failed",
+        "description": "申诉 · 复核不可用",
         "type": "text",
         "default": "复核暂不可用，请稍后再试。",
         "hint": "变量：{record_id} {username}"
       },
       "msg_appeal_not_self": {
-        "description": "申诉 · msg_appeal_not_self",
+        "description": "申诉 · 非本人点击",
         "type": "text",
         "default": "只能由被处罚本人申请复核。",
         "hint": "变量：{record_id} {username}"
