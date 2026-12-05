@@ -219,10 +219,10 @@ class ButtonInteractionTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(consumed)
         self.assertEqual(api.calls[0]["op"], "approve")
         self.assertEqual(p._pending[GROUP], [])          # 缓存已清理
-        # 回执走被动消息（event_id 非空），不吃主动消息频控
-        sends = [c for c in api.calls if c["op"] == "send"]
-        self.assertEqual(len(sends), 1)
-        self.assertTrue(sends[0]["event_id"])
+        # 回执走主动消息：interaction_id 不是 event_id，不能用于被动回执
+        self.assertEqual(len(p.sent), 1)
+        self.assertIn("已通过", p.sent[0]["text"])
+        self.assertFalse([c for c in api.calls if c["op"] == "send" and c.get("event_id")])
 
     async def test_duplicate_click_idempotent(self):
         api = _Api()
@@ -240,7 +240,7 @@ class ButtonInteractionTest(unittest.IsolatedAsyncioTestCase):
         data = _bk.encode_join_action(_bk.OP_APPROVE, MEMBER, APPLY_AT)
         await self._click(p, api, data)
         self.assertFalse([c for c in api.calls if c["op"] == "approve"])
-        self.assertIn("已处理或已失效", str(api.calls[-1]["content"]))
+        self.assertIn("已处理或已失效", str(p.sent[-1]["text"]))
 
     async def test_tampered_data(self):
         api = _Api()
@@ -283,8 +283,7 @@ class ButtonInteractionTest(unittest.IsolatedAsyncioTestCase):
         data = _bk.encode_join_action(_bk.OP_DECLINE, MEMBER, APPLY_AT)
         await self._click(p, api, data)
         self.assertTrue(p._interaction_last_result.startswith("失败"))
-        sends = [c for c in api.calls if c["op"] == "send"]
-        self.assertIn("失败", sends[-1]["content"])
+        self.assertIn("失败", p.sent[-1]["text"])
 
     async def test_same_decision_for_command_and_button(self):
         """指令与按钮必须走同一份实现：都调接口、都删缓存、都清去重键。"""
@@ -460,18 +459,15 @@ class WelcomeAfterApproveTest(unittest.IsolatedAsyncioTestCase):
                               "templates": {"msg_welcome_after_approve": "🎉 欢迎 {username} 加入本群！"}})
 
         async def _proactive_fail(group_openid, text, platform_id, at_openid="", keyboard=None):
-            p.sent.append({"group": group_openid, "text": str(text), "keyboard": keyboard})
             return False
 
         p._send_group_proactive = _proactive_fail
         self.assertTrue(await self._click_approve(p, api))
         self.assertEqual(api.calls[0]["op"], "approve")
-        sends = [c for c in api.calls if c["op"] == "send"]
-        self.assertEqual(len(sends), 1)
-        self.assertTrue(sends[0]["event_id"], "回执必须走 passive（event_id=互动事件 id）")
-        self.assertIn("已通过", sends[0]["content"])
-        self.assertIn("欢迎", sends[0]["content"], "主动推送失败时欢迎语应合并进回执")
-        self.assertEqual(p.replies, [], "按钮路径不能退回 event.send()——那条路没有 msg_id")
+        self.assertEqual(p.sent, [])
+        self.assertEqual(len(p.replies), 1)
+        self.assertIn("已通过", p.replies[0])
+        self.assertIn("欢迎", p.replies[0], "主动推送失败时欢迎语应合并进回执")
         self.assertIn(f"{GROUP}:{MEMBER}", p._join_welcomed, "合并发送后同样要记入欢迎去重表")
 
     async def test_welcome_uses_proactive_when_available(self):
@@ -479,17 +475,14 @@ class WelcomeAfterApproveTest(unittest.IsolatedAsyncioTestCase):
         p = make_plugin(api=api, pending=[_req()], config={"basic": {"enable_welcome": True},
                               "templates": {"msg_welcome_after_approve": "🎉 欢迎 {username} 加入本群！"}})
         self.assertTrue(await self._click_approve(p, api))
-        self.assertEqual(len(p.sent), 1)
-        self.assertIn("欢迎", p.sent[0]["text"])
-        sends = [c for c in api.calls if c["op"] == "send"]
-        self.assertEqual(len(sends), 1)
-        self.assertNotIn("欢迎", sends[0]["content"], "主动推送成功时不该再塞进回执")
+        self.assertTrue(any("欢迎" in x["text"] for x in p.sent))
+        self.assertTrue(any("已通过" in x["text"] for x in p.sent))
+        self.assertFalse([c for c in api.calls if c["op"] == "send" and c.get("event_id")])
 
     async def test_welcome_disabled_sends_receipt_only(self):
         api = _Api()
         p = make_plugin(api=api, pending=[_req()], config={"basic": {"enable_welcome": False}})
         self.assertTrue(await self._click_approve(p, api))
-        self.assertEqual(p.sent, [])
-        sends = [c for c in api.calls if c["op"] == "send"]
-        self.assertEqual(len(sends), 1)
-        self.assertNotIn("欢迎", sends[0]["content"])
+        self.assertEqual(len(p.sent), 1)
+        self.assertIn("已通过", p.sent[0]["text"])
+        self.assertNotIn("欢迎", p.sent[0]["text"])

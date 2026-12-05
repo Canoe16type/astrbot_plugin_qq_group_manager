@@ -57,6 +57,15 @@ async def report_violation(host, event, parts):
             f"本次只判定不处罚: text_len={len(rep.get('text') or '')} images={len(rep.get('images') or [])}"
         )
     mid = str(rep.get("id") or "")
+    if mid:
+        find_verdict = getattr(host.mod, "find_verdict_by_msg", None)
+        existing = find_verdict(g, mid) if callable(find_verdict) else None
+        if existing:
+            await host._reply(
+                event,
+                f"该消息已处理过（记录 #{existing.get('id')}），不会重复累计前科。",
+            )
+            return
     if mid and mid in host._mod_pending:
         return  # 同一条消息正在审核，忽略重复举报
     if mid:

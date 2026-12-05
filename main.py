@@ -1781,17 +1781,9 @@ class QQGroupManager(Star):
         content = str(text or "").strip()
         if not content:
             return
-        bi = self._button_interaction_of(event) if event is not None else None
-        iid = str(getattr(bi, "interaction_id", "") or "") if bi is not None else ""
         api = self._api_for_group_or_default(group_openid, platform_id or "") if group_openid else None
-        if api is not None and iid:
-            try:
-                await api.send_group_message(group_openid, content, event_id=iid)
-                return
-            except QQApiError as e:
-                self.logger.warning(
-                    f"[按钮] 被动回执失败（event_id={iid[:8]}…），改用普通回复: {e}"
-                )
+        # interaction_id 不是消息事件 event_id，不能用于被动消息回执（QQ 会返回 40034025）。
+        # 按钮回执直接走主动消息，失败再走普通回复。
         if api is not None and group_openid:
             if await self._send_group_proactive(group_openid, text, platform_id or ""):
                 return
