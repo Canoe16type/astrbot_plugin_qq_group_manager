@@ -920,20 +920,6 @@ class QQGroupManager(Star):
             self.logger.debug(traceback.format_exc())
             return False
 
-    async def _cmd_button_test(self, event: AstrMessageEvent):
-        """临时：发送一个回调按钮，验证点击是否产生 interaction 事件。"""
-        if not self._is_admin(event):
-            return
-        btn = button_kit.make_button(
-            "qgm-test", "点我测试", "qgm:test:1", permission="everyone",
-            unsupport_tips="QQ 版本不支持按钮",
-        )
-        keyboard = button_kit.make_keyboard([[btn]])
-        await self._send_group_proactive(
-            event.get_group_id(), "按钮回调测试：请点击下面的按钮。",
-            event.get_platform_id(), keyboard=keyboard,
-        )
-
     async def _track_group_activity(self, event: AstrMessageEvent):
         """薄壳：见 qgm/features/status/service.py。"""
         return await status_service._track_group_activity(self, event)
@@ -1189,12 +1175,6 @@ class QQGroupManager(Star):
     async def g_records(self, event: AstrMessageEvent):
         """插件处理记录（全量 / 我的 / 详情 / 汇总）"""
         await self._run_command(event, forced_cmd="/记录", skip=1)
-
-    @qgm_group.command("按钮测试")
-    @_with_log_context
-    async def g_button_test(self, event: AstrMessageEvent):
-        """临时：验证按钮回调是否为 interaction 事件。"""
-        await self._cmd_button_test(event)
 
     async def _cmd_records(self, event: AstrMessageEvent, parts: list[str]):
         from .qgm.features.records import commands as records_commands

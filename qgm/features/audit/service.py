@@ -8,6 +8,7 @@ from __future__ import annotations
 from . import actions as audit_actions
 from . import basis as audit_basis
 from . import categories
+from . import appeal
 from . import detectors as audit_detectors
 
 try:
@@ -169,6 +170,8 @@ async def report_violation(host, event, parts):
             "usage": verdict.get("usage") or {},
             "latency_ms": int(verdict.get("latency_ms") or 0),
         })
+        if result.get("executed") and not result.get("dry_run"):
+            await appeal.send_button(host, rec)
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
             f"[审核] 已记录 动作={rec.get('action')} 违规={rec.get('violation')} "
