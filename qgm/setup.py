@@ -108,7 +108,9 @@ def init_plugin(host, context, config=None):
         # 关键词词库：内置的是公开开源词库（lexicons/SOURCES.md 有来源与协议），
         # 页面可上传自己的词库、勾选启用、加白名单；词库只做关键词维度，不单独调模型。
         host.lexicons = lexicon_lib.LexiconManager(
-            host._plugin_data_dir(), plugin_dir=str(plugin_root()), logger=host.logger
+            host._plugin_data_dir(), plugin_dir=str(plugin_root()), logger=host.logger,
+            regex_enabled=bool(host._read_config_value(("lexicon", "enable_regex"), default=True,
+                                                        legacy_keys=("enable_regex",))),
         )
         host.logger.info(
             "[词库] 内置词库仅 2 个（广告引流 / 辱骂攻击，来自公开开源词表，见 lexicons/SOURCES.md），"
