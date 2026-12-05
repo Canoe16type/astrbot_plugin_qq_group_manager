@@ -3,6 +3,8 @@
 > **QQ 官方机器人专用群管插件：举报审核 + Web 管理面板。**  
 > 把群规、举报、处罚、入群审批、成员档案和操作记录收进一个插件、一套记录、一个面板。
 
+> **时效提醒**：QQ 官方接口、按钮交互和被动消息额度以 QQ 官方文档为准；插件文档按发布日整理，可能滞后于平台变更。
+
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![version](https://img.shields.io/badge/version-1.17.0-blue.svg)](CHANGELOG.md)
