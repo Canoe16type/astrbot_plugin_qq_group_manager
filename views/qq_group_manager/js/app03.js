@@ -917,7 +917,7 @@ async function openRuleTemplates() {
   catch (e) { return toast("读取群规模板失败：" + e.message, true); }
   const items = (data && data.items) || [];
   const body = items.map((t) => '<article class="rule-tpl-card"><div class="rule-tpl-head"><span class="rule-tpl-name">' + esc(t.name) + '</span><span class="rule-tpl-count">' + (t.rules || []).length + ' 条</span></div><p class="rule-tpl-desc">' + esc(t.desc || '') + '</p><div class="rule-tpl-rules">' + (t.rules || []).map((r) => '<div class="rule-tpl-rule"><b>' + esc(r.name) + '</b><span>' + esc(r.desc || '') + '</span><em>' + Math.round((r.seconds || 0) / 60) + ' 分钟</em></div>').join('') + '</div><button class="rule-tpl-btn" data-tpl="' + esc(t.name) + '">追加到当前群规</button></article>').join('');
-  const wrap = openOverlay("rule-templates", '<div class="overlay-head"><b>套用群规模板</b><button class="btn small" data-x="close">关闭</button></div><p class="rule-tpl-lead">选择一套模板追加到当前编辑列表；仍需点「保存本群群规」才生效。不覆盖现有规则，不启用词库或正则。</p><div class="rule-tpl-grid">' + body + '</div>');
+  const wrap = openOverlay("rule-templates", '<div class="overlay-head"><b>套用群规模板</b></div><p class="rule-tpl-lead">选择一套模板追加到当前编辑列表；仍需点「保存本群群规」才生效。不覆盖现有规则，不启用词库或正则。</p><div class="rule-tpl-grid">' + body + '</div><div class="rule-tpl-foot"><button class="btn" data-x="close">关闭</button></div>');
   wrap.querySelectorAll('[data-tpl]').forEach((btn) => {
     btn.onclick = () => {
       const t = items.find((x) => x.name === btn.dataset.tpl); if (!t) return;

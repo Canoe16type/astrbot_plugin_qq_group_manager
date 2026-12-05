@@ -494,59 +494,6 @@ AstrBot 平台设置里那个 id，例如 `qq_official_main:ABC123...`）；不�
 
 ---
 
-## 处罚申诉与复核
-
-处罚成功后，插件会补发一条带「申请复核」按钮的消息。
-
-- 仅被处罚本人可点击；其它成员点击会被拒绝
-- 只支持 AI 禁言/撤回；警告、手动禁言、手动撤回不附申诉按钮
-- 踢人已离群，不支持
-- 被禁言用户仍可点击按钮（已实测）
-- 管理员可用 `/群管 申诉列表` 查看最近申诉
-- `appeals.json` 已纳入备份；verdict 会保存审核上下文，复核复用
-- 同一条判定只能有一条 pending 复核
-- 复核使用和审核完全相同的模型、群规、阈值、证据校验；不会传入“这是申诉”的从宽暗示
-- 复核认为未违规 → 撤销原处罚，并从`前科统计`中排除
-- 复核维持 → 保留原处罚，回执拒绝结果
-- 判定详情、记录详情、判定列表、记录列表和 CSV 都会显示「申诉」状态与复核结果
-- 原记录不会物理删除，保留 `revoked` 审计状态
-
-完整系统提示词不对外展示，避免被反向利用；复核走同一套审核代码，而不是单独的“宽松版提示词”。
-
-### 申诉设置
-
-| 配置 | 默认 | 说明 |
-| --- | --- | --- |
-| `appeal.enable` | 开 | 关闭后处罚消息不再附带申诉按钮 |
-| `appeal.allow_mute` | 开 | 是否允许禁言记录申诉 |
-| `appeal.allow_recall` | 开 | 是否允许撤回记录申诉 |
-| `appeal.max_per_day` | 3 | 每个用户每日最多申诉次数；0 表示不限 |
-
-踢人记录永远不支持申诉。
-
-### 申诉消息模板
-
-| 模板 key | 变量 | 用途 |
-| --- | --- | --- |
-| `msg_appeal_prompt` | `{record_id}` `{username}` | 处罚消息里的申诉按钮提示 |
-| `msg_appeal_pending` | `{record_id}` | 已受理，复核中 |
-| `msg_appeal_accepted` | `{record_id}` | 复核通过、处罚撤销 |
-| `msg_appeal_rejected` | `{record_id}` | 复核维持 |
-| `msg_appeal_failed` | 无 | 复核不可用 |
-| `msg_appeal_not_self` | 无 | 非本人点击 |
-| `msg_appeal_limit` | 无 | 当日次数上限 |
-
-### 申诉日志
-
-```text
-[申诉][提交] group=... sender=... verdict=...
-[申诉][接受] verdict=... action=mute|recall
-[申诉][拒绝] verdict=... action=mute|recall
-[申诉][失败] verdict=... reason=review_unavailable
-```
-
-按钮回执本身不额外发群消息：AstrBot 已完成 interaction ack，插件只记日志，避免消耗主动消息额度。申诉按钮和结果都通过原消息的 `msg_id` 被动回复。
-
 ### 管理登记（`/群管 管理登记`）
 
 管理登记解决的是“变体累计提醒要 @ 谁”的问题。
@@ -992,6 +939,59 @@ QQ 官方群消息拿不到稳定角色字段，插件无法可靠知道谁在�
 判定记录以 **JSONL** 存在硬盘（`mod_verdicts.jsonl`），不常驻内存；旧 `mod_verdicts.json` 首次启动自动迁移并改名 `.migrated`。
 条数上限由 `moderation.verdict_max_records` 控制（0=不限，只在追加时裁最旧）；
 **按时间删除只能手动**：面板记录页填「删除 N 天以前的记录」再点「清理」，插件不会自动定期删。
+
+## 处罚申诉与复核
+
+处罚成功后，插件会补发一条带「申请复核」按钮的消息。
+
+- 仅被处罚本人可点击；其它成员点击会被拒绝
+- 只支持 AI 禁言/撤回；警告、手动禁言、手动撤回不附申诉按钮
+- 踢人已离群，不支持
+- 被禁言用户仍可点击按钮（已实测）
+- 管理员可用 `/群管 申诉列表` 查看最近申诉
+- `appeals.json` 已纳入备份；verdict 会保存审核上下文，复核复用
+- 同一条判定只能有一条 pending 复核
+- 复核使用和审核完全相同的模型、群规、阈值、证据校验；不会传入“这是申诉”的从宽暗示
+- 复核认为未违规 → 撤销原处罚，并从`前科统计`中排除
+- 复核维持 → 保留原处罚，回执拒绝结果
+- 判定详情、记录详情、判定列表、记录列表和 CSV 都会显示「申诉」状态与复核结果
+- 原记录不会物理删除，保留 `revoked` 审计状态
+
+完整系统提示词不对外展示，避免被反向利用；复核走同一套审核代码，而不是单独的“宽松版提示词”。
+
+### 申诉设置
+
+| 配置 | 默认 | 说明 |
+| --- | --- | --- |
+| `appeal.enable` | 开 | 关闭后处罚消息不再附带申诉按钮 |
+| `appeal.allow_mute` | 开 | 是否允许禁言记录申诉 |
+| `appeal.allow_recall` | 开 | 是否允许撤回记录申诉 |
+| `appeal.max_per_day` | 3 | 每个用户每日最多申诉次数；0 表示不限 |
+
+踢人记录永远不支持申诉。
+
+### 申诉消息模板
+
+| 模板 key | 变量 | 用途 |
+| --- | --- | --- |
+| `msg_appeal_prompt` | `{record_id}` `{username}` | 处罚消息里的申诉按钮提示 |
+| `msg_appeal_pending` | `{record_id}` | 已受理，复核中 |
+| `msg_appeal_accepted` | `{record_id}` | 复核通过、处罚撤销 |
+| `msg_appeal_rejected` | `{record_id}` | 复核维持 |
+| `msg_appeal_failed` | 无 | 复核不可用 |
+| `msg_appeal_not_self` | 无 | 非本人点击 |
+| `msg_appeal_limit` | 无 | 当日次数上限 |
+
+### 申诉日志
+
+```text
+[申诉][提交] group=... sender=... verdict=...
+[申诉][接受] verdict=... action=mute|recall
+[申诉][拒绝] verdict=... action=mute|recall
+[申诉][失败] verdict=... reason=review_unavailable
+```
+
+按钮回执本身不额外发群消息：AstrBot 已完成 interaction ack，插件只记日志，避免消耗主动消息额度。申诉按钮和结果都通过原消息的 `msg_id` 被动回复。
 
 ### 维度开关与省钱
 

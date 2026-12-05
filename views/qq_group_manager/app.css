@@ -2166,3 +2166,5 @@ body{
 .rule-tpl-btn:hover{filter:brightness(1.08);box-shadow:0 4px 12px rgba(15,157,140,.22)}
 .rule-tpl-lead{font-size:11px;line-height:1.7;color:var(--dim);margin:0}
 @media (max-width:700px){.rule-tpl-grid{grid-template-columns:1fr}}
+
+.rule-tpl-foot{display:flex;justify-content:flex-end;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
