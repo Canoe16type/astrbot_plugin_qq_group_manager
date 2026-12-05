@@ -197,18 +197,40 @@ def _signature(host, group: str) -> tuple:
 
 
 def _build_rows(host, group: str):
+    rows = []
     for rec in host.mod.list_verdicts(group=group, limit=1_000_000):
-        yield _with_display(_verdict_row(rec))
+        rows.append(_with_display(_verdict_row(rec)))
     for rec in (host._mute_history.get(group) or []) if group else [
         r for lst in host._mute_history.values() for r in lst
     ]:
-        yield _with_display(_mute_row(rec))
+        rows.append(_with_display(_mute_row(rec)))
     for rec in (host._recall_history.get(group) or []) if group else [
         r for lst in host._recall_history.values() for r in lst
     ]:
-        yield _with_display(_recall_row(rec))
+        rows.append(_with_display(_recall_row(rec)))
     for rec in kick_record.iter_rows(host, group=group):
-        yield _with_display(_kick_row(rec))
+        rows.append(_with_display(_kick_row(rec)))
+
+    # AI 一次处罚会同时写 verdict + mute/recall 历史；同群同对象 15s 内视为同一处罚。
+    verdicts = [r for r in rows if r.kind == "verdict" and r.target_id]
+    for r in rows:
+        if r.kind not in ("mute", "recall"):
+            continue
+        if not r.target_id:
+            yield r
+            continue
+        related = next((v for v in verdicts
+                        if v.group == r.group and v.target_id == r.target_id
+                        and abs(v.ts - r.ts) <= 15), None)
+        if related is not None:
+            actions = related.detail.setdefault("related_actions", [])
+            if r.action not in actions:
+                actions.append(r.action)
+            continue
+        yield r
+    for r in rows:
+        if r.kind not in ("mute", "recall"):
+            yield r
 
 
 def _cached(host, group: str):
