@@ -17,6 +17,7 @@ async def web_lexicons(host):
             host.lexicons.scan(force=True)
         return json_response({
             "stats": host.lexicons.stats(),
+            "regex_enabled": host.lexicons.regex_enabled,
             "lexicons": [host._lex_payload(x) for x in host.lexicons.list_lexicons()],
             "allow": sorted(host.lexicons.allow_words()),
             "manual_allow": list(host.lexicons.state.get("allow") or []),
@@ -162,3 +163,17 @@ async def web_lexicon_test(host):
             "word_display": "hidden",
             "stats": host.lexicons.stats(),
         })
+
+
+async def web_lexicon_regex(host):
+        payload = await request.json(default={})
+        enabled = bool(payload.get("enabled"))
+        host._write_config_value("lexicon", "enable_regex", enabled)
+        try:
+            host.config.save_config()
+        except Exception as e:
+            host.logger.warning(f"保存正则开关失败: {e}")
+            return json_response({"ok": False, "message": f"配置写入失败: {e}"}, status_code=500)
+        host.lexicons.regex_enabled = enabled
+        host.lexicons.scan(force=True)
+        return json_response({"ok": True, "enabled": enabled, "stats": host.lexicons.stats()})

@@ -63,6 +63,7 @@ def _register_web_apis(host):
         ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons", host.web_lexicons, ["GET"], "词库-列表与统计")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons/detail", host.web_lexicon_detail, ["GET"], "词库-详情与词条预览")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons/toggle", host.web_lexicon_toggle, ["POST"], "词库-启用/停用")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons/regex", host.web_lexicon_regex, ["POST"], "词库-正则开关")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons/apply", host.web_lexicon_apply, ["POST"], "词库-批量启用")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons/upload", host.web_lexicon_upload, ["POST"], "词库-上传/粘贴")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/lexicons/fetch_upstream", host.web_lexicon_fetch_upstream, ["POST"], "词库-一键获取上游词库")
