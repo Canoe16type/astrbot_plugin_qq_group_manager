@@ -1133,7 +1133,6 @@ class LexiconManager:
             "pattern_count": sum(e["count"] for e in enabled),
             "literal_count": sum(int(e.get("literal_count") or 0) for e in enabled),
             "regex_count": sum(int(e.get("regex_count") or 0) for e in enabled),
-            "regex_available_count": sum(int(e.get("regex_count") or 0) for e in entries),
             "enabled_regex_count": sum(int(e.get("regex_count") or 0) for e in enabled),
             "total_pattern_count": sum(e["count"] for e in entries),
             "error_count": sum(e.get("error_count", 0) for e in entries),
