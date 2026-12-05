@@ -2147,6 +2147,3 @@ body{
 #tab-status .onboarding-step{width:17px;height:17px;border-radius:50%;background:var(--soft2);color:var(--dim);display:flex;align-items:center;justify-content:center;font-size:9px;flex:0 0 auto}
 #tab-status .onboarding-row.ok .onboarding-step{background:var(--acc);color:#fff}
 
-
-#tab-lexicon .lex-regex-toggle{display:inline-flex;align-items:center;gap:6px;margin:0 14px 10px;font-size:10px;color:var(--ink2);cursor:pointer}
-#tab-lexicon .lex-regex-toggle input{accent-color:var(--acc)}

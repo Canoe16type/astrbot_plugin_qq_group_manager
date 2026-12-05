@@ -63,12 +63,13 @@ class LexiconUploadPathTest(unittest.TestCase):
         self.assertTrue(second["ok"], second)
         self.assertEqual(second["id"], first["id"])
 
-    def test_regex_can_be_disabled(self):
-        off = lexicon.LexiconManager(
-            data_dir=str(self.data), plugin_dir=str(PLUGIN_DIR), logger=_Logger(), regex_enabled=False
-        )
+    def test_regex_follows_lexicon_enable(self):
+        off = lexicon.LexiconManager(data_dir=str(self.data), plugin_dir=str(PLUGIN_DIR), logger=_Logger())
         r = off.upload(name="正则库", content='{"match":"regex","rules":["加.*微信"]}')
         self.assertTrue(r.get("ok"), r)
+        self.assertTrue(off.hits("加我微信"))
+        entry = next(e for e in off.scan() if e["name"] == "正则库")
+        off.set_enabled(entry["id"], False)
         self.assertEqual(off.hits("加我微信"), [])
 
     def test_overwrite_unknown_target_falls_back_to_name(self):

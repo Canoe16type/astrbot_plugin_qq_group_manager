@@ -532,10 +532,9 @@ def _restrict(path: str, mode: int) -> None:
 class LexiconManager:
     """内置 + 自定义词库的加载、启用、上传、白名单与命中测试。"""
 
-    def __init__(self, data_dir: str, plugin_dir: Optional[str] = None, logger=None, regex_enabled: bool = True):
+    def __init__(self, data_dir: str, plugin_dir: Optional[str] = None, logger=None):
         self.data_dir = data_dir
         self.logger = logger
-        self.regex_enabled = bool(regex_enabled)
         self.plugin_dir = plugin_dir or str(plugin_root())
         self.builtin_dir = os.path.join(self.plugin_dir, BUILTIN_DIRNAME)
         self.custom_dir = os.path.join(data_dir, BUILTIN_DIRNAME)
@@ -795,11 +794,10 @@ class LexiconManager:
             for cat, words in (e.get("literals") or {}).items():
                 for w in words:
                     index.add(w, (cat, w, e["id"], e["name"]))
-            if self.regex_enabled:
-                for cat, pats in (e.get("regexes") or {}).items():
-                    for p in pats:
-                        if len(p) > MAX_PATTERN_LEN or nested_quantifier(p):
-                            continue
+            for cat, pats in (e.get("regexes") or {}).items():
+                for p in pats:
+                    if len(p) > MAX_PATTERN_LEN or nested_quantifier(p):
+                        continue
                     try:
                         regexes.append((re.compile(p, FLAGS), cat, p, e["id"], e["name"]))
                     except re.error:
@@ -826,7 +824,7 @@ class LexiconManager:
                     continue
                 src = f"本群自定义（{'正则' if is_re else '词'}）"
                 if is_re:
-                    if not self.regex_enabled or len(pat) > MAX_PATTERN_LEN or nested_quantifier(pat):
+                    if len(pat) > MAX_PATTERN_LEN or nested_quantifier(pat):
                         continue
                     try:
                         items.append((re.compile(pat, FLAGS), normalize_category(cat), pat, "group", src))
@@ -905,11 +903,10 @@ class LexiconManager:
             for cat, words in (e.get("literals") or {}).items():
                 for w in words:
                     index.add(w, (cat, w, e["id"], f"{e['name']}{'' if self.is_enabled(e) else '（已停用）'}"))
-            if self.regex_enabled:
-                for cat, pats in (e.get("regexes") or {}).items():
-                    for p in pats:
-                        if len(p) > MAX_PATTERN_LEN or nested_quantifier(p):
-                            continue
+            for cat, pats in (e.get("regexes") or {}).items():
+                for p in pats:
+                    if len(p) > MAX_PATTERN_LEN or nested_quantifier(p):
+                        continue
                     try:
                         regexes.append((re.compile(p, FLAGS), cat, p, e["id"], e["name"]))
                     except re.error:

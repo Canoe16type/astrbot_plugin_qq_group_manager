@@ -12,7 +12,11 @@ function renderLexStats() {
   $("lex-stats").innerHTML = items.map(([k, v]) =>
     `<div class="lex-stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
   $("lex-count").textContent = `共 ${s.lexicon_count || 0} 个（内置 ${s.builtin_count || 0} / 上传 ${s.custom_count || 0}）`;
+  const rc = $("lexRegexCount");
+  if (rc) rc.textContent = `当前已加载正则：${s.regex_count || 0} 条（来自内置/上游词库；开关不会生成规则）`;
 }
+
+
 
 function renderLexRows() {
   const rows = lexState.list.map((x) => {

@@ -12,20 +12,11 @@ function renderLexStats() {
   $("lex-stats").innerHTML = items.map(([k, v]) =>
     `<div class="lex-stat"><b>${esc(v)}</b><span>${esc(k)}</span></div>`).join("");
   $("lex-count").textContent = `共 ${s.lexicon_count || 0} 个（内置 ${s.builtin_count || 0} / 上传 ${s.custom_count || 0}）`;
-  const rt = $("lexRegexToggle");
-  if (rt) rt.checked = !!lexState.regexEnabled;
   const rc = $("lexRegexCount");
   if (rc) rc.textContent = `当前已加载正则：${s.regex_count || 0} 条（来自内置/上游词库；开关不会生成规则）`;
 }
 
-if ($("lexRegexToggle")) $("lexRegexToggle").addEventListener("change", async (e) => {
-  const enabled = !!e.target.checked;
-  const r = await bridge.apiPost("lexicons/regex", { enabled });
-  if (!r.ok) { showToast("保存失败：" + (r.message || "未知错误")); e.target.checked = !enabled; return; }
-  lexState.regexEnabled = enabled;
-  showToast(enabled ? "正则规则已启用" : "正则规则已关闭");
-  loadLexicons(true);
-});
+
 
 function renderLexRows() {
   const rows = lexState.list.map((x) => {

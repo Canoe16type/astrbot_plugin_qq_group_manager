@@ -2604,10 +2604,6 @@ class QQGroupManager(Star):
         """薄壳：词库 API 见 qgm.features.lexicon.web。"""
         return await lexicon_web.web_lexicon_delete(self)
 
-    async def web_lexicon_regex(self):
-        """薄壳：词库正则开关见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_regex(self)
-
     async def web_lexicon_rename(self):
         """薄壳：词库 API 见 qgm.features.lexicon.web。"""
         return await lexicon_web.web_lexicon_rename(self)
