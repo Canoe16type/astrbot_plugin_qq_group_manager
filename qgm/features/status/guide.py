@@ -23,7 +23,7 @@ _CSS = """
 .doc{flex:1;min-width:0;max-width:900px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:28px 38px 54px;box-shadow:0 10px 30px #173a4a0d}
 .doc h1{font-size:28px;line-height:1.3;margin:6px 0 20px;color:var(--ink);letter-spacing:-.025em}
 .doc h2{font-size:20px;line-height:1.4;margin:46px 0 12px;padding-top:18px;border-top:2px solid var(--acc);color:var(--ink);scroll-margin-top:16px}
-.doc h3{font-size:15.5px;margin:32px 0 9px;padding-top:15px;border-top:1px dashed var(--dim);color:var(--ink);scroll-margin-top:16px}
+.doc h3{font-size:15.5px;margin:14px 0 9px;color:var(--ink);scroll-margin-top:16px}.doc .subdivider{height:0;border-top:1px dashed var(--dim);opacity:.75;margin:30px 0 0}
 .doc h4,.doc h5,.doc h6{font-size:13px;margin:15px 0 6px;color:var(--ink)}
 .doc p{margin:10px 0}.doc ul,.doc ol{margin:10px 0 10px 23px;padding:0}.doc li{margin:4px 0}
 .doc blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--acc);background:var(--soft);color:var(--dim);border-radius:0 7px 7px 0}
@@ -218,7 +218,8 @@ def _render_markdown(text: str) -> tuple[str, str]:
             ) + "</ul>")
         toc_parts.append("</li>")
     toc_parts.append("</ul>")
-    return "\n".join(out), "".join(toc_parts)
+    body_html = "\n".join(out).replace("<h3 ", '<div class="subdivider"></div>\n<h3 ')
+    return body_html, "".join(toc_parts)
 
 
 _cache: dict[tuple[int, int, str], str] = {}
