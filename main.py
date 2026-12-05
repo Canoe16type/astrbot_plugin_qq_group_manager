@@ -1177,7 +1177,7 @@ class QQGroupManager(Star):
         """管理员查看最近申诉。"""
         if not self._is_admin(event):
             return
-        await self._reply(event, appeal.list_text(self))
+        await self._reply(event, appeal.list_text(self, str(event.get_group_id() or "")))
 
     @qgm_group.command("记录")
     @_with_log_context

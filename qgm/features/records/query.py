@@ -119,6 +119,7 @@ def _mute_row(rec: dict) -> RecordRow:
             "seconds": _int(rec.get("seconds")),
             "duration_text": rec.get("duration_text") or "",
             "status": status,
+            "source": rec.get("source") or "",
             "expire_at": _float(rec.get("expire_at")),
         },
         legacy=not bool(target),
@@ -212,16 +213,31 @@ def _build_rows(host, group: str):
         rows.append(_with_display(_kick_row(rec)))
 
     # AI 一次处罚会同时写 verdict + mute/recall 历史；同群同对象 15s 内视为同一处罚。
-    verdicts = [r for r in rows if r.kind == "verdict" and r.target_id]
+    def bucket(ts: float) -> int:
+        return int(ts // 15)
+
+    verdict_index = {}
+    for v in rows:
+        if v.kind == "verdict" and v.target_id:
+            verdict_index.setdefault((v.group, v.target_id, bucket(v.ts)), []).append(v)
+
     for r in rows:
         if r.kind not in ("mute", "recall"):
             continue
         if not r.target_id:
             yield r
             continue
-        related = next((v for v in verdicts
-                        if v.group == r.group and v.target_id == r.target_id
-                        and abs(v.ts - r.ts) <= 15), None)
+        source = str(r.detail.get("source") or "").lower()
+        if "manual" in source or "human" in source:
+            yield r
+            continue
+        candidates = []
+        b = bucket(r.ts)
+        for k in (b - 1, b, b + 1):
+            candidates.extend(verdict_index.get((r.group, r.target_id, k), ()))
+        related = min(candidates, key=lambda v: abs(v.ts - r.ts), default=None)
+        if related is not None and abs(related.ts - r.ts) > 15:
+            related = None
         if related is not None:
             actions = related.detail.setdefault("related_actions", [])
             if r.action not in actions:

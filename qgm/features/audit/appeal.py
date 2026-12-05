@@ -28,7 +28,6 @@ def _msg_id(event) -> str:
 
 async def _send_passive(host, event, text: str, msg_id: str = "") -> None:
     """用按钮消息的 msg_id 发被动文本；拿不到就不发，绝不占主动额度。"""
-    msg_id = msg_id or _msg_id(event)
     if not msg_id or event is None:
         return
     try:
@@ -129,8 +128,9 @@ async def handle_button(host, event, vid: int) -> bool:
     if limit > 0 and used >= limit:
         await _send_passive(host, event, host._render("msg_appeal_limit"), reply_id)
         return True
-    if any(str(x.get("verdict_id")) == str(vid) and x.get("status") == "pending" for x in items):
-        await _send_passive(host, event, host._render("msg_appeal_pending"), reply_id)
+    if any(str(x.get("verdict_id")) == str(vid)
+           and x.get("status") in ("pending", "accepted", "rejected") for x in items):
+        await _send_passive(host, event, host._render("msg_appeal_rejected"), reply_id)
         return True
     item = {"verdict_id": int(vid), "group": group, "sender": sender,
             "status": "pending", "created_at": int(time.time()), "msg_id": reply_id or _msg_id(event)}
@@ -167,9 +167,12 @@ async def handle_button(host, event, vid: int) -> bool:
     return True
 
 
-def list_text(host, limit: int = 20) -> str:
-    """管理员查看最近申诉记录。"""
-    items = _load(host).get("items", [])[-max(1, int(limit)):]
+def list_text(host, group: str = "", limit: int = 20) -> str:
+    """管理员查看当前群最近申诉记录。"""
+    all_items = _load(host).get("items", [])
+    if group:
+        all_items = [x for x in all_items if str(x.get("group") or "") == group]
+    items = all_items[-max(1, int(limit)):]
     if not items:
         return "暂无申诉记录。"
     labels = {"pending": "复核中", "accepted": "通过·已撤销",
