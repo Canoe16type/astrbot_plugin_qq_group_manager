@@ -22,7 +22,7 @@ _CSS = """
 .toc a:hover{background:var(--soft);color:var(--ink)}.toc a.active{background:var(--soft);color:var(--acc);font-weight:600;box-shadow:inset 2px 0 0 var(--acc)}.toc ul ul a{padding-left:20px;font-size:10.5px}
 .doc{flex:1;min-width:0;max-width:900px;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:28px 38px 54px;box-shadow:0 10px 30px #173a4a0d}
 .doc h1{font-size:28px;line-height:1.3;margin:6px 0 20px;color:var(--ink);letter-spacing:-.025em}
-.doc h2{font-size:20px;line-height:1.4;margin:34px 0 11px;padding-bottom:8px;border-bottom:1px solid var(--line);color:var(--ink);scroll-margin-top:16px}
+.doc h2{font-size:20px;line-height:1.4;margin:38px 0 11px;padding-top:14px;border-top:1px solid var(--line);color:var(--ink);scroll-margin-top:16px}
 .doc h3{font-size:15.5px;margin:24px 0 8px;color:var(--ink);scroll-margin-top:16px}
 .doc h4,.doc h5,.doc h6{font-size:13px;margin:15px 0 6px;color:var(--ink)}
 .doc p{margin:10px 0}.doc ul,.doc ol{margin:10px 0 10px 23px;padding:0}.doc li{margin:4px 0}
