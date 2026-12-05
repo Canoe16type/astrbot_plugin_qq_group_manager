@@ -46,7 +46,7 @@ async def _cmd_mod(host, event, parts):
             else:
                 await host._reply(
                     event,
-                    "发送失败。主动消息要求群内 24 小时内有人 @ 过机器人（11251），"
+                    "发送失败。主动消息可能因群未开启推送或无权限而失败（40034105），"
                     "先在本群 @ 我一下再试；入群事件那条路不受此限制。",
                 )
             return
