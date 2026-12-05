@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QQ官机群管理 · 控制台</title>
-<link rel="stylesheet" href="app.css?v=1.15.0">
+<link rel="stylesheet" href="app.css?v=1.17.0">
 </head>
 <body>
 <div id="docUrls" hidden
@@ -438,6 +438,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <button class="btn" id="btn-add-rule">＋ 添加一条规则</button>
  <button class="btn btn-primary" id="btn-save-rules">保存本群群规</button>
  <button class="btn" id="btn-export-rules" title="生成可直接粘到群公告的文本（只含启用的规则），支持复制与下载 .txt">⭳ 导出群规</button>
+ <button class="btn" id="btn-rule-templates" title="内置群规模板，先追加到当前编辑列表，保存后生效">☷ 套用模板</button>
  <button class="btn" id="btn-transfer-rules" title="把本群已保存的群规复制到另一个群，可追加或覆盖">⇄ 转移到其他群</button>
  </div>
  </section>
@@ -595,7 +596,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
   <div class="section-line"><h3>最近判定记录</h3><span class="hint">仅显示本插件执行的操作</span></div>
   <div class="table-wrap">
    <table class="tbl">
-    <thead><tr><th>ID</th><th>时间</th><th>对象</th><th>原文</th><th>维度</th><th>类型</th><th>置信度</th><th>动作</th><th>缓存</th><th>操作</th></tr></thead>
+    <thead><tr><th>ID</th><th>时间</th><th>对象</th><th>原文</th><th>维度</th><th>类型</th><th>置信度</th><th>动作</th><th>缓存</th><th>申诉</th><th>操作</th></tr></thead>
     <tbody id="verdict-rows"></tbody>
    </table>
   </div>
@@ -615,7 +616,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
    <div class="section-line"><h3>待办（人工兜底）<span class="hint" id="todo-count">—</span></h3><button class="btn ghost small" id="btnTodoRefresh">↻ 刷新</button></div>
    <p class="desc">低置信未执行、变体疑似、累计达标会进入这里；只展示近 7 天。</p>
    <div class="table-wrap">
-    <table class="tbl"><thead><tr><th>时间</th><th>类型</th><th>对象</th><th>建议时长</th><th>操作</th></tr></thead><tbody id="todo-rows"></tbody></table>
+    <table class="tbl"><thead><tr><th>时间</th><th>类型</th><th>对象</th><th>原文 / 原因</th><th>建议</th><th>操作</th></tr></thead><tbody id="todo-rows"></tbody></table>
    </div>
   </div>
  </div>
@@ -824,8 +825,8 @@ A1B2C3D4E5F6...  , 小红"></textarea>
    <p class="desc">其他管理员在手机 QQ 上的撤回/禁言不在此列；「禁言名单」是当前平台状态，不是历史记录。</p>
    <div class="table-wrap">
     <table class="lex-tbl rec-tbl">
-     <thead><tr><th style="width:70px">ID</th><th style="width:104px">时间</th><th style="width:92px">类型</th><th>对象</th><th>原因 / 来源</th><th style="width:90px">操作人</th><th style="width:82px">状态</th><th style="width:68px">操作</th></tr></thead>
-     <tbody id="recRows"><tr><td colspan="8"><div class="empty"><span>加载中…</span></div></td></tr></tbody>
+     <thead><tr><th style="width:70px">ID</th><th style="width:104px">时间</th><th style="width:92px">类型</th><th>对象</th><th>原因 / 来源</th><th style="width:90px">操作人</th><th style="width:82px">状态</th><th style="width:82px">申诉</th><th style="width:68px">操作</th></tr></thead>
+     <tbody id="recRows"><tr><td colspan="9"><div class="empty"><span>加载中…</span></div></td></tr></tbody>
     </table>
    </div>
    <div class="hint" id="recCount"></div>
@@ -1021,11 +1022,11 @@ A1B2C3D4E5F6...  , 小红"></textarea>
     </div>
   </div>
 </dialog>
-<script src="js/app01.js?v=1.15.0" defer></script>
-<script src="js/app02.js?v=1.15.0" defer></script>
-<script src="js/app03.js?v=1.15.0" defer></script>
-<script src="js/app04.js?v=1.15.0" defer></script>
-<script src="js/app05.js?v=1.15.0" defer></script>
-<script src="js/app06.js?v=1.15.0" defer></script>
+<script src="js/app01.js?v=1.17.0" defer></script>
+<script src="js/app02.js?v=1.17.0" defer></script>
+<script src="js/app03.js?v=1.17.0" defer></script>
+<script src="js/app04.js?v=1.17.0" defer></script>
+<script src="js/app05.js?v=1.17.0" defer></script>
+<script src="js/app06.js?v=1.17.0" defer></script>
 </body>
 </html>

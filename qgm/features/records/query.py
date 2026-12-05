@@ -93,6 +93,8 @@ def _verdict_row(rec: dict) -> RecordRow:
             "match_by": rec.get("match_by") or "",
             "model": rec.get("model") or "",
             "usage": rec.get("usage") or {},
+            "appeal_status": rec.get("appeal_status") or "",
+            "appeal_result": rec.get("appeal_result") or "",
             "latency_ms": rec.get("latency_ms") or 0,
             "violation": bool(rec.get("violation")),
             "variant": rec.get("variant") or {},
@@ -117,6 +119,7 @@ def _mute_row(rec: dict) -> RecordRow:
             "seconds": _int(rec.get("seconds")),
             "duration_text": rec.get("duration_text") or "",
             "status": status,
+            "source": rec.get("source") or "",
             "expire_at": _float(rec.get("expire_at")),
         },
         legacy=not bool(target),
@@ -195,18 +198,55 @@ def _signature(host, group: str) -> tuple:
 
 
 def _build_rows(host, group: str):
+    rows = []
     for rec in host.mod.list_verdicts(group=group, limit=1_000_000):
-        yield _with_display(_verdict_row(rec))
+        rows.append(_with_display(_verdict_row(rec)))
     for rec in (host._mute_history.get(group) or []) if group else [
         r for lst in host._mute_history.values() for r in lst
     ]:
-        yield _with_display(_mute_row(rec))
+        rows.append(_with_display(_mute_row(rec)))
     for rec in (host._recall_history.get(group) or []) if group else [
         r for lst in host._recall_history.values() for r in lst
     ]:
-        yield _with_display(_recall_row(rec))
+        rows.append(_with_display(_recall_row(rec)))
     for rec in kick_record.iter_rows(host, group=group):
-        yield _with_display(_kick_row(rec))
+        rows.append(_with_display(_kick_row(rec)))
+
+    # AI 一次处罚会同时写 verdict + mute/recall 历史；同群同对象 15s 内视为同一处罚。
+    def bucket(ts: float) -> int:
+        return int(ts // 15)
+
+    verdict_index = {}
+    for v in rows:
+        if v.kind == "verdict" and v.target_id:
+            verdict_index.setdefault((v.group, v.target_id, bucket(v.ts)), []).append(v)
+
+    for r in rows:
+        if r.kind not in ("mute", "recall"):
+            continue
+        if not r.target_id:
+            yield r
+            continue
+        source = str(r.detail.get("source") or "").lower()
+        if "manual" in source or "human" in source:
+            yield r
+            continue
+        candidates = []
+        b = bucket(r.ts)
+        for k in (b - 1, b, b + 1):
+            candidates.extend(verdict_index.get((r.group, r.target_id, k), ()))
+        related = min(candidates, key=lambda v: abs(v.ts - r.ts), default=None)
+        if related is not None and abs(related.ts - r.ts) > 15:
+            related = None
+        if related is not None:
+            actions = related.detail.setdefault("related_actions", [])
+            if r.action not in actions:
+                actions.append(r.action)
+            continue
+        yield r
+    for r in rows:
+        if r.kind not in ("mute", "recall"):
+            yield r
 
 
 def _cached(host, group: str):

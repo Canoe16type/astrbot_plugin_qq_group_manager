@@ -30,6 +30,7 @@ from ...kernel.constants import plugin_root
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 from typing import Any, Optional
 
 # ---------------------------------------------------------------------------
@@ -263,8 +264,9 @@ class _Pool:
             return
         self._seen.add(key)
         if is_re:
-            if nested_quantifier(pat):
-                self._note_error(f"{where}拒绝嵌套量词正则：{pat[:60]}")
+            risk = risk_of(pat, True)
+            if risk:
+                self._note_error(f"{where}拒绝高风险正则（{risk}）：{pat[:60]}")
                 return
             try:
                 re.compile(pat, FLAGS)
@@ -838,7 +840,23 @@ class LexiconManager:
             self._extra_cache[key] = items
         return items
 
+    _HIT_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="qgm-lexicon")
+    _HIT_TIMEOUT = 1.0
+
     def hits(self, text: str, extra_keywords: Optional[dict] = None,
+             limit: int = 20, include_disabled: bool = False, use_allow: bool = True) -> list[dict]:
+        fut = self._HIT_EXECUTOR.submit(
+            self._hits_impl, text, extra_keywords, limit, include_disabled, use_allow,
+        )
+        try:
+            return fut.result(timeout=self._HIT_TIMEOUT)
+        except FuturesTimeout:
+            if self.logger:
+                self.logger.warning("[词库][正则] 命中检测超过 1s，已跳过本次词库扫描")
+            fut.cancel()
+            return []
+
+    def _hits_impl(self, text: str, extra_keywords: Optional[dict] = None,
              limit: int = 20, include_disabled: bool = False,
              use_allow: bool = True) -> list[dict]:
         """返回全部命中（用于页面命中测试），按位置排序。"""
@@ -1115,6 +1133,7 @@ class LexiconManager:
             "pattern_count": sum(e["count"] for e in enabled),
             "literal_count": sum(int(e.get("literal_count") or 0) for e in enabled),
             "regex_count": sum(int(e.get("regex_count") or 0) for e in enabled),
+            "enabled_regex_count": sum(int(e.get("regex_count") or 0) for e in enabled),
             "total_pattern_count": sum(e["count"] for e in entries),
             "error_count": sum(e.get("error_count", 0) for e in entries),
             "warning_count": sum(e.get("warning_count", 0) for e in entries),

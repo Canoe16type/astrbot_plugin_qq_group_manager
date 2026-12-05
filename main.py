@@ -63,6 +63,7 @@ from .qgm.features.templates import send as tpl_send
 from .qgm.features.groups import lifecycle as group_lifecycle
 from .qgm.features.config import store as config_store
 from .qgm.features.audit import service as audit_service
+from .qgm.features.audit import appeal
 from .qgm.features.audit import review as audit_review
 from .qgm.features.audit import revoke as audit_revoke
 from .qgm.features.audit import web as audit_web
@@ -987,7 +988,8 @@ class QQGroupManager(Star):
         except (TypeError, ValueError):
             c = 0
         table = {
-            11251: "11251＝主动消息受限：群内 24 小时内需有人 @ 过机器人，否则主动消息发不出去（可改用被动回复）。",
+            11251: "11251＝旧版/第三方 SDK 错误码，含义可能随平台变化；主动消息受限优先看 40034105/40034100，以官方错误码表为准。",
+            40034128: "40034128＝被动回复时间或次数超限：检查 msg_id 是否过期、msg_seq 是否重复。",
             11253: "11253＝应用无接口访问权限：该接口是内邀白名单能力，普通机器人本来就用不了，属正常现象。",
             40034027: "40034027＝event_id 不支持该事件类型，只能改发主动消息。",
             40034105: (
@@ -1169,6 +1171,14 @@ class QQGroupManager(Star):
     async def g_members(self, event: AstrMessageEvent):
         """群成员档案（列表 / 改名 / 备注 / 删除 / 拉取昵称）"""
         await self._run_command(event, forced_cmd="/成员", skip=1)
+
+    @qgm_group.command("申诉列表")
+    @_with_log_context
+    async def g_appeals(self, event: AstrMessageEvent):
+        """管理员查看最近申诉。"""
+        if not self._is_admin(event):
+            return
+        await self._reply(event, appeal.list_text(self, str(event.get_group_id() or "")))
 
     @qgm_group.command("记录")
     @_with_log_context
@@ -1777,26 +1787,17 @@ class QQGroupManager(Star):
         self, event: Optional[AstrMessageEvent], group_openid: str,
         platform_id: str, text: str,
     ) -> None:
-        """按钮操作的回执：优先 passive（event_id=互动事件 id），再退主动消息/普通回复。"""
+        """按钮回执：只记录，不占用主动消息额度。
+
+        AstrBot 在分发 ButtonInteraction 前已经调用 QQ interaction ack；
+        interaction_id 不是消息 event_id，无法再发免费 passive 文本。
+        自定义回执若发主动消息会消耗官机额度，因此这里只写日志。
+        """
         content = str(text or "").strip()
-        if not content:
-            return
-        bi = self._button_interaction_of(event) if event is not None else None
-        iid = str(getattr(bi, "interaction_id", "") or "") if bi is not None else ""
-        api = self._api_for_group_or_default(group_openid, platform_id or "") if group_openid else None
-        if api is not None and iid:
-            try:
-                await api.send_group_message(group_openid, content, event_id=iid)
-                return
-            except QQApiError as e:
-                self.logger.warning(
-                    f"[按钮] 被动回执失败（event_id={iid[:8]}…），改用普通回复: {e}"
-                )
-        if api is not None and group_openid:
-            if await self._send_group_proactive(group_openid, text, platform_id or ""):
-                return
-        if event is not None:
-            await self._reply(event, text)
+        if content:
+            self.logger.debug(
+                f"[按钮] 回执（仅日志，不发送）group={str(group_openid)[-6:]} text={content[:120]}"
+            )
 
     async def _handle_button_interaction(self, event):
         """薄壳：见 qgm/features/approval/buttons.py。"""
