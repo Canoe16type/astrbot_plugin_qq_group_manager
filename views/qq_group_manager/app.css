@@ -2147,3 +2147,22 @@ body{
 #tab-status .onboarding-step{width:17px;height:17px;border-radius:50%;background:var(--soft2);color:var(--dim);display:flex;align-items:center;justify-content:center;font-size:9px;flex:0 0 auto}
 #tab-status .onboarding-row.ok .onboarding-step{background:var(--acc);color:#fff}
 
+
+/* 群规模板弹窗 */
+.rule-tpl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:12px}
+.rule-tpl-card{display:flex;flex-direction:column;gap:10px;padding:15px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(160deg,var(--pan),var(--soft2));box-shadow:var(--sh1);transition:.16s ease}
+.rule-tpl-card:hover{border-color:var(--acc);transform:translateY(-1px)}
+.rule-tpl-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rule-tpl-name{font-size:15px;font-weight:750;color:var(--tx)}
+.rule-tpl-count{font-size:10px;font-weight:700;color:var(--acc);background:var(--acc-soft);border-radius:999px;padding:3px 8px;white-space:nowrap}
+.rule-tpl-desc{margin:0;font-size:11px;line-height:1.65;color:var(--dim);min-height:36px}
+.rule-tpl-rules{display:flex;flex-direction:column;gap:7px;flex:1}
+.rule-tpl-rule{display:grid;grid-template-columns:minmax(72px,auto) 1fr auto;gap:8px;align-items:baseline;padding-bottom:7px;border-bottom:1px dashed var(--line);font-size:11px;line-height:1.5}
+.rule-tpl-rule:last-child{border-bottom:0;padding-bottom:0}
+.rule-tpl-rule b{font-weight:650;color:var(--tx);white-space:nowrap}
+.rule-tpl-rule span{color:var(--dim)}
+.rule-tpl-rule em{font-style:normal;color:var(--acc);font-weight:650;white-space:nowrap}
+.rule-tpl-btn{width:100%;height:32px;border:1px solid var(--line);border-radius:9px;background:var(--acc);color:#fff;font-size:12px;font-weight:700;cursor:pointer;transition:.16s ease}
+.rule-tpl-btn:hover{filter:brightness(1.08);box-shadow:0 4px 12px rgba(15,157,140,.22)}
+.rule-tpl-lead{font-size:11px;line-height:1.7;color:var(--dim);margin:0}
+@media (max-width:700px){.rule-tpl-grid{grid-template-columns:1fr}}
