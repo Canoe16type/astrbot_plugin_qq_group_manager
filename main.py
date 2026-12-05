@@ -1190,6 +1190,12 @@ class QQGroupManager(Star):
         """插件处理记录（全量 / 我的 / 详情 / 汇总）"""
         await self._run_command(event, forced_cmd="/记录", skip=1)
 
+    @qgm_group.command("按钮测试")
+    @_with_log_context
+    async def g_button_test(self, event: AstrMessageEvent):
+        """临时：验证按钮回调是否为 interaction 事件。"""
+        await self._cmd_button_test(event)
+
     async def _cmd_records(self, event: AstrMessageEvent, parts: list[str]):
         from .qgm.features.records import commands as records_commands
         return await records_commands.cmd_records(self, event, parts)
