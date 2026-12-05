@@ -1149,9 +1149,16 @@ class ModerationStore:
 
     def list_verdicts(self, group: str = "", limit: int = 100) -> list[dict]:
         out: list[dict] = []
+        seen_msg = set()
         for v in self._iter_verdicts():
             if group and v.get("group") != group:
                 continue
+            msg_id = str(v.get("msg_id") or "")
+            if msg_id:
+                key = (str(v.get("group") or ""), msg_id)
+                if key in seen_msg:
+                    continue
+                seen_msg.add(key)
             out.append(v)
             if len(out) >= int(limit):
                 break
@@ -1266,6 +1273,7 @@ class ModerationStore:
                 continue
             out.append({
                 "id": v.get("id"),
+                "msg_id": v.get("msg_id") or "",
                 "kind": kind,
                 "created_at": v.get("created_at"),
                 "target": v.get("target") or "",
