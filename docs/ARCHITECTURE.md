@@ -95,6 +95,18 @@ actions.register(AuditTicket())
 
 动作在处罚执行后、落记录前运行；异常隔离，不影响主处罚。
 
+## 日志约定
+
+- 输出统一走 `astrbot.api.logger`；`LogBuffer` 只作为 Handler 挂载
+- 格式：`[组件][动作] key=value`
+- 级别：
+  - ERROR：数据损坏/丢失、核心链路不可用
+  - WARNING：可恢复但需要关注：重试后失败、模型解析失败、适配器降级
+  - INFO：生命周期、备份、审批、处罚、降级策略
+  - DEBUG：正常流程、缓存命中、预期跳过
+- 不打印 token、cookie、完整 OpenID、完整消息原文；ID 只保留前 6 后 4
+- 预期跳过不用 WARNING，同一降级不重复刷屏
+
 ## 五、边界
 
 - 不引入 DI 框架 / ORM / 事件总线 / 微服务；

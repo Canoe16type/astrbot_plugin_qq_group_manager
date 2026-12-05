@@ -904,6 +904,7 @@ document.addEventListener('keydown',e=>{
       <td title="${esc(r.reason || "")}">${esc((r.reason || "-").slice(0, 36))}</td>
       <td title="${esc(r.actor_name || "")}">${esc(r.actor_name || "-")}</td>
       <td><span class="badge ${result.includes("失败") || result.includes("未执行") ? "warn" : "ok"}">${esc(result)}</span></td>
+      <td>${(() => { const a = r.detail && r.detail.appeal_status; const ap = ({pending:"复核中",accepted:"通过",rejected:"维持",failed:"不可用"})[a]; return ap ? `<span class="badge ${a === "accepted" ? "ok" : a === "rejected" ? "bad" : "ice"}">${ap}</span>` : "未申诉"; })()}</td>
       <td><a href="#" class="row-link" data-rec-detail="${esc(r.display_id)}">详情</a></td>
     </tr>`;
   }
@@ -930,7 +931,7 @@ document.addEventListener('keydown',e=>{
     const list = rows;
     box.innerHTML = list.length
       ? list.map(fmtRow).join("")
-      : `<tr><td colspan="8"><div class="empty"><span>没有找到记录</span></div></td></tr>`;
+      : `<tr><td colspan="9"><div class="empty"><span>没有找到记录</span></div></td></tr>`;
     const count = $("recCount");
     if (count) count.textContent = `共 ${total} 条 · 仅记录本插件执行的操作；其他管理员的撤回/禁言不在此列。`;
     const info = $("recPageInfo");
@@ -943,7 +944,7 @@ document.addEventListener('keydown',e=>{
   async function load() {
     const box = $("recRows");
     const seq = ++loadSeq;
-    if (box) box.innerHTML = `<tr><td colspan="8"><div class="empty"><span>加载中…</span></div></td></tr>`;
+    if (box) box.innerHTML = `<tr><td colspan="9"><div class="empty"><span>加载中…</span></div></td></tr>`;
     try {
       fillGroupSelect("recFilterGroup", "全部群");
       const params = { limit: 50, page };
@@ -962,7 +963,7 @@ document.addEventListener('keydown',e=>{
       renderRecordExtras(r);
       render();
     } catch (e) {
-      if (box) box.innerHTML = `<tr><td colspan="8"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;
+      if (box) box.innerHTML = `<tr><td colspan="9"><div class="empty"><span>加载失败：${esc(e.message || e)}</span></div></td></tr>`;
     }
   }
   async function openDetail(id) {
@@ -993,6 +994,10 @@ document.addEventListener('keydown',e=>{
         lines.push(["变体", `通道 ${ch} / 模式 ${mode} / 命中 ${vd.count || 0}`]);
       }
       if (it.detail && it.detail.variant_note) lines.push(["变体说明", it.detail.variant_note]);
+      if (it.detail && it.detail.appeal_status) {
+        const ap = ({pending:"复核中",accepted:"复核通过·已撤销",rejected:"复核维持",failed:"复核不可用"})[it.detail.appeal_status] || it.detail.appeal_status;
+        lines.push(["申诉", ap + (it.detail.appeal_result ? "：" + it.detail.appeal_result : "")]);
+      }
       if (it.kind === "verdict" && !(it.detail && it.detail.usage && it.detail.usage.total)) {
         lines.push(["Token", "无数据（旧记录，或模型未返回 usage）"]);
       }
@@ -1018,10 +1023,12 @@ document.addEventListener('keydown',e=>{
     } catch (e) { showToast(`详情加载失败：${e.message || e}`); }
   }
   function exportCsv() {
-    const head = ["记录", "时间", "类型", "目标", "处理", "结果", "操作人", "理由"];
+    const head = ["记录", "时间", "类型", "目标", "处理", "结果", "操作人", "申诉", "理由"];
     const lines = [head.join(","), ...rows.filter(matchTarget).map((r) => [
       r.display_id, r.time_text, KIND[r.kind] || r.kind, r.target_name || r.target_id,
-      ACTION[r.action] || r.action, r.result || "", r.actor_name || "", r.reason || "",
+      ACTION[r.action] || r.action, r.result || "", r.actor_name || "",
+      r.detail && r.detail.appeal_status ? `${({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[r.detail.appeal_status] || r.detail.appeal_status}${r.detail.appeal_result ? "：" + r.detail.appeal_result : ""}` : "未申诉",
+      r.reason || "",
     ].map((v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`).join(","))];
     const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");

@@ -6,6 +6,7 @@ from functools import partial
 
 from ..features.records import web as records_web
 from ..features.status import web as status_web
+from ..features.audit import web as audit_web
 from ..kernel.constants import WEB_API_PREFIX
 
 
@@ -34,6 +35,7 @@ def _register_web_apis(host):
         # 群规审核（已并入管理面板 tab：pages/dashboard，路由前缀 mod/...）
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/groups", host.web_mod_groups, ["GET"], "审核-群列表")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/detail", host.web_mod_detail, ["GET"], "审核-单群详情(群规/设置/话术)")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/rules/templates", partial(audit_web.web_mod_rule_templates, host), ["GET"], "审核-群规模板")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/rules/save", host.web_mod_rules_save, ["POST"], "审核-保存群规")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/rules/transfer", host.web_mod_rules_transfer, ["POST"], "审核-转移群规到其他群")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/settings/save", host.web_mod_settings_save, ["POST"], "审核-保存举报设置")

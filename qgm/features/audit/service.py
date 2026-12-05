@@ -8,6 +8,7 @@ from __future__ import annotations
 from . import actions as audit_actions
 from . import basis as audit_basis
 from . import categories
+from . import appeal
 from . import detectors as audit_detectors
 
 try:
@@ -56,6 +57,15 @@ async def report_violation(host, event, parts):
             f"本次只判定不处罚: text_len={len(rep.get('text') or '')} images={len(rep.get('images') or [])}"
         )
     mid = str(rep.get("id") or "")
+    if mid:
+        find_verdict = getattr(host.mod, "find_verdict_by_msg", None)
+        existing = find_verdict(g, mid) if callable(find_verdict) else None
+        if existing:
+            await host._reply(
+                event,
+                f"该消息已处理过（记录 #{existing.get('id')}），不会重复累计前科。",
+            )
+            return
     if mid and mid in host._mod_pending:
         return  # 同一条消息正在审核，忽略重复举报
     if mid:
@@ -155,6 +165,7 @@ async def report_violation(host, event, parts):
             "from_cache": result["cached"],
             "severity": result.get("severity") or verdict.get("severity") or "",
             "prior_offenses": result.get("prior_offenses") or 0,
+            "context": host._mod_context_lines(g, rep, settings),
             "escalation": result.get("escalation") or 1.0,
             # 变体检测：只记「方法/强度/条数」，不记命中的具体词（沿用不展示词条的约定）
             "variant_hit": bool(variant),
@@ -169,6 +180,8 @@ async def report_violation(host, event, parts):
             "usage": verdict.get("usage") or {},
             "latency_ms": int(verdict.get("latency_ms") or 0),
         })
+        if result.get("executed") and not result.get("dry_run"):
+            await appeal.send_button(host, rec, event)
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
             f"[审核] 已记录 动作={rec.get('action')} 违规={rec.get('violation')} "

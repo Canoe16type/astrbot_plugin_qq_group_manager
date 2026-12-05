@@ -9,6 +9,8 @@ try:
 except ImportError:
     import button_kit  # type: ignore
 
+from ..audit import appeal
+
 
 async def _handle_button_interaction(host, event):
         """处理消息按钮点击，返回 True 表示这条事件已被本插件消费。"""
@@ -16,6 +18,12 @@ async def _handle_button_interaction(host, event):
         if bi is None:
             return False
         data = str(getattr(bi, "data", "") or "")
+        if data.startswith("qgm:appeal:"):
+            try:
+                return await appeal.handle_button(host, event, int(data.rsplit(":", 1)[1]))
+            except Exception as e:
+                host.logger.warning(f"[申诉] 处理失败: {e}")
+                return True
         if not data.startswith(button_kit.CALLBACK_PREFIX):
             return False  # 其他插件/其他用途的按钮，不插手
 

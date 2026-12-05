@@ -804,6 +804,15 @@ class ModerationStore:
             return int(self._vcount or 0)
         return sum(1 for v in self._iter_verdicts() if v.get("group") == group)
 
+    def find_verdict_by_msg(self, group: str, msg_id: str) -> Optional[dict]:
+        """按群 + 消息 ID 找已有判定，用于举报去重。"""
+        if not msg_id:
+            return None
+        for v in self._iter_verdicts(reverse=True):
+            if str(v.get("group") or "") == str(group) and str(v.get("msg_id") or "") == str(msg_id):
+                return v
+        return None
+
     def get_verdict(self, vid: int) -> Optional[dict]:
         try:
             target = int(vid)
@@ -1140,9 +1149,16 @@ class ModerationStore:
 
     def list_verdicts(self, group: str = "", limit: int = 100) -> list[dict]:
         out: list[dict] = []
+        seen_msg = set()
         for v in self._iter_verdicts():
             if group and v.get("group") != group:
                 continue
+            msg_id = str(v.get("msg_id") or "")
+            if msg_id:
+                key = (str(v.get("group") or ""), msg_id)
+                if key in seen_msg:
+                    continue
+                seen_msg.add(key)
             out.append(v)
             if len(out) >= int(limit):
                 break
@@ -1257,6 +1273,7 @@ class ModerationStore:
                 continue
             out.append({
                 "id": v.get("id"),
+                "msg_id": v.get("msg_id") or "",
                 "kind": kind,
                 "created_at": v.get("created_at"),
                 "target": v.get("target") or "",

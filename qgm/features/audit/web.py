@@ -11,6 +11,7 @@ from ...kernel import data_health
 from ...kernel.timefmt import fmt_duration, fmt_ts
 from ...kernel.text import _recall_hint, _refresh_hint
 from . import record as audit_record
+from . import rule_templates
 from ..records.query import usage_summary, verdict_day_stats, verdict_stats
 from ..lexicon import variant_stats
 
@@ -152,6 +153,15 @@ async def web_mod_detail(host):
             "admins": host.mod.get_admins(g),
             "stats": host.mod.stats(g),
         })
+
+async def web_mod_rule_templates(host):
+        items = [
+            {"name": name, "desc": t["desc"],
+             "rules": [{"name": n, "desc": d, "seconds": sec}
+                       for n, d, sec in t["rules"]]}
+            for name, t in rule_templates.TEMPLATES.items()
+        ]
+        return json_response({"items": items})
 
 async def web_mod_rules_save(host):
         payload = await request.json(default={})

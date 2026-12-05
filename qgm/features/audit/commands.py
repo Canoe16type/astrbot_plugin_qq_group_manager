@@ -7,6 +7,7 @@ import time
 
 from ...kernel.timefmt import fmt_duration
 from .rules import RULE_USAGE_ADD, RULE_USAGE_SET, parse_rule_spec
+from . import rule_templates
 
 
 async def _cmd_mod(host, event, parts):
@@ -45,7 +46,7 @@ async def _cmd_mod(host, event, parts):
             else:
                 await host._reply(
                     event,
-                    "发送失败。主动消息要求群内 24 小时内有人 @ 过机器人（11251），"
+                    "发送失败。主动消息可能因群未开启推送或无权限而失败（40034105），"
                     "先在本群 @ 我一下再试；入群事件那条路不受此限制。",
                 )
             return
@@ -127,6 +128,24 @@ async def _cmd_rules(host, event, parts):
         if not host._is_admin(event):
             await host._reply(event, host._mod_tpl(g, "mod_need_admin"))
             return
+
+        if sub in ("模板", "预设"):
+            if len(parts) < 3:
+                await host._reply(event, rule_templates.render_list())
+                return
+            name = parts[2]
+            if len(parts) < 4 or parts[3] not in ("应用", "apply"):
+                await host._reply(event, rule_templates.render_preview(name, len(rules)))
+                return
+            existing = {str(r.get("name") or "") for r in rules}
+            added = 0
+            for r in rule_templates.rules_for(name):
+                if r["name"] in existing:
+                    continue
+                host.mod.add_rule(g, r)
+                added += 1
+            host.logger.info(f"[群规][模板] group={g[-6:]} template={name} added={added}")
+            await host._reply(event, f"模板「{name}」已应用：新增 {added} 条，当前共 {len(host.mod.get_rules(g))} 条。")
 
         if sub in ("设置", "修改"):
             text = " ".join(parts[2:]).strip()

@@ -501,6 +501,7 @@ async function loadRecords() {
         return esc(v.skipped_reason || (v.violation ? "未执行" : "-"));
       })()}</td>` +
       `<td>${v.from_cache ? "是" : "否"}</td>` +
+      `<td>${(() => { const ap = ({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[v.appeal_status]; return ap ? `<span class="tag" title="${esc(v.appeal_result || "")}">${ap}</span>` : "未申诉"; })()}</td>` +
       `<td style="white-space:nowrap"><button class="btn" data-fb="${v.id}">误判</button> ` +
       `<button class="btn" data-ok="${v.id}" title="判定正确，加入提示词正例">正确</button> ` +
       (v.executed && !v.revoked ? `<button class="btn" data-rv="${v.id}" title="撤销这条处罚并致歉">撤销</button> ` : "") +
@@ -543,8 +544,10 @@ async function loadTodo() {
         `<td>${esc(it.created_at_text || ts2str(it.created_at))}</td>` +
         `<td><span class="tag ${String(it.kind || "").startsWith("variant") ? "hit" : ""}">${esc(TODO_KIND_LABEL[it.kind] || it.kind)}</span></td>` +
         `<td>${esc((it.target_name || it.target || "-").slice(0, 12))}</td>` +
-        `<td title="${esc(it.text || "")}">${esc((it.text || "").slice(0, 18))}` +
-        (vkind ? `<span class="hint"> · ${esc(vkind)}${it.variant_recalled ? " · 已撤回" : ""}</span>` : "") + strikeTxt + `</td>` +
+        `<td title="${esc(it.text || "")}"><div>${esc((it.text || "").slice(0, 36)) || "<span class=\"hint\">无原文</span>"}</div>` +
+        `<div class="hint">${esc(CAT_LABELS[it.category] || it.category || "未分类")}` +
+        (it.reason ? ` · ${esc(String(it.reason).slice(0, 48))}` : "") +
+        (vkind ? ` · ${esc(vkind)}${it.variant_recalled ? " · 已撤回" : ""}` : "") + `</div>` + strikeTxt + `</td>` +
         `<td>${esc(it.suggest_text || "-")}</td>` +
         `<td style="white-space:nowrap">` +
         `<button class="btn small" data-td-act="recall">撤回</button> ` +
@@ -709,6 +712,7 @@ function showVerdictDetail(v) {
       : "-"],
     ["撤销", v.revoked ? `已于 ${ts2str(v.revoked.at)} 由 ${v.revoked.by_name || v.revoked.by || "-"} 撤销`
       + `（${v.revoked.reason || "未填理由"}）` + (v.revoked.unmute_needed ? (v.revoked.unmute_ok ? "，禁言已解除" : "，解禁失败") : "") : "-"],
+    ["申诉", v.appeal_status ? `${({pending:"复核中",accepted:"复核通过·已撤销",rejected:"复核维持",failed:"复核不可用"})[v.appeal_status] || v.appeal_status}${v.appeal_result ? "：" + v.appeal_result : ""}` : "未申诉"],
   ];
   const wrap = document.createElement("div");
   wrap.id = "vd-modal";
@@ -748,7 +752,7 @@ async function exportVerdicts() {
     const cats = (detail && detail.cat_names) || CAT_LABELS;
     const head = ["时间（AstrBot 时区）", "群", "消息ID", "来源", "对象", "原文", "原文总长", "是否截断", "图片数",
       "维度", "类型", "是否违规", "严重度", "置信度", "理由", "命中规则",
-      "动作", "已执行", "试运行", "模型", "缓存命中", "人工标注", "标注备注"];
+      "动作", "已执行", "试运行", "模型", "缓存命中", "申诉", "人工标注", "标注备注"];
     const lines = [head.join(",")];
     items.forEach((v) => {
       lines.push([
@@ -759,6 +763,7 @@ async function exportVerdicts() {
         v.violation ? "是" : "否", v.severity, v.confidence, v.reason, v.rule_name,
         v.executed ? "已禁言" + fmtDur(v.ban_seconds) : (v.skipped_reason || (v.violation ? "未执行" : "-")),
         v.executed ? "是" : "否", v.dry_run ? "是" : "否", v.model, v.from_cache ? "是" : "否",
+        v.appeal_status ? `${({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[v.appeal_status] || v.appeal_status}${v.appeal_result ? "：" + v.appeal_result : ""}` : "未申诉",
         v.feedback === "false_positive" ? "误判" : (v.feedback === "true_positive" ? "正确" : ""),
         v.feedback_note || "",
       ].map(csvCell).join(","));
@@ -905,6 +910,25 @@ async function saveRules() {
   } catch (e) {
     toast("保存失败：" + e.message, true);
   }
+}
+
+/* ---------------- 群规模板 ---------------- */
+async function openRuleTemplates() {
+  let data;
+  try { data = await bridge.apiGet("mod/rules/templates"); }
+  catch (e) { return toast("读取群规模板失败：" + e.message, true); }
+  const items = (data && data.items) || [];
+  const body = items.map((t) => '<article class="rule-tpl-card"><div class="rule-tpl-head"><span class="rule-tpl-name">' + esc(t.name) + '</span><span class="rule-tpl-count">' + (t.rules || []).length + ' 条</span></div><p class="rule-tpl-desc">' + esc(t.desc || '') + '</p><div class="rule-tpl-rules">' + (t.rules || []).map((r) => '<div class="rule-tpl-rule"><b>' + esc(r.name) + '</b><span>' + esc(r.desc || '') + '</span><em>' + Math.round((r.seconds || 0) / 60) + ' 分钟</em></div>').join('') + '</div><button class="rule-tpl-btn" data-tpl="' + esc(t.name) + '">追加到当前群规</button></article>').join('');
+  const wrap = openOverlay("rule-templates", '<div class="overlay-head"><b>套用群规模板</b></div><p class="rule-tpl-lead">选择一套模板追加到当前编辑列表；仍需点「保存本群群规」才生效。不覆盖现有规则，不启用词库或正则。</p><div class="rule-tpl-grid">' + body + '</div><div class="rule-tpl-foot"><button class="btn" data-x="close">关闭</button></div>');
+  wrap.querySelectorAll('[data-tpl]').forEach((btn) => {
+    btn.onclick = () => {
+      const t = items.find((x) => x.name === btn.dataset.tpl); if (!t) return;
+      if (!detail) return toast("先选择群", true);
+      detail.rules = detail.rules || []; const existing = new Set(detail.rules.map((r) => r.name)); let added = 0;
+      (t.rules || []).forEach((r) => { if (existing.has(r.name)) return; detail.rules.push({ name: r.name, desc: r.desc || '', category: "other", severity: "medium", seconds: r.seconds || 600, enabled: true }); existing.add(r.name); added++; });
+      renderRules(); wrap.remove(); toast(`已追加 ${added} 条，记得保存本群群规`);
+    };
+  });
 }
 
 /* ---------------- 群规导出 / 转移到其他群 ---------------- */
@@ -1146,6 +1170,8 @@ async function initModeration() {
   $("btn-save-rules").onclick = saveRules;
   const _btnExport = $("btn-export-rules");
   if (_btnExport) _btnExport.onclick = exportRules;
+  const _btnTemplates = $("btn-rule-templates");
+  if (_btnTemplates) _btnTemplates.onclick = openRuleTemplates;
   const _btnTransfer = $("btn-transfer-rules");
   if (_btnTransfer) _btnTransfer.onclick = transferRules;
   $("btn-save-settings").onclick = saveSettings;

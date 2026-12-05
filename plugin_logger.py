@@ -4,7 +4,7 @@ import sys as _sys
 
 try:  # 以包方式加载（AstrBot）
     from .qgm.integrations import plugin_logger as _impl
-except ImportError:  # 测试脚本把插件目录直接加进 sys.path 的情况
+except ImportError:  # 非包加载（插件目录在 sys.path）；仍需 astrbot 已安装
     from qgm.integrations import plugin_logger as _impl
 
 _sys.modules[__name__] = _impl
