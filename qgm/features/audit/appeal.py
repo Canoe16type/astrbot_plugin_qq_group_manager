@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 from ...integrations import button_kit
+from . import basis as audit_basis
 
 APPEAL_KEEP_DAYS = 30
 
@@ -203,8 +204,8 @@ async def handle_button(host, event, vid: int) -> bool:
         item["status"] = "rejected"; _save(host, data)
         host.mod.update_verdict(vid, appeal_status="rejected", appeal_result=str(review.get("reason") or "维持原处罚"))
         host.logger.info(f"[申诉][拒绝] verdict={vid} action={action}")
-        tpl = "msg_appeal_rejected_rule" if str(review.get("basis") or "") == "keyword" else "msg_appeal_rejected"
-        await _send_passive(host, event, host._render(tpl, record_id=vid), reply_id)
+        detail = audit_basis.basis_detail(host, group, review)
+        await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid, basis_detail=detail), reply_id)
     return True
 
 

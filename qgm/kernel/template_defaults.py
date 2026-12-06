@@ -220,4 +220,3 @@ TEMPLATE_DEFAULTS.update({'msg_appeal_prompt': '如认为本次处罚有误，�
 
 TEMPLATE_DEFAULTS['msg_appeal_limit']='今日申诉次数已达上限。'
 
-TEMPLATE_DEFAULTS['msg_appeal_rejected_rule']='复核维持：本次命中关键词规则。若认为规则本身误伤，请联系管理员调整本群群规或词库。'

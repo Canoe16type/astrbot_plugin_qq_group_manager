@@ -1105,7 +1105,7 @@ violation / category / severity / confidence / reason / evidence
 
 不会因为“用户申诉了”而放宽，也不会额外加严；`scene="申诉复核"` 只用于日志标签，不进入提示词。
 
-关键词层命中后，复核仍会命中同一条关键词，因此会维持处罚；拒绝文案会明确提示“关键词规则命中，请联系管理员调整群规/词库”，不会偷偷改成强制走模型。规则本身是否合理，应该由管理员调整规则解决，而不是靠申诉绕过。
+关键词层命中后，复核仍会命中同一条关键词，因此会维持处罚；拒绝文案会显示复核依据（关键词 / 语义 / 图像 / 具体群规第几条），不会偷偷改成强制走模型。规则本身是否合理，应该由管理员调整规则解决，而不是靠申诉绕过。
 
 ### 输入边界
 
@@ -1137,7 +1137,7 @@ violation / category / severity / confidence / reason / evidence
 | `msg_appeal_prompt` | `{record_id}` `{username}` | 处罚消息里的申诉按钮提示 |
 | `msg_appeal_pending` | `{record_id}` | 已受理，复核中 |
 | `msg_appeal_accepted` | `{record_id}` | 复核通过、处罚撤销 |
-| `msg_appeal_rejected` | `{record_id}` | 复核维持 |
+| `msg_appeal_rejected` | `{record_id}` `{basis_detail}` | 复核维持，并显示依据（关键词/语义/图像/群规条目） |
 | `msg_appeal_failed` | 无 | 复核不可用 |
 | `msg_appeal_not_self` | 无 | 非本人点击 |
 | `msg_appeal_limit` | 无 | 当日次数上限 |

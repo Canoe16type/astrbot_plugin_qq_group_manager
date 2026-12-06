@@ -886,8 +886,8 @@
       "msg_appeal_rejected": {
         "description": "申诉 · 复核维持",
         "type": "text",
-        "default": "复核完成：维持原处罚。",
-        "hint": "变量：{record_id} {username}"
+        "default": "复核完成：维持原处罚。依据：{basis_detail}",
+        "hint": "变量：{record_id} {basis_detail}"
       },
       "msg_appeal_failed": {
         "description": "申诉 · 复核不可用",
@@ -906,12 +906,6 @@
         "type": "text",
         "default": "今日申诉次数已达上限。",
         "hint": "变量：无"
-      },
-      "msg_appeal_rejected_rule": {
-        "description": "申诉 · 关键词规则维持",
-        "type": "text",
-        "default": "复核维持：本次命中关键词规则。若认为规则本身误伤，请联系管理员调整本群群规或词库。",
-        "hint": "变量：{record_id}"
       }
     },
     "hint": "{变量} 会被替换为实际内容；留空则用默认文案"
