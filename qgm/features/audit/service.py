@@ -180,8 +180,6 @@ async def report_violation(host, event, parts):
             "usage": verdict.get("usage") or {},
             "latency_ms": int(verdict.get("latency_ms") or 0),
         })
-        if result.get("executed") and not result.get("dry_run"):
-            await appeal.send_button(host, rec, event)
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
             f"[审核] 已记录 动作={rec.get('action')} 违规={rec.get('violation')} "
@@ -277,6 +275,8 @@ async def report_violation(host, event, parts):
             user=rep.get("sender_name") or "",
             reason=result["reason"],
         ))
+        if result.get("executed") and not result.get("dry_run"):
+            await appeal.send_button(host, rec, event)
     except Exception as e:
         host.logger.exception(f"[审核] 处理举报异常: {e}")
         await host._reply(event, host._mod_tpl(g, "mod_failed", error=str(e)[:60]))

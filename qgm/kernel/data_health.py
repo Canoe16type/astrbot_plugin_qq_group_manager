@@ -28,6 +28,7 @@ FILES = (
     "mod_rules.json",
     "mod_admins.json",
     "mod_group_meta.json",
+    "member_group_prefs.json",
     "msg_formats.json",
 )
 MANIFEST = "backup_manifest.json"
@@ -36,7 +37,7 @@ CATEGORIES = {
     "groups": ("known_groups.json", "members.json", "member_stats.json", "member_daily_stats.json"),
     "records": ("mod_verdicts.jsonl", "appeals.json", "mute_history.json", "recall_history.json", "kick_history.json"),
     "settings": ("mod_settings.json", "mod_templates.json", "msg_formats.json", "mod_rules.json",
-                 "mod_admins.json", "mod_group_meta.json"),
+                 "mod_admins.json", "mod_group_meta.json", "member_group_prefs.json"),
     "state": ("group_intro_state.json", "variant_stats.json", "lexicon_state.json"),
 }
 MAX_IMPORT_BYTES = 25 * 1024 * 1024

@@ -56,6 +56,8 @@ def _register_web_apis(host):
         ctx.register_web_api(f"/{WEB_API_PREFIX}/mod/group_names/refresh", host.web_mod_group_names_refresh, ["POST"], "审核-拉取群名")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/members", host.web_members, ["GET"], "成员档案-列表")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/members/stats", host.web_members_stats, ["GET"], "成员档案-统计")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/members/rejoin", host.web_members_rejoin, ["GET"], "成员档案-多次文案开关")
+        ctx.register_web_api(f"/{WEB_API_PREFIX}/members/rejoin/save", host.web_members_rejoin_save, ["POST"], "成员档案-保存多次文案开关")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/members/update", host.web_members_update, ["POST"], "成员档案-改昵称/备注")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/members/delete", host.web_members_delete, ["POST"], "成员档案-删除")
         ctx.register_web_api(f"/{WEB_API_PREFIX}/members/clear_left", host.web_members_clear_left, ["POST"], "成员档案-清理已退群")

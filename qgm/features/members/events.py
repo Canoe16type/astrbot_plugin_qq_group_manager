@@ -12,6 +12,7 @@ try:
 except ImportError:
     import button_kit  # type: ignore
 
+from . import group_prefs
 try:
     from .... import member_registry as member_registry_lib
 except ImportError:  # 测试把插件目录直接加入 sys.path 时
@@ -147,7 +148,7 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
             extra = ""
             if joined_at:
                 extra = f"\n在群 {days} 天 · 共发言 {msgs} 条"
-            tpl_key = "msg_member_leave_rejoin" if leave_count > 1 else "msg_member_remove_notify"
+            tpl_key = "msg_member_leave_rejoin" if leave_count > 1 and group_prefs.rejoin_copy(host, g) else "msg_member_remove_notify"
             text = host._render(
                 tpl_key,
                 username=username or "某位成员",
@@ -495,7 +496,7 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
                 counts = {}
         join_count = int(counts.get("join_count") or 1)
         leave_count = int(counts.get("leave_count") or 0)
-        tpl_key = "msg_welcome_rejoin" if join_count > 1 else "msg_welcome_after_approve"
+        tpl_key = "msg_welcome_rejoin" if join_count > 1 and group_prefs.rejoin_copy(host, group_openid) else "msg_welcome_after_approve"
         text = host._render(
             tpl_key,
             username=username or "新朋友",
