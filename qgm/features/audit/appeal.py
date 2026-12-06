@@ -101,6 +101,9 @@ async def send_button(host, rec: dict, event=None) -> None:
     if action not in ("mute", "recall"):
         host.logger.info(f"[申诉] 未发送按钮：动作={action}，仅支持 mute/recall")
         return
+    if str(rec.get("basis") or "") in ("keyword", "rule"):
+        host.logger.info(f"[申诉] 未发送按钮：依据={rec.get('basis')}，纯规则命中不支持申诉")
+        return
     if not rec.get("target"):
         host.logger.info(f"[申诉] 未发送按钮：记录未包含 target，verdict={rec.get('id')}")
         return
@@ -183,7 +186,7 @@ async def handle_button(host, event, vid: int) -> bool:
 
     rep = {"text": str(rec.get("text") or ""), "sender": sender,
            "sender_name": str(rec.get("target_name") or ""), "unattributed": False}
-    review = host._mod_review_fast(group, rep, scene="申诉复核")
+    review = host._mod_review_fast(group, rep, scene="申诉复核", use_cache=False)
     if review is None:
         review = await host._mod_review_llm(
             event, group, rep, list(rec.get("context") or []), scene="申诉复核"

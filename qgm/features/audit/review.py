@@ -24,7 +24,8 @@ def evidence_matches(text: str, evidence: str) -> bool:
     return bool(ev) and ev in norm(text)
 
 
-def review_fast(host, group: str, rep: dict, respect_switches: bool = True, scene: str = "举报"):
+def review_fast(host, group: str, rep: dict, respect_switches: bool = True,
+                scene: str = "举报", use_cache: bool = True):
         """L0 关键词 + L1 缓存：零成本，命中直接出结果。
 
         respect_switches=False 时忽略「关键词层」开关（供 /审核 测试、页面试跑等诊断入口用）。
@@ -55,7 +56,7 @@ def review_fast(host, group: str, rep: dict, respect_switches: bool = True, scen
                 "source": src,
                 "from_cache": False,
             }
-        cached = host.mod.cache_get(text)
+        cached = host.mod.cache_get(text) if use_cache else None
         if cached and cached.get("violation"):
             cached["from_cache"] = True
             host.logger.info(f"{ctx}[{scene}][零成本层] 判定缓存命中，未调用模型")

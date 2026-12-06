@@ -2104,9 +2104,9 @@ class QQGroupManager(Star):
         self._mod_few_shot = "".join(lines)
 
     def _mod_review_fast(self, group: str, rep: dict, respect_switches: bool = True,
-                         scene: str = "举报"):
+                         scene: str = "举报", use_cache: bool = True):
         """薄壳：判定层见 qgm.features.audit.review。"""
-        return audit_review.review_fast(self, group, rep, respect_switches, scene)
+        return audit_review.review_fast(self, group, rep, respect_switches, scene, use_cache)
 
     async def _mod_review_llm(self, event, group: str, rep: dict,
                               context_lines: list[str], reporter_note: str = "",
