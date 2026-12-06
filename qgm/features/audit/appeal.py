@@ -8,6 +8,12 @@ from pathlib import Path
 
 from ...integrations import button_kit
 
+APPEAL_KEEP_DAYS = 30
+
+
+class AppealStoreError(RuntimeError):
+    """申诉账本读取/解析失败：必须 fail-closed，不能拿空账本覆盖。"""
+
 
 def _enabled(host) -> bool:
     return bool(host._read_config_value(("appeal", "enable"), default=True,
@@ -45,13 +51,39 @@ def _path(host) -> Path:
 
 
 def _load(host) -> dict:
+    p = _path(host)
     try:
-        return json.loads(_path(host).read_text(encoding="utf-8"))
-    except Exception:
+        raw = p.read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {"items": []}
+    except OSError as e:
+        raise AppealStoreError(f"读取申诉账本失败: {e}") from e
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise AppealStoreError(f"申诉账本 JSON 损坏: {e}") from e
+    if not isinstance(data, dict) or not isinstance(data.get("items", []), list):
+        raise AppealStoreError("申诉账本结构无效")
+    return data
+
+
+def _prune(data: dict) -> dict:
+    """保留 30 天；pending 不丢，避免旧账本里的复核中记录被清掉。"""
+    cutoff = int(time.time()) - APPEAL_KEEP_DAYS * 86400
+    items = []
+    for x in data.get("items", []):
+        try:
+            created = int(x.get("created_at") or 0)
+        except Exception:
+            created = 0
+        if created >= cutoff or str(x.get("status")) == "pending":
+            items.append(x)
+    data["items"] = items
+    return data
 
 
 def _save(host, data: dict) -> None:
+    data = _prune(data)
     p = _path(host)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
@@ -115,12 +147,20 @@ async def handle_button(host, event, vid: int) -> bool:
     if rec.get("revoked"):
         await _send_passive(host, event, "该处罚已撤销。", reply_id)
         return True
+    if str(rec.get("appeal_status") or "") in ("pending", "accepted", "rejected"):
+        await _send_passive(host, event, host._render("msg_appeal_rejected"), reply_id)
+        return True
     action = str(rec.get("action") or "")
     if action not in ("mute", "recall") or not _allow(host, action):
         await _send_passive(host, event, "该记录不支持复核。", reply_id)
         return True
 
-    data = _load(host)
+    try:
+        data = _load(host)
+    except AppealStoreError as e:
+        host.logger.warning(f"[申诉][失败] verdict={vid} reason=store_unreadable detail={e}")
+        await _send_passive(host, event, host._render("msg_appeal_failed"), reply_id)
+        return True
     items = data.setdefault("items", [])
     limit = int(host._read_config_value(("appeal", "max_per_day"), default=3))
     today = int(time.time() // 86400)
@@ -163,13 +203,17 @@ async def handle_button(host, event, vid: int) -> bool:
         item["status"] = "rejected"; _save(host, data)
         host.mod.update_verdict(vid, appeal_status="rejected", appeal_result=str(review.get("reason") or "维持原处罚"))
         host.logger.info(f"[申诉][拒绝] verdict={vid} action={action}")
-        await _send_passive(host, event, host._render("msg_appeal_rejected", record_id=vid), reply_id)
+        tpl = "msg_appeal_rejected_rule" if str(review.get("basis") or "") == "keyword" else "msg_appeal_rejected"
+        await _send_passive(host, event, host._render(tpl, record_id=vid), reply_id)
     return True
 
 
 def list_text(host, group: str = "", limit: int = 20) -> str:
     """管理员查看当前群最近申诉记录。"""
-    all_items = _load(host).get("items", [])
+    try:
+        all_items = _load(host).get("items", [])
+    except AppealStoreError:
+        return "申诉账本读取失败，请检查 appeals.json。"
     if group:
         all_items = [x for x in all_items if str(x.get("group") or "") == group]
     items = all_items[-max(1, int(limit)):]

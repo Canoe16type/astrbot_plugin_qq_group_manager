@@ -1105,6 +1105,8 @@ violation / category / severity / confidence / reason / evidence
 
 不会因为“用户申诉了”而放宽，也不会额外加严；`scene="申诉复核"` 只用于日志标签，不进入提示词。
 
+关键词层命中后，复核仍会命中同一条关键词，因此会维持处罚；拒绝文案会明确提示“关键词规则命中，请联系管理员调整群规/词库”，不会偷偷改成强制走模型。规则本身是否合理，应该由管理员调整规则解决，而不是靠申诉绕过。
+
 ### 输入边界
 
 复核会复用 verdict 保存的原文和上下文；历史记录没有保存的图片、举报备注、当时完整群聊窗口不保证参与复核。  
@@ -1139,6 +1141,12 @@ violation / category / severity / confidence / reason / evidence
 | `msg_appeal_failed` | 无 | 复核不可用 |
 | `msg_appeal_not_self` | 无 | 非本人点击 |
 | `msg_appeal_limit` | 无 | 当日次数上限 |
+
+### 账本与保留
+
+- `appeals.json` 只保留最近 30 天；pending 不自动清
+- 超过 30 天后，同一 verdict 仍由 verdict 的 `appeal_status` 阻止重复申诉
+- 账本读取/解析失败时 fail-closed：不写入空账本、不覆盖历史，只提示稍后再试
 
 ### 申诉日志
 
