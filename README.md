@@ -7,7 +7,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.17.0-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.18.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
@@ -43,11 +43,11 @@
 | **处罚申诉** | AI 禁言/撤回消息带「申请复核」按钮，同一标准复核，误判撤销并排除前科 |
 | **群规模板** | 基础/严格广告/宽松闲聊三套模板，面板或命令预览后追加 |
 | **入群审批** | 入群申请推到群里，带「通过 / 拒绝」按钮，也可用 `/群管 审批` |
-| **成员档案** | 保存 `openid ↔ 昵称/备注`，统计入群/退群次数，退群通知带当天序号 |
+| **成员档案** | 保存 `openid ↔ 昵称/备注`，统计入群/退群次数；多次进/退群文案可按群关闭 |
 | **统一记录** | `/群管 记录` 查判定/禁言/撤回/踢人；普通成员可查自己的记录 |
 | **Web 面板** | 状态、群列表、群规、词典、记录、日志、设置都在一个面板里 |
 | **消息模板** | 审核、欢迎、退群、审批等话术统一在「设置 → 消息模板」 |
-| **数据备份** | 分类备份/导入/导出/恢复，升级前自动备份，含插件设置与消息模板 |
+| **数据备份** | 分类备份/导入/导出/恢复，升级前自动备份，含插件设置、消息模板与自定义词库 |
 | **使用指南** | 面板帮助中心内置完整 GUIDE 阅读器，数据迁移检查可只读扫描旧文件 |
 | **词库与变体** | 内置/自定义词库、白名单、命中测试；变体只做关键词兜底 |
 
