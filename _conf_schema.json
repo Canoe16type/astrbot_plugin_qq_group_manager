@@ -923,7 +923,7 @@
           "WARNING",
           "ERROR"
         ],
-        "default": "INFO",
+        "default": "DEBUG",
         "hint": "面板日志页按此级别记录；排障建议 DEBUG"
       },
       "log_max_entries": {
@@ -935,7 +935,7 @@
       "log_to_file": {
         "description": "日志写入文件",
         "type": "bool",
-        "default": false,
+        "default": true,
         "hint": "文件位于 data/plugin_data/astrbot_plugin_qq_group_manager/"
       },
       "log_keep_days": {
