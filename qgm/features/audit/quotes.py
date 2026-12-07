@@ -18,7 +18,7 @@ def _mod_resolve_reported(host, event):
         """
         out = {
             "quoted": False, "resolved": False, "id": "", "text": "",
-            "sender": "", "sender_name": "", "images": [], "ts": time.time(),
+            "sender": "", "sender_name": "", "member_role": "", "images": [], "ts": time.time(),
         }
         g = event.get_group_id()
         if not g:

@@ -20,8 +20,8 @@ def init_plugin(host, context, config=None):
         host.config = config
         host.log_buffer = LogBuffer(
             max_entries=int(host._read_config_value(("log", "log_max_entries"), default=300, legacy_keys=("log_max_entries",))),
-            level=str(host._read_config_value(("log", "log_level"), default="DEBUG", legacy_keys=("log_level",))),
-            to_file=bool(host._read_config_value(("log", "log_to_file"), default=True, legacy_keys=("log_to_file",))),
+            level=str(host._read_config_value(("log", "log_level"), default="INFO", legacy_keys=("log_level",))),
+            to_file=bool(host._read_config_value(("log", "log_to_file"), default=False, legacy_keys=("log_to_file",))),
             keep_days=int(host._read_config_value(("log", "log_keep_days"), default=14, legacy_keys=("log_keep_days",))),
             log_dir=host._plugin_data_dir(),
             plugin_name=PLUGIN_NAME,

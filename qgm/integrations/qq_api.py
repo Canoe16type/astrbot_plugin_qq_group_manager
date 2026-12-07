@@ -113,6 +113,7 @@ class QQApi:
                        body: dict | None = None) -> dict:
         url = f"{API_BASE}{path}"
         auth_retried = False
+        retry_safe = method.upper() == "GET"
         last_error: Exception | None = None
         for attempt in range(3):
             token = await self.get_access_token()
@@ -149,7 +150,7 @@ class QQApi:
                         self._token_expire_at = 0.0
                         self._log("WARNING", f"[api] {method} {path} 返回 401，清理 token 后重试")
                         continue
-                    if resp.status == 429 or resp.status >= 500:
+                    if (resp.status == 429 or resp.status >= 500) and retry_safe:
                         last_error = QQApiError(
                             str(data.get("message") or data.get("msg") or text[:200]),
                             code=data.get("code"), status=resp.status,
@@ -166,7 +167,7 @@ class QQApi:
                     return data
             except aiohttp.ClientError as e:
                 last_error = e
-                if attempt < 2:
+                if retry_safe and attempt < 2:
                     delay = 0.5 * (2 ** attempt)
                     self._log("WARNING", f"[api] {method} {path} 网络错误，{delay:.1f}s 后重试: {e}")
                     await asyncio.sleep(delay)

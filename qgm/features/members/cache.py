@@ -14,6 +14,16 @@ except ImportError:
     import member_event  # type: ignore
 
 
+def _in_scope(host, group: str, platform_id: str = "") -> bool:
+    scope = getattr(host, "_group_in_scope", None)
+    if not callable(scope):
+        return True
+    try:
+        return bool(scope(group, platform_id))
+    except Exception:  # noqa: silent-cleanup（配置未初始化时按兼容放行）
+        return True
+
+
 def _load_recent_msgs(host):
         """启动时恢复最近消息缓存（只保留 10 分钟内），让重载前的消息也能被举报定位。"""
         try:
@@ -27,6 +37,8 @@ def _load_recent_msgs(host):
         now = time.time()
         try:
             for g, lst in (data or {}).items():
+                if not _in_scope(host, str(g), ""):
+                    continue
                 keep = [r for r in lst if isinstance(r, dict) and now - float(r.get("ts") or 0) <= 600]
                 if keep:
                     host._recent_group_msgs[str(g)] = keep[-200:]
@@ -45,6 +57,7 @@ def _save_recent_msgs(host, force=False):
             data = {
                 g: [r for r in lst if now - float(r.get("ts") or 0) <= 600][-200:]
                 for g, lst in host._recent_group_msgs.items()
+                if _in_scope(host, str(g), "")
             }
             tmp = host._recent_cache_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
@@ -62,6 +75,17 @@ def _sender_group_nickname(event) -> str:
     if isinstance(author, dict):
         return str(author.get("member_nickname") or "").strip()
     return str(getattr(author, "member_nickname", "") or "").strip() if author is not None else ""
+
+
+def _sender_member_role(event) -> str:
+    """全量群消息的 author.member_role：owner/admin/member。"""
+    raw = getattr(getattr(event, "message_obj", None), "raw_message", None)
+    author = raw.get("author") if isinstance(raw, dict) else getattr(raw, "author", None)
+    if isinstance(author, dict):
+        role = author.get("member_role") or ""
+    else:
+        role = getattr(author, "member_role", "") if author is not None else ""
+    return str(role or "").strip().lower()
 
 
 def _sender_display_name(event) -> str:
@@ -88,6 +112,8 @@ def _record_recent_msg(host, event):
         try:
             g = event.get_group_id()
             if not g:
+                return
+            if not _in_scope(host, g, event.get_platform_id()):
                 return
             host._last_active_group = g
             msg_id = str(getattr(event.message_obj, "message_id", "") or "")
@@ -117,6 +143,7 @@ def _record_recent_msg(host, event):
                 "ts": time.time(),
                 "sender": event.get_sender_id() or "",
                 "sender_name": _sender_display_name(event),
+                "member_role": _sender_member_role(event),
                 # 图片地址：仅本地留存，供 /举报 的多模态审核取用（QQ 图片
                 # URL 会过期，举报稍晚就可能取不到，所以必须提前存下来）。
                 "images": images,
