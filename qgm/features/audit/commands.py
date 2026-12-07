@@ -129,7 +129,7 @@ async def _cmd_rules(host, event, parts):
             await host._reply(event, host._mod_tpl(g, "mod_need_admin"))
             return
 
-        if sub in ("模板", "预设"):
+        if sub in ("模板", "模版", "预设"):
             if len(parts) < 3:
                 await host._reply(event, rule_templates.render_list())
                 return
