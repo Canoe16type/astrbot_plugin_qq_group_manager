@@ -26,7 +26,12 @@ python3 tools/check_metadata.py          # 元数据 / 配置 / 版本号一致�
 # 开发工具已拆到独立仓库（https://github.com/Canoe16type/astrbot_plugin_qq_group_manager_devtools）：
 #   git clone 后设置 QGM_PLUGIN_DIR 指向本插件目录，再跑 selftest_lexicon / selftest_variant / ...
 # 本仓库只保留 tools/check_metadata.py（版本/徽章/实测版本校验）
-python -m unittest discover -s tests -v     # 当前 462 例：指令别名 / 审核加固 / 撤销 / 存储 / 智能分级 / 话术 / 缓存
+# 测试按 plugins.<插件目录> 导入；直接在仓库里跑会报 45 个 import error
+cd ..
+mkdir -p plugins
+ln -sfn astrbot_plugin_qq_group_manager plugins/astrbot_plugin_qq_group_manager
+PYTHONPATH=. python -m unittest discover -s plugins/astrbot_plugin_qq_group_manager/tests -v
+# 当前 466 例：指令别名 / 审核加固 / 撤销 / 存储 / 智能分级 / 话术 / 缓存
 node --check pages/dashboard/app.js         # 动过面板必跑
 ```
 

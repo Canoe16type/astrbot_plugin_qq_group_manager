@@ -857,6 +857,22 @@ class QQGroupManager(Star):
         # 剥离所有 <@openid> 文本（QQ 官方消息中 @ 就是这种纯文本格式）
         return re.sub(r"<@!?[0-9A-Za-z_-]+>", " ", text).strip()
 
+    def _reload_after_restore(self):
+        """恢复备份后统一重载内存态，避免旧数据被下一次保存写回。"""
+        self.mod.reload()
+        try:
+            self.lexicons.reload()
+        except Exception as e:
+            self.logger.warning(f"[数据][恢复] 词库重载失败: {e}")
+        self._recent_group_msgs = {}
+        self._load_recent_msgs()
+        self._tpl_formats = self._load_tpl_formats()
+        self._known_groups = {}
+        try:
+            self._load_known_groups()
+        except Exception:  # noqa: silent-cleanup（旧版本可能没有该方法）
+            pass
+
     def _load_recent_msgs(self):
         """薄壳：见 qgm/features/members/cache.py。"""
         return members_cache._load_recent_msgs(self)
@@ -1115,7 +1131,7 @@ class QQGroupManager(Star):
     @qgm_group.command("踢人")
     @_with_log_context
     async def g_kick(self, event: AstrMessageEvent):
-        """踢人 [拉黑] @成员... [理由]；踢人记录请用 /群管 记录 踢人"""
+        """踢人 @成员... [理由]；踢人记录请用 /群管 记录 踢人"""
         await self._run_command(event, forced_cmd="/踢人", skip=1)
 
     @qgm_group.command("撤回")

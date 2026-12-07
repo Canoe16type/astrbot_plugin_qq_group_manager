@@ -580,6 +580,24 @@ class ModerationStore:
         self._stats_cache: dict[str, tuple[float, dict]] = {}   # group -> (ts, 计数结果)
         self._seq: int = self._max_verdict_id()
 
+    def reload(self) -> None:
+        """恢复备份后从磁盘重新加载规则/设置/模板/名单/元数据。"""
+        self.rules = self._load(self._rules_path, {}) or {}
+        self.settings = self._load(self._settings_path, {}) or {}
+        self.templates = self._load(self._tpl_path, {}) or {}
+        self._migrate_verdicts()
+        try:
+            self._seq, self._vcount = self._load_vmeta()
+        except Exception:
+            self._seq, self._vcount = 0, 0
+        self.admins = (self._load(self._admin_path, {}) or {}).get("groups") or {}
+        meta = self._load(self._meta_path, {}) or {}
+        self.group_meta = meta.get("groups") or {}
+        self.bot_meta = meta.get("bots") or {}
+        self._kw_cache.clear()
+        self._stats_cache.clear()
+        self._seq = max(self._seq, self._max_verdict_id())
+
     # ---------------- 审核提醒名单（管理员登记） ----------------
     def _save_admins(self) -> None:
         self._save(self._admin_path, {"groups": self.admins})

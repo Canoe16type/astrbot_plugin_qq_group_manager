@@ -550,6 +550,14 @@ class LexiconManager:
         self._extra_cache: dict[tuple, list] = {}  # 群自定义关键词的编译缓存
         self.state: dict[str, Any] = self._load_state()
 
+    def reload(self) -> None:
+        """恢复备份后重新读取启停状态和词库文件。"""
+        self.state = self._load_state()
+        self._cache.clear()
+        self._extra_cache.clear()
+        self._compiled = ("", LiteralIndex(), [], frozenset())
+        self.scan(force=True)
+
     # ---------------- 状态 ----------------
 
     def _load_state(self) -> dict:
