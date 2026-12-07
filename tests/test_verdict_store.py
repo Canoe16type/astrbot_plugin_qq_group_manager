@@ -126,6 +126,14 @@ class VerdictStoreTest(unittest.TestCase):
         self.assertFalse((self.dir / "mod_verdicts.json.migrated").exists())
 
 
+    def test_cache_is_group_scoped(self):
+        verdict = {"violation": True, "reason": "test"}
+        self.store.cache_put("hello", verdict, group="A")
+        self.assertTrue(self.store.cache_get("hello", group="A"))
+        self.assertIsNone(self.store.cache_get("hello", group="B"))
+        self.store.cache_invalidate("hello", group="A")
+        self.assertIsNone(self.store.cache_get("hello", group="A"))
+
     def test_stats_cache_hits_and_invalidates(self):
         """统计缓存 5 秒：连查两次只扫一遍盘；写入后必须立刻失效。"""
         self._add("a")

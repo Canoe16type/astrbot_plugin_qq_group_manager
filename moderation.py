@@ -1397,23 +1397,32 @@ class ModerationStore:
         return out
 
     # ---------------- 判定缓存（L1） ----------------
-    def cache_get(self, text: str, ttl: int = DEFAULT_CACHE_TTL) -> Optional[dict]:
-        item = self._kw_cache.get(text_hash(text))
+    @staticmethod
+    def _cache_key(text: str, group: str = "") -> str:
+        return f"{str(group or '')}\0{text_hash(text)}"
+
+    def cache_get(self, text: str, ttl: int = DEFAULT_CACHE_TTL, group: str = "") -> Optional[dict]:
+        key = self._cache_key(text, group)
+        item = self._kw_cache.get(key)
         if not item:
             return None
         if int(time.time()) - int(item.get("ts") or 0) > int(ttl):
-            self._kw_cache.pop(text_hash(text), None)
+            self._kw_cache.pop(key, None)
             return None
         return dict(item.get("verdict") or {})
 
-    def cache_put(self, text: str, verdict: dict, cap: int = 2000) -> None:
+    def cache_put(self, text: str, verdict: dict, cap: int = 2000, group: str = "") -> None:
         if not text or not verdict or not verdict.get("violation"):
             return  # 只缓存"判违规"的结果，避免误放过
-        self._kw_cache[text_hash(text)] = {"verdict": dict(verdict), "ts": int(time.time())}
+        self._kw_cache[self._cache_key(text, group)] = {"verdict": dict(verdict), "ts": int(time.time())}
         if len(self._kw_cache) > cap:
             oldest = sorted(self._kw_cache.items(), key=lambda kv: kv[1].get("ts", 0))
             for k, _ in oldest[: len(self._kw_cache) - cap]:
                 self._kw_cache.pop(k, None)
+
+    def cache_invalidate(self, text: str, group: str = "") -> None:
+        if text:
+            self._kw_cache.pop(self._cache_key(text, group), None)
 
     # ---------------- 举报限频 ----------------
     def report_allowed(self, group: str, member: str, limit_per_hour: int) -> bool:

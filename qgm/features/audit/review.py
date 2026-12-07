@@ -56,7 +56,7 @@ def review_fast(host, group: str, rep: dict, respect_switches: bool = True,
                 "source": src,
                 "from_cache": False,
             }
-        cached = host.mod.cache_get(text) if use_cache else None
+        cached = host.mod.cache_get(text, group=group) if use_cache else None
         if cached and cached.get("violation"):
             cached["from_cache"] = True
             host.logger.info(f"{ctx}[{scene}][零成本层] 判定缓存命中，未调用模型")
