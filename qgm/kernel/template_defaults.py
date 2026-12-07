@@ -219,3 +219,4 @@ TEMPLATE_DEFAULTS: dict[str, str] = {'msg_not_admin': '抱歉，你没有权限�
 TEMPLATE_DEFAULTS.update({'msg_appeal_prompt': '如认为本次处罚有误，可点击「申请复核」；仅本人可提交，复核使用同一审核标准。', 'msg_appeal_pending': '已进入复核，请稍候。', 'msg_appeal_accepted': '复核完成：原处罚已撤销，不计入前科。', 'msg_appeal_rejected': '复核完成：维持原处罚。', 'msg_appeal_failed': '复核暂不可用，请稍后再试。', 'msg_appeal_not_self': '只能由被处罚本人申请复核。'})
 
 TEMPLATE_DEFAULTS['msg_appeal_limit']='今日申诉次数已达上限。'
+

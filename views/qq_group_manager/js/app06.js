@@ -188,6 +188,7 @@ document.addEventListener('keydown',e=>{
 
   let groupsLoaded = false;
   let current = "";
+  let rejoinEnabled = true;
   let page = 1;
   let total = 0;
 
@@ -247,8 +248,25 @@ document.addEventListener('keydown',e=>{
     set("mem-kpi-left", st.left); set("mem-kpi-named", st.named);
   }
 
+  async function loadRejoin() {
+    const btn = $("btnMemRejoin");
+    if (!btn) return;
+    if (!current) { btn.textContent = "多次文案：—"; btn.disabled = true; return; }
+    btn.disabled = false;
+    try {
+      const r = await bridge.apiGet("members/rejoin", { group: current });
+      if (current) {
+        rejoinEnabled = r.enabled !== false;
+        btn.textContent = `多次文案：${rejoinEnabled ? "开" : "关"}`;
+      }
+    } catch (e) {
+      btn.textContent = "多次文案：?";
+    }
+  }
+
   async function load() {
     await ensureGroups();
+    await loadRejoin();
     if (!current) {
       $("memList").innerHTML = '<div class="empty"><span>先在上面选一个群</span></div>';
       return;
@@ -340,6 +358,16 @@ document.addEventListener('keydown',e=>{
     searchTimer = setTimeout(() => { page = 1; load(); }, 300);
   });
   $("btnMemReload").addEventListener("click", () => load());
+  $("btnMemRejoin").addEventListener("click", async () => {
+    if (!current) return toast("先选择群", true);
+    try {
+      const r = await bridge.apiPost("members/rejoin/save", { group: current, enabled: !rejoinEnabled });
+      if (r.error) return toast(r.error, true);
+      rejoinEnabled = r.enabled !== false;
+      $("btnMemRejoin").textContent = `多次文案：${rejoinEnabled ? "开" : "关"}`;
+      toast(rejoinEnabled ? "本群已开启多次进/退群专用文案" : "本群已关闭，改用普通进/退群文案");
+    } catch (e) { toast("保存失败：" + e, true); }
+  });
   $("memPrev").addEventListener("click", () => { if (page > 1) { page--; load(); } });
   $("memNext").addEventListener("click", () => { page++; load(); });
 

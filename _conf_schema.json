@@ -886,8 +886,8 @@
       "msg_appeal_rejected": {
         "description": "申诉 · 复核维持",
         "type": "text",
-        "default": "复核完成：维持原处罚。",
-        "hint": "变量：{record_id} {username}"
+        "default": "复核完成：维持原处罚。依据：{basis_detail}",
+        "hint": "变量：{record_id} {basis_detail}"
       },
       "msg_appeal_failed": {
         "description": "申诉 · 复核不可用",

@@ -28,6 +28,7 @@ FILES = (
     "mod_rules.json",
     "mod_admins.json",
     "mod_group_meta.json",
+    "member_group_prefs.json",
     "msg_formats.json",
 )
 MANIFEST = "backup_manifest.json"
@@ -36,10 +37,28 @@ CATEGORIES = {
     "groups": ("known_groups.json", "members.json", "member_stats.json", "member_daily_stats.json"),
     "records": ("mod_verdicts.jsonl", "appeals.json", "mute_history.json", "recall_history.json", "kick_history.json"),
     "settings": ("mod_settings.json", "mod_templates.json", "msg_formats.json", "mod_rules.json",
-                 "mod_admins.json", "mod_group_meta.json"),
+                 "mod_admins.json", "mod_group_meta.json", "member_group_prefs.json", "lexicons"),
     "state": ("group_intro_state.json", "variant_stats.json", "lexicon_state.json"),
 }
 MAX_IMPORT_BYTES = 25 * 1024 * 1024
+
+
+def _extra_files(root: Path) -> list[str]:
+    """自定义词库按目录保存，使用 lexicons/<name>.json 相对路径。"""
+    d = root / "lexicons"
+    if not d.is_dir():
+        return []
+    return [f"lexicons/{p.name}" for p in sorted(d.glob("*.json")) if p.is_file()]
+
+
+def _expand_files(root: Path, names) -> list[str]:
+    out = []
+    for name in names:
+        if name == "lexicons":
+            out.extend(_extra_files(root))
+        elif name in FILES or str(name).startswith("lexicons/"):
+            out.append(str(name))
+    return list(dict.fromkeys(out))
 
 
 def _safe_name(name: str) -> str:
@@ -125,8 +144,7 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
     root = Path(data_dir)
     out = _backup_root(root, backup_dir)
     out.mkdir(parents=True, exist_ok=True)
-    selected = tuple(files) if files else FILES
-    selected = tuple(f for f in selected if f in FILES)
+    selected = tuple(_expand_files(root, files if files else tuple(FILES) + ("lexicons",)))
     stamp = time.strftime("%Y%m%d-%H%M%S") + f"-{time.time_ns() % 1_000_000:06d}"
     dest = out / f"qgm-backup-{stamp}"
     dest.mkdir(parents=True, exist_ok=False)
@@ -134,6 +152,7 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
     for name in selected:
         src = root / name
         if src.exists():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dest / name)
             copied.append(name)
     (dest / MANIFEST).write_text(json.dumps({"app": APP_ID, "created_at": int(time.time()), "files": copied,
@@ -170,9 +189,10 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
         raise ValueError("备份不存在")
     backup(root, out, keep=10, kind="auto", reason="before-restore", logger=logger)
     restored = []
-    for f in FILES:
+    for f in list(FILES) + _extra_files(src):
         p = src / f
         if p.exists():
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(p, root / f)
             restored.append(f)
     return restored
@@ -196,6 +216,8 @@ def export_zip(data_dir: str | Path, name: str, backup_dir: str | Path | None = 
         for p in src.iterdir():
             if p.is_file() and p.name in FILES + (MANIFEST,):
                 z.write(p, arcname=p.name)
+        for rel in _extra_files(src):
+            z.write(src / rel, arcname=rel)
     return f"{APP_ID}-{safe}.zip", buf.getvalue()
 
 
@@ -218,8 +240,12 @@ def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Pa
                 raise ValueError("解压后过大")
             for info in z.infolist():
                 fname = info.filename
-                if fname not in FILES + (MANIFEST,) or Path(fname).name != fname:
+                allowed = fname in FILES + (MANIFEST,) or (
+                    fname.startswith("lexicons/") and len(Path(fname).parts) == 2
+                )
+                if not allowed or ".." in Path(fname).parts or Path(fname).is_absolute():
                     raise ValueError(f"不允许的文件: {fname}")
+                (src / fname).parent.mkdir(parents=True, exist_ok=True)
                 with z.open(info) as f, open(src / fname, "wb") as out_f:
                     out_f.write(f.read())
         # 导入的备份统一标记为 import，保留原 kind 到 source_kind

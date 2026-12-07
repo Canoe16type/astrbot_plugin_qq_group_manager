@@ -857,6 +857,22 @@ class QQGroupManager(Star):
         # 剥离所有 <@openid> 文本（QQ 官方消息中 @ 就是这种纯文本格式）
         return re.sub(r"<@!?[0-9A-Za-z_-]+>", " ", text).strip()
 
+    def _reload_after_restore(self):
+        """恢复备份后统一重载内存态，避免旧数据被下一次保存写回。"""
+        self.mod.reload()
+        try:
+            self.lexicons.reload()
+        except Exception as e:
+            self.logger.warning(f"[数据][恢复] 词库重载失败: {e}")
+        self._recent_group_msgs = {}
+        self._load_recent_msgs()
+        self._tpl_formats = self._load_tpl_formats()
+        self._known_groups = {}
+        try:
+            self._load_known_groups()
+        except Exception:  # noqa: silent-cleanup（旧版本可能没有该方法）
+            pass
+
     def _load_recent_msgs(self):
         """薄壳：见 qgm/features/members/cache.py。"""
         return members_cache._load_recent_msgs(self)
@@ -1115,7 +1131,7 @@ class QQGroupManager(Star):
     @qgm_group.command("踢人")
     @_with_log_context
     async def g_kick(self, event: AstrMessageEvent):
-        """踢人 [拉黑] @成员... [理由]；踢人记录请用 /群管 记录 踢人"""
+        """踢人 @成员... [理由]；踢人记录请用 /群管 记录 踢人"""
         await self._run_command(event, forced_cmd="/踢人", skip=1)
 
     @qgm_group.command("撤回")
@@ -2104,9 +2120,9 @@ class QQGroupManager(Star):
         self._mod_few_shot = "".join(lines)
 
     def _mod_review_fast(self, group: str, rep: dict, respect_switches: bool = True,
-                         scene: str = "举报"):
+                         scene: str = "举报", use_cache: bool = True):
         """薄壳：判定层见 qgm.features.audit.review。"""
-        return audit_review.review_fast(self, group, rep, respect_switches, scene)
+        return audit_review.review_fast(self, group, rep, respect_switches, scene, use_cache)
 
     async def _mod_review_llm(self, event, group: str, rep: dict,
                               context_lines: list[str], reporter_note: str = "",
@@ -2388,6 +2404,14 @@ class QQGroupManager(Star):
     async def web_members_sync(self):
         """薄壳：members_web。"""
         return await members_web.web_members_sync(self)
+
+    async def web_members_rejoin(self):
+        """薄壳：members_web。"""
+        return await members_web.web_members_rejoin(self)
+
+    async def web_members_rejoin_save(self):
+        """薄壳：members_web。"""
+        return await members_web.web_members_rejoin_save(self)
 
     async def web_mod_admins(self):
         """薄壳：审核域 API 见 qgm.features.audit.web。"""

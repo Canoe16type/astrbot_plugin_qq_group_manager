@@ -71,7 +71,8 @@ async def _mod_execute(host, event, group, rep, verdict, settings):
             return out
         # 豁免：管理员 / 白名单成员
         wl = [str(x) for x in (settings.get("whitelist") or [])]
-        if target in wl or host._is_qq_admin_openid(group, target):
+        if (target in wl or str(rep.get("member_role") or "").lower() in ("owner", "admin")
+                or host._is_qq_admin_openid(group, target)):
             out["skipped_reason"] = "该成员在豁免名单中"
             return out
         host.logger.info(

@@ -180,8 +180,6 @@ async def report_violation(host, event, parts):
             "usage": verdict.get("usage") or {},
             "latency_ms": int(verdict.get("latency_ms") or 0),
         })
-        if result.get("executed") and not result.get("dry_run"):
-            await appeal.send_button(host, rec, event)
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
             f"[审核] 已记录 动作={rec.get('action')} 违规={rec.get('violation')} "
@@ -191,7 +189,7 @@ async def report_violation(host, event, parts):
         # 只缓存「过了置信度阈值」或试运行下的违规判定：
         # 置信度不足被放过的判定绝不能进缓存，否则它会在 TTL 内绕过阈值直接执行
         if result["violation"] and "置信度" not in str(result["skipped_reason"]):
-            host.mod.cache_put(rep.get("text") or "", verdict)
+            host.mod.cache_put(rep.get("text") or "", verdict, group=g)
         # 回复话术（被动消息）
         if not result["violation"]:
             if variant:
@@ -277,6 +275,8 @@ async def report_violation(host, event, parts):
             user=rep.get("sender_name") or "",
             reason=result["reason"],
         ))
+        if result.get("executed") and not result.get("dry_run"):
+            await appeal.send_button(host, rec, event)
     except Exception as e:
         host.logger.exception(f"[审核] 处理举报异常: {e}")
         await host._reply(event, host._mod_tpl(g, "mod_failed", error=str(e)[:60]))

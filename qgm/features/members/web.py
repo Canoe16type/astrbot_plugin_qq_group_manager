@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from astrbot.api.web import json_response, request
+from . import group_prefs
 
 from ...kernel.timefmt import fmt_ts
 try:
@@ -162,3 +163,21 @@ async def web_members_sync(host):
             "ok": True, "added": added, "updated": updated,
             "count": len(rows), "stats": host.members.stats(g),
         })
+
+
+async def web_members_rejoin(host):
+    """GET /members/rejoin?group=xxx 本群多次进/退群文案开关。"""
+    g = str(request.query.get("group", "") or "")
+    if not g:
+        return json_response({"error": "missing group"})
+    return json_response({"group": g, "enabled": group_prefs.rejoin_copy(host, g)})
+
+
+async def web_members_rejoin_save(host):
+    """POST /members/rejoin body: {group, enabled}"""
+    payload = await request.json(default={})
+    g = str(payload.get("group") or "")
+    if not g or "enabled" not in payload:
+        return json_response({"error": "invalid payload"})
+    group_prefs.set_rejoin_copy(host, g, bool(payload.get("enabled")))
+    return json_response({"ok": True, "enabled": group_prefs.rejoin_copy(host, g)})
