@@ -614,12 +614,14 @@ class QQGroupManager(Star):
     def _add_mute_record(self, group_openid: str, platform_id: str,
                          member_openid: str, username: str, reason: str,
                          seconds: int, expire_ts: float, operator: str,
-                         operator_name: str = "") -> dict:
+                         operator_name: str = "", verdict_id: int = 0,
+                         source: str = "manual") -> dict:
         """记录一条禁言。返回记录 dict。"""
         self._history_seq += 1
         rec = history_store.make_mute_record(
             self._history_seq, group_openid, platform_id, member_openid, username,
-            reason, seconds, expire_ts, operator, operator_name, fmt_duration)
+            reason, seconds, expire_ts, operator, operator_name, fmt_duration,
+            verdict_id=verdict_id, source=source)
         history_store.append_limited(self._mute_history, group_openid, rec, HISTORY_MAX_PER_GROUP)
         self._save_mute_history()
         return rec
@@ -631,18 +633,31 @@ class QQGroupManager(Star):
                 return rec.get("reason")
         return None
 
-    def _mark_unmuted(self, group_openid: str, member_openid: str) -> None:
-        """解禁时把该成员最近一条 active 记录标记为已解禁。"""
+    def _mark_unmuted(self, group_openid: str, member_openid: str,
+                      verdict_id: int = 0) -> None:
+        """解禁时标记对应来源的 active 记录；没有 verdict_id 时退回最近一条。"""
         lst = self._mute_history.get(group_openid, [])
         changed = False
         for rec in reversed(lst):
-            if rec.get("member_openid") == member_openid and rec.get("status") == "active":
-                rec["status"] = "unmuted"
-                rec["unmute_at"] = int(time.time())
-                changed = True
-                break
+            if rec.get("member_openid") != member_openid or rec.get("status") != "active":
+                continue
+            if verdict_id and int(rec.get("verdict_id") or 0) != int(verdict_id):
+                continue
+            rec["status"] = "unmuted"
+            rec["unmute_at"] = int(time.time())
+            changed = True
+            break
         if changed:
             self._save_mute_history()
+
+    def _link_mute_to_verdict(self, group_openid: str, member_openid: str, verdict_id: int) -> None:
+        """自动禁言后把最近一条 active 禁言记录绑定到 verdict。"""
+        for rec in reversed(self._mute_history.get(group_openid, [])):
+            if rec.get("member_openid") == member_openid and rec.get("status") == "active":
+                rec["verdict_id"] = int(verdict_id)
+                rec["source"] = "auto"
+                self._save_mute_history()
+                return
 
     # ------------------------------------------------------------------
     # 身份获取 / API

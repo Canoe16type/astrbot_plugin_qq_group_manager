@@ -18,7 +18,30 @@ except ImportError:
     from qq_api import QQApiError  # type: ignore
 
 
+_JOIN_DECISION_LOCKS: dict[tuple[str, str, str], asyncio.Lock] = {}
+
+
 async def _apply_join_decision(host, event, group_openid, platform_id, req, op, *, reason=None, via='指令'):
+        """按申请加锁后执行审批，防止按钮/指令并发重复处理。"""
+        member = str(req.get("member_openid") or "")
+        join_id = str(req.get("join_request_id") or "")
+        key = (str(group_openid or ""), member, join_id)
+        lock = _JOIN_DECISION_LOCKS.setdefault(key, asyncio.Lock())
+        async with lock:
+            pending = host._pending.get(group_openid) or []
+            if not any(host._req_key(x) == host._req_key(req) for x in pending):
+                host.logger.info(
+                    f"[审批] 跳过重复处理（{via}）group={str(group_openid)[-6:]} "
+                    f"member={member[-6:]}"
+                )
+                return False, "already_processed"
+            return await _apply_join_decision_locked(
+                host, event, group_openid, platform_id, req, op,
+                reason=reason, via=via,
+            )
+
+
+async def _apply_join_decision_locked(host, event, group_openid, platform_id, req, op, *, reason=None, via='指令'):
         """执行一次入群审批，并同步本地缓存（指令与按钮**共用这一份实现**）。
 
         在 1.4.0 之前，审批逻辑只存在于 ``_cmd_review`` 里；消息按钮上线后如果

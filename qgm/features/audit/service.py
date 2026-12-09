@@ -284,6 +284,9 @@ async def report_violation(host, event, parts):
             reason=result["reason"],
         ))
         if result.get("executed") and not result.get("dry_run"):
+            if (str(result.get("action") or "") == "mute" and rec.get("target")
+                    and hasattr(host, "_link_mute_to_verdict")):
+                host._link_mute_to_verdict(g, str(rec.get("target")), int(rec.get("id") or 0))
             await appeal.send_button(host, rec, event)
     except Exception as e:
         host.logger.exception(f"[审核] 处理举报异常: {e}")

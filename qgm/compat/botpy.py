@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 
 def patch_botpy_quote_fields(logger) -> None:
     """Monkey-patch botpy 消息类，补齐 QQ 官方群消息事件里的引用字段。
@@ -25,6 +27,16 @@ def patch_botpy_quote_fields(logger) -> None:
 
         base = _botpy_message.BaseMessage
         if getattr(base, "_qq_group_manager_quote_patched", False):
+            return
+        try:
+            params = list(inspect.signature(base.__init__).parameters)
+            if params[:4] != ["self", "api", "event_id", "data"] or len(params) != 4:
+                logger.warning(
+                    f"[compat] botpy BaseMessage.__init__ 签名不匹配，跳过引用补丁: {params}"
+                )
+                return
+        except (TypeError, ValueError):
+            logger.warning("[compat] 无法读取 botpy BaseMessage.__init__ 签名，跳过引用补丁")
             return
 
         # botpy 消息类用 __slots__ 且未含 __weakref__，实例不能 weakref；

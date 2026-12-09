@@ -40,28 +40,51 @@ async def revoke_verdict(host, group: str, vid: int, *, operator: str = "",
         muted = bool(rec.get("ban_seconds")) or str(rec.get("action") or "") == "mute"
         if target and muted:
             unmute["needed"] = True
-            try:
-                api = host._api_for_group_or_default(group)
-                state = await api.get_mute_state(group)
-                members = state.get("members") or []
-                still = any(str(m.get("member_openid") or "") == target for m in members)
-                if still:
-                    ok, err = await host._run_action(api.set_mute(group, target, op="del"))
-                    if not ok:
-                        raise RuntimeError(err)
-                    host._mark_unmuted(group, target)
-                    try:                                     # 复查，别"看起来成功了"
-                        state2 = await api.get_mute_state(group)
-                        still = any(str(m.get("member_openid") or "") == target
-                                    for m in (state2.get("members") or []))
-                    except Exception:
-                        still = False
-                    unmute["ok"] = not still
-                else:
-                    unmute["ok"] = True                      # 本来就已经不在了（手动/到期）
-            except Exception as e:
+            history = getattr(host, "_mute_history", None)
+            if history is None:
+                active = [rec]
+            else:
+                active = [
+                    r for r in history.get(group, [])
+                    if str(r.get("member_openid") or "") == target
+                    and str(r.get("status") or "active") == "active"
+                    and int(r.get("expire_at") or 0) > time.time()
+                ]
+            if history is None:
+                owned, other = [rec], []
+            else:
+                owned = [r for r in active if int(r.get("verdict_id") or 0) == int(vid)]
+                other = [r for r in active if int(r.get("verdict_id") or 0) != int(vid)]
+            # 只撤销“这条 verdict 自己产生的禁言”；有其它新禁言/旧数据来源不明时不自动解禁
+            if not owned or other:
                 unmute["ok"] = False
-                unmute["code"] = str(e)[:120]
+                unmute["code"] = "mute_not_owned_by_verdict"
+            else:
+                try:
+                    api = host._api_for_group_or_default(group)
+                    state = await api.get_mute_state(group)
+                    members = state.get("members") or []
+                    still = any(str(m.get("member_openid") or "") == target for m in members)
+                    if still:
+                        ok, err = await host._run_action(api.set_mute(group, target, op="del"))
+                        if not ok:
+                            raise RuntimeError(err)
+                        try:
+                            host._mark_unmuted(group, target, verdict_id=vid)
+                        except TypeError:  # 兼容旧测试/旧宿主
+                            host._mark_unmuted(group, target)
+                        try:                                     # 复查，别"看起来成功了"
+                            state2 = await api.get_mute_state(group)
+                            still = any(str(m.get("member_openid") or "") == target
+                                        for m in (state2.get("members") or []))
+                        except Exception:
+                            still = False
+                        unmute["ok"] = not still
+                    else:
+                        unmute["ok"] = True                      # 本来就已经不在了（手动/到期）
+                except Exception as e:
+                    unmute["ok"] = False
+                    unmute["code"] = str(e)[:120]
 
         info = {
             "by": str(operator or ""),
