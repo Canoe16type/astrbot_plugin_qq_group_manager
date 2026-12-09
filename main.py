@@ -1192,6 +1192,8 @@ class QQGroupManager(Star):
     @_with_log_context
     async def g_appeals(self, event: AstrMessageEvent):
         """管理员查看最近申诉。"""
+        if not self._target_group_allowed(event.get_group_id(), event.get_platform_id()):
+            return
         if not self._is_admin(event):
             return
         await self._reply(event, appeal.list_text(self, str(event.get_group_id() or "")))

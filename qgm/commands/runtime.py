@@ -28,11 +28,15 @@ async def _handle_command(host, event, text, forced_cmd=None, skip=0):
 
         # /举报：所有群成员都能用（举报的意义就在于此），不受管理员门槛限制
         if cmd == "/举报":
+            if not host._target_group_allowed(event.get_group_id(), event.get_platform_id()):
+                return cmd
             await host._cmd_report_violation(event, parts)
             return cmd
 
         # /群规：查看对所有人生效；增删改在 _cmd_rules 内部单独校验管理员
         if cmd == "/群规":
+            if not host._target_group_allowed(event.get_group_id(), event.get_platform_id()):
+                return cmd
             await host._cmd_rules(event, parts)
             return cmd
 
