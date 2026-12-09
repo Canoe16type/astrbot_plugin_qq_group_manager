@@ -190,15 +190,26 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
     src = (out / safe).resolve()
     if src.parent != out or not src.is_dir():
         raise ValueError("备份不存在")
-    backup(root, out, keep=10, kind="auto", reason="before-restore", logger=logger)
+    auto = backup(root, out, keep=10, kind="auto", reason="before-restore", logger=logger)
     restored = []
-    for f in list(FILES) + _extra_files(src):
-        p = src / f
-        if p.exists():
-            (root / f).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(p, root / f)
-            restored.append(f)
-    return restored
+    try:
+        for f in list(FILES) + _extra_files(src):
+            p = src / f
+            if p.exists():
+                (root / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, root / f)
+                restored.append(f)
+        return restored
+    except Exception:
+        # 恢复中途失败：用恢复前自动备份回滚，避免留下半新半旧数据
+        rollback = Path(auto)
+        if rollback.is_dir():
+            for f in list(FILES) + _extra_files(rollback):
+                p = rollback / f
+                if p.exists():
+                    (root / f).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(p, root / f)
+        raise
 
 
 def delete_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> None:
