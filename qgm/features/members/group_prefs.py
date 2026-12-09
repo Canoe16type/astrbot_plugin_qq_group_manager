@@ -1,6 +1,7 @@
 """成员事件按群偏好：目前只控制多次进/退群专用文案。"""
 
 from __future__ import annotations
+from qgm.kernel.storage import DATA_LOCK
 
 import json
 from pathlib import Path
@@ -19,11 +20,12 @@ def _load(host) -> dict:
 
 
 def _save(host, data: dict) -> None:
-    p = _path(host)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(p)
+    with DATA_LOCK:
+        p = _path(host)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(p)
 
 
 def rejoin_copy(host, group: str) -> bool:

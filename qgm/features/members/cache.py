@@ -1,6 +1,7 @@
 """最近消息缓存与成员事件去重。"""
 
 from __future__ import annotations
+from qgm.kernel.storage import DATA_LOCK
 
 import json
 import os
@@ -59,10 +60,11 @@ def _save_recent_msgs(host, force=False):
                 for g, lst in host._recent_group_msgs.items()
                 if _in_scope(host, str(g), "")
             }
-            tmp = host._recent_cache_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False)
-            os.replace(tmp, host._recent_cache_path)
+            with DATA_LOCK:
+                tmp = host._recent_cache_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False)
+                os.replace(tmp, host._recent_cache_path)
             host._recent_saved_at = now
         except Exception as e:
             host.logger.debug(f"[审核] 最近消息缓存写入失败（忽略）：{e}")

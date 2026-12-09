@@ -22,6 +22,7 @@
 """
 
 from __future__ import annotations
+from qgm.kernel.storage import DATA_LOCK
 
 import hashlib
 
@@ -622,10 +623,11 @@ class LexiconManager:
         st = st if st is not None else self.state
         st["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         try:
-            tmp = self.state_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(st, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, self.state_path)
+            with DATA_LOCK:
+                tmp = self.state_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(st, f, ensure_ascii=False, indent=2)
+                os.replace(tmp, self.state_path)
             _restrict(self.state_path, 0o600)
         except Exception as e:
             if self.logger:

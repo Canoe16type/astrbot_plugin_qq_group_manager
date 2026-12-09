@@ -1,6 +1,7 @@
 """处罚申诉：按钮回调 → 同一审核链路复核 → 误判撤销。"""
 
 from __future__ import annotations
+from qgm.kernel.storage import DATA_LOCK
 
 import json
 import time
@@ -85,11 +86,12 @@ def _prune(data: dict) -> dict:
 
 def _save(host, data: dict) -> None:
     data = _prune(data)
-    p = _path(host)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    with DATA_LOCK:
+        p = _path(host)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
 
 
 async def send_button(host, rec: dict, event=None) -> None:

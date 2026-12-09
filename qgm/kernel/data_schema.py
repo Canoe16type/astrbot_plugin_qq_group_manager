@@ -1,6 +1,7 @@
 """数据目录 schema manifest。"""
 
 from __future__ import annotations
+from qgm.kernel.storage import DATA_LOCK
 
 import json
 import time
@@ -50,8 +51,9 @@ def ensure(data_dir: str | Path, plugin_version: str = "", logger=None) -> dict:
     data["updated_at"] = now
     if new_version:
         data["plugin_version"] = new_version
-    p = root / MANIFEST
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(p)
+    with DATA_LOCK:
+        p = root / MANIFEST
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(p)
     return data
