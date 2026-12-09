@@ -197,7 +197,7 @@ async def report_violation(host, event, parts):
         # 只缓存「过了置信度阈值」或试运行下的违规判定：
         # 置信度不足被放过的判定绝不能进缓存，否则它会在 TTL 内绕过阈值直接执行
         if result["violation"] and "置信度" not in str(result["skipped_reason"]):
-            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=host.mod.rules_version(g))
+            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=(host._mod_cache_version(g) if hasattr(host, "_mod_cache_version") else host.mod.rules_version(g)))
         # 回复话术（被动消息）
         if not result["violation"]:
             if variant:

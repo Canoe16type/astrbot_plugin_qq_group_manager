@@ -857,6 +857,14 @@ class QQGroupManager(Star):
         # 剥离所有 <@openid> 文本（QQ 官方消息中 @ 就是这种纯文本格式）
         return re.sub(r"<@!?[0-9A-Za-z_-]+>", " ", text).strip()
 
+    def _mod_cache_version(self, group: str) -> str:
+        base_version = self.mod.rules_version(group)
+        try:
+            base_version += ":" + self.lexicons.cache_signature()
+        except Exception:  # noqa: silent-cleanup（词库不可用时退回规则版本）
+            pass
+        return base_version
+
     def _reload_after_restore(self):
         """恢复备份后统一重载内存态，避免旧数据被下一次保存写回。"""
         self.mod.reload()

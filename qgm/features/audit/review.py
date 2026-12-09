@@ -56,7 +56,8 @@ def review_fast(host, group: str, rep: dict, respect_switches: bool = True,
                 "source": src,
                 "from_cache": False,
             }
-        version = host.mod.rules_version(group) if hasattr(host.mod, "rules_version") else ""
+        version = (host._mod_cache_version(group) if hasattr(host, "_mod_cache_version")
+                   else host.mod.rules_version(group)) if hasattr(host.mod, "rules_version") else ""
         cached = host.mod.cache_get(text, group=group, version=version) if use_cache else None
         if cached and cached.get("violation"):
             cached["from_cache"] = True

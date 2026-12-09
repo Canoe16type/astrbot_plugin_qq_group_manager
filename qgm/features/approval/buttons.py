@@ -126,7 +126,17 @@ async def _handle_button_interaction(host, event):
                 str(target.get("member_openid") or ""), username,
             )
             if welcome_left:
-                text = f"{text}\n\n{welcome_left}"
+                # 按钮事件没有原消息 msg_id，不能走 passive；主动欢迎失败时
+                # 再做一次主动补发，不能让欢迎语拼进 text 后被静默丢弃。
+                sent = await host._send_group_proactive(
+                    group_openid, welcome_left, platform_id,
+                    at_openid=str(target.get("member_openid") or ""),
+                )
+                if not sent:
+                    host.logger.warning(
+                        f"[审批] 欢迎语补发失败 group={group_openid[-6:]} "
+                        f"target={str(target.get('member_openid') or '')[-6:]}"
+                    )
             await host._reply_button_result(
                 event, group_openid, platform_id, text
             )

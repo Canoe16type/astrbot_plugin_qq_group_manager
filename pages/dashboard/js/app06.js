@@ -249,13 +249,14 @@ document.addEventListener('keydown',e=>{
   }
 
   async function loadRejoin() {
+    const want = current;
     const btn = $("btnMemRejoin");
     if (!btn) return;
     if (!current) { btn.textContent = "多次文案：—"; btn.disabled = true; return; }
     btn.disabled = false;
     try {
-      const r = await bridge.apiGet("members/rejoin", { group: current });
-      if (current) {
+      const r = await bridge.apiGet("members/rejoin", { group: want });
+      if (current && current === want) {
         rejoinEnabled = r.enabled !== false;
         btn.textContent = `多次文案：${rejoinEnabled ? "开" : "关"}`;
       }

@@ -2,7 +2,6 @@
 // 群规审核 · 插件 Page
 // 通过 window.AstrBotPluginPage bridge 调用后端（路由前缀 mod/...）。
 let bridge = window.AstrBotPluginPage;
-
 const TPL_FIELDS = [
   ["mod_hit", "命中违规（群内回复）"],
   ["mod_clean", "未违规（群内回复）"],
@@ -39,15 +38,13 @@ const DIM_LABELS = { keyword: "关键词", rule: "群规", semantic: "语义分�
 const CAT_LABELS = { ad: "广告引流", abuse: "人身攻击", porn: "色情低俗", illegal: "违法违规", spam: "刷屏灌水", other: "其他违规" };
 const PROVIDER_SOURCE_LABEL = { config: "配置指定", session: "群内当前对话模型", default: "全局默认模型", fallback: "兜底模型", none: "无可用模型" };
 const SEVERITIES = [["low", "低"], ["medium", "中"], ["high", "高"]];
-
 let bots = [];
 let current = "";
 let lastStats = {};
 let detail = null;
-
+let loadSeq = 0;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
 function toast(msg, isErr, ms) {
   const t = $("modToast");
   t.textContent = msg;
@@ -56,7 +53,6 @@ function toast(msg, isErr, ms) {
   clearTimeout(toast._t);
   toast._t = setTimeout(() => t.classList.remove("show"), ms || 2200);
 }
-
 function fmtDur(sec) {
   sec = parseInt(sec || 0, 10);
   if (!sec) return "0";
@@ -244,13 +240,16 @@ function closeGroupPicker() {
 
 async function selectGroup(g) {
   closeGroupPicker();
+  const seq = ++loadSeq;
   current = g;
   try { localStorage.setItem("qgm.modGroup", g); } catch (e) {}
   renderGroups();
   try {
-    detail = await bridge.apiGet("mod/detail", { group: g });
+    const nextDetail = await bridge.apiGet("mod/detail", { group: g });
+    if (seq !== loadSeq) return;
+    detail = nextDetail;
   } catch (e) {
-    toast("读取群配置失败：" + e.message, true);
+    if (seq === loadSeq) toast("读取群配置失败：" + e.message, true);
     return;
   }
   const item = findGroup(g) || detail || {};
@@ -439,9 +438,10 @@ function renderVariantStats(vs) {
 }
 
 async function loadRecords() {
+  const seq = loadSeq;
   const rows = $("verdict-rows");
   if (!current) {
-    rows.innerHTML = `<tr><td colspan="10">${emptyBox("groups", "先在左侧选择一个群。选中后，这里会显示该群的判定记录。")}</td></tr>`;
+    rows.innerHTML = `<tr><td colspan="11">${emptyBox("groups", "先在左侧选择一个群。选中后，这里会显示该群的判定记录。")}</td></tr>`;
     const vr = $("variantStatsRows");
     if (vr) vr.innerHTML = '<tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr>';
     return;
@@ -513,7 +513,7 @@ async function loadRecords() {
     if (rv) rv.onclick = (e) => { e.stopPropagation(); revokeVerdict(v); };
     rows.appendChild(tr);
   });
-  if (!(res.items || []).length) rows.innerHTML = `<tr><td colspan="10">${emptyBox("search", "还没有判定记录。成员引用消息发 /群管 举报 后，记录会出现在这里。")}</td></tr>`;
+  if (!(res.items || []).length) rows.innerHTML = `<tr><td colspan="11">${emptyBox("search", "还没有判定记录。成员引用消息发 /群管 举报 后，记录会出现在这里。")}</td></tr>`;
 }
 
 /* ---------------- 待办（半自动：机器筛、人确认） ---------------- */
@@ -521,6 +521,7 @@ const TODO_KIND_LABEL = { low_confidence: "低置信未处理", variant: "变体
   variant_strike: "变体累计（达阈值）", variant_strike_mute: "变体累计（已禁言）" };
 
 async function loadTodo() {
+  const seq = loadSeq;
   const rows = $("todo-rows");
   if (!rows) return;
   if (!current) {
@@ -568,6 +569,7 @@ async function loadTodo() {
 const ROLE_LABEL = { qq_admin: "QQ 群管理员", astrbot_admin: "AstrBot 管理员", owner: "群主", admin: "群管理员" };
 
 async function loadAdmins() {
+  const seq = loadSeq;
   const rows = $("admin-rows");
   if (!rows) return;
   if (!current) {
@@ -576,6 +578,7 @@ async function loadAdmins() {
   }
   try {
     const res = await bridge.apiGet("mod/admins", { group: current });
+    if (seq !== loadSeq) return;
     const items = res.items || [];
     const cnt = $("admin-count");
     if (cnt) cnt.textContent = `${res.count || 0} 人${res.notify === false ? "（提醒已关）" : ""}`;

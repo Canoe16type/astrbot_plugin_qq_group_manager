@@ -23,6 +23,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import json
 from astrbot.api import logger
 
@@ -549,6 +551,21 @@ class LexiconManager:
         self._compiled: tuple = ("", LiteralIndex(), [], frozenset())  # (签名, 字面量索引, 正则规则, 白名单)
         self._extra_cache: dict[tuple, list] = {}  # 群自定义关键词的编译缓存
         self.state: dict[str, Any] = self._load_state()
+
+    def cache_signature(self) -> str:
+        """词库文件/启停状态签名，用于判定缓存版本。"""
+        parts = []
+        for e in self.scan():
+            parts.append([e.get("id"), e.get("enabled"), e.get("regex_count"),
+                          e.get("literal_count"), e.get("path")])
+        for d in (self.builtin_dir, self.custom_dir):
+            for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                if fn.endswith(".json"):
+                    fp = os.path.join(d, fn)
+                    st = os.stat(fp)
+                    parts.append(["file", fn, int(st.st_mtime), st.st_size])
+        return hashlib.sha1(json.dumps(parts, ensure_ascii=False, sort_keys=True,
+                                       default=str).encode("utf-8")).hexdigest()[:12]
 
     def reload(self) -> None:
         """恢复备份后重新读取启停状态和词库文件。"""
