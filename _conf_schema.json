@@ -906,6 +906,16 @@
         "type": "text",
         "default": "今日申诉次数已达上限。",
         "hint": "变量：无"
+      },
+      "mod_unsupported_msg_type": {
+        "description": "审核 · 不支持的消息类型",
+        "type": "text",
+        "default": "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。"
+      },
+      "mod_quote_image_lost": {
+        "description": "审核 · 引用图片失效",
+        "type": "text",
+        "default": "引用图片已过期或无法定位，请重新引用原图后再举报。"
       }
     },
     "hint": "{变量} 会被替换为实际内容；留空则用默认文案"

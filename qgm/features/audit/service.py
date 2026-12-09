@@ -38,6 +38,14 @@ async def report_violation(host, event, parts):
     if not rep.get("quoted"):
         await host._reply(event, host._mod_tpl(g, "mod_no_quote"))
         return
+    if rep.get("unsupported"):
+        kind = str(rep["unsupported"])
+        if kind == "image_unresolved":
+            await host._reply(event, host._mod_tpl(g, "mod_quote_image_lost"))
+        else:
+            await host._reply(event, host._mod_tpl(g, "mod_unsupported_msg_type") or
+                              "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。")
+        return
     has_content = bool((rep.get("text") or "").strip() or rep.get("images"))
     if not has_content or (not rep.get("resolved") and not rep.get("unattributed")):
         # 引用了但既没内容、也无法定位目标：绝不猜人，直接如实提示重新引用
@@ -189,7 +197,7 @@ async def report_violation(host, event, parts):
         # 只缓存「过了置信度阈值」或试运行下的违规判定：
         # 置信度不足被放过的判定绝不能进缓存，否则它会在 TTL 内绕过阈值直接执行
         if result["violation"] and "置信度" not in str(result["skipped_reason"]):
-            host.mod.cache_put(rep.get("text") or "", verdict, group=g)
+            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=host.mod.rules_version(g))
         # 回复话术（被动消息）
         if not result["violation"]:
             if variant:

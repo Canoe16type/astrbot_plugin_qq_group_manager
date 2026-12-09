@@ -7,6 +7,7 @@ import time
 from astrbot.api.message_components import Reply
 
 from ...kernel.text import _norm_media_url
+from .media import is_safe_media_url
 
 
 def _mod_resolve_reported(host, event):
@@ -26,6 +27,7 @@ def _mod_resolve_reported(host, event):
         message_id = ""
         quoted_content = ""
         quoted_images = []
+        unsupported = ""
         try:
 
             reply = next((c for c in (event.message_obj.message or []) if isinstance(c, Reply)), None)
@@ -38,9 +40,13 @@ def _mod_resolve_reported(host, event):
                 # reply.chain 里的文本才是被引用原文；message_str 有时只剩占位标题。
                 chain_parts = []
                 for sub in (getattr(reply, "chain", None) or []):
-                    if type(sub).__name__ == "Image":
+                    cname = type(sub).__name__
+                    if cname in ("Voice", "Record", "Video", "File", "Node"):
+                        unsupported = cname.lower()
+                        continue
+                    if cname == "Image":
                         u = _norm_media_url(getattr(sub, "url", "") or getattr(sub, "file", "") or "")
-                        if u.startswith("http") and u not in quoted_images:
+                        if u.startswith("http") and is_safe_media_url(u) and u not in quoted_images:
                             quoted_images.append(u)
                     else:
                         t = str(getattr(sub, "text", "") or "")
@@ -78,13 +84,19 @@ def _mod_resolve_reported(host, event):
                     rec = r
                     break
         if rec is None and not quoted_content.strip():
-            # 引用的是纯图片消息：摘要里没有任何正文可匹配，按最近的图片消息兜底
-            rec = host._latest_image_msg(g)
-            if rec is not None:
-                host.logger.info(
-                    f"{host._ctx('', g)}[审核] 引用的是纯图片消息，按最近缓存图片兜底："
-                    f"id={rec.get('id')} ts={rec.get('ts')}"
-                )
+            # 不再用“最近图片”猜被举报对象；命中不到就明确提示引用失效/类型不支持。
+            if unsupported:
+                out["unsupported"] = unsupported
+            elif quoted_images:
+                out["unsupported"] = "image_unresolved"
+            else:
+                out["unsupported"] = "unknown"
+            out["images"] = quoted_images
+            host.logger.info(
+                f"{host._ctx('', g)}[审核] 引用无法定位：unsupported={out['unsupported']} "
+                f"images={len(quoted_images)}"
+            )
+            return out
         if rec is None:
             # 兜底：被举报的是合并转发时，摘要里的 [消息内容] 行至少能拿去审核，
             # 别把「[消息类型] 引用消息」这类噪声丢给模型。
@@ -122,6 +134,7 @@ def _mod_resolve_reported(host, event):
             "text": str(rec.get("text") or "") or quoted_content,
             "sender": str(rec.get("sender") or ""),
             "sender_name": str(rec.get("sender_name") or ""),
+            "member_role": str(rec.get("member_role") or ""),
             "images": images[:4],
             "ts": float(rec.get("ts") or time.time()),
         })

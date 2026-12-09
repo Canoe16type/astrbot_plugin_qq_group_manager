@@ -41,6 +41,9 @@ CATEGORIES = {
     "state": ("group_intro_state.json", "variant_stats.json", "lexicon_state.json"),
 }
 MAX_IMPORT_BYTES = 25 * 1024 * 1024
+MAX_ENTRY_BYTES = 10 * 1024 * 1024
+MAX_ENTRIES = 200
+MAX_COMPRESSION_RATIO = 200
 
 
 def _extra_files(root: Path) -> list[str]:
@@ -232,11 +235,19 @@ def import_zip(data_dir: str | Path, name: str, raw: bytes, backup_dir: str | Pa
     src.mkdir(parents=True, exist_ok=False)
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            infos = z.infolist()
+            if len(infos) > MAX_ENTRIES:
+                raise ValueError("备份条目过多")
+            for info in infos:
+                if info.file_size > MAX_ENTRY_BYTES:
+                    raise ValueError(f"单个文件过大: {info.filename}")
+                if info.compress_size and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO:
+                    raise ValueError(f"压缩比异常: {info.filename}")
             if MANIFEST in z.namelist():
                 man = json.loads(z.read(MANIFEST).decode("utf-8"))
                 if man.get("app") not in (None, APP_ID):
                     raise ValueError("不是本插件的备份包")
-            if sum(i.file_size for i in z.infolist()) > MAX_IMPORT_BYTES:
+            if sum(i.file_size for i in infos) > MAX_IMPORT_BYTES:
                 raise ValueError("解压后过大")
             for info in z.infolist():
                 fname = info.filename

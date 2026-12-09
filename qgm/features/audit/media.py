@@ -2,10 +2,31 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import time
+from urllib.parse import urlparse
 
 from ...kernel.text import _looks_like_image_url, _norm_media_url
+
+
+def is_safe_media_url(url: str) -> bool:
+    """只接受公网 http(s) URL，挡住 localhost/内网/链路本地/保留地址。"""
+    try:
+        p = urlparse(_norm_media_url(url))
+        if p.scheme not in ("http", "https") or not p.hostname:
+            return False
+        host = p.hostname.strip().lower().rstrip(".")
+        if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
+            return False
+        try:
+            ip = ipaddress.ip_address(host)
+            return not (ip.is_private or ip.is_loopback or ip.is_link_local
+                        or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
+        except ValueError:
+            return True
+    except Exception:  # noqa: silent-cleanup（非法 URL 直接拒绝）
+        return False
 
 
 def _extract_images(host, event):
@@ -21,7 +42,7 @@ def _extract_images(host, event):
 
         def add(u: str) -> None:
             u = _norm_media_url(u)
-            if u.startswith("http") and u not in urls:
+            if u.startswith("http") and is_safe_media_url(u) and u not in urls:
                 urls.append(u)
 
         try:

@@ -20,6 +20,8 @@ from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
 import hashlib
 import json
 import os
+import hashlib
+import json
 import re
 import time
 from typing import Any, Optional
@@ -1415,12 +1417,19 @@ class ModerationStore:
         return out
 
     # ---------------- 判定缓存（L1） ----------------
-    @staticmethod
-    def _cache_key(text: str, group: str = "") -> str:
-        return f"{str(group or '')}\0{text_hash(text)}"
+    def rules_version(self, group: str) -> str:
+        """群规/设置变更时改变缓存版本。"""
+        raw = json.dumps([self.rules.get(str(group or "")), self.settings.get(str(group or ""))],
+                         ensure_ascii=False, sort_keys=True, default=str)
+        return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
-    def cache_get(self, text: str, ttl: int = DEFAULT_CACHE_TTL, group: str = "") -> Optional[dict]:
-        key = self._cache_key(text, group)
+    @staticmethod
+    def _cache_key(text: str, group: str = "", version: str = "") -> str:
+        return f"{str(group or '')}\0{str(version or '')}\0{text_hash(text)}"
+
+    def cache_get(self, text: str, ttl: int = DEFAULT_CACHE_TTL, group: str = "",
+                  version: str = "") -> Optional[dict]:
+        key = self._cache_key(text, group, version)
         item = self._kw_cache.get(key)
         if not item:
             return None
@@ -1429,18 +1438,19 @@ class ModerationStore:
             return None
         return dict(item.get("verdict") or {})
 
-    def cache_put(self, text: str, verdict: dict, cap: int = 2000, group: str = "") -> None:
+    def cache_put(self, text: str, verdict: dict, cap: int = 2000, group: str = "",
+                  version: str = "") -> None:
         if not text or not verdict or not verdict.get("violation"):
             return  # 只缓存"判违规"的结果，避免误放过
-        self._kw_cache[self._cache_key(text, group)] = {"verdict": dict(verdict), "ts": int(time.time())}
+        self._kw_cache[self._cache_key(text, group, version)] = {"verdict": dict(verdict), "ts": int(time.time())}
         if len(self._kw_cache) > cap:
             oldest = sorted(self._kw_cache.items(), key=lambda kv: kv[1].get("ts", 0))
             for k, _ in oldest[: len(self._kw_cache) - cap]:
                 self._kw_cache.pop(k, None)
 
-    def cache_invalidate(self, text: str, group: str = "") -> None:
+    def cache_invalidate(self, text: str, group: str = "", version: str = "") -> None:
         if text:
-            self._kw_cache.pop(self._cache_key(text, group), None)
+            self._kw_cache.pop(self._cache_key(text, group, version), None)
 
     # ---------------- 举报限频 ----------------
     def report_allowed(self, group: str, member: str, limit_per_hour: int) -> bool:

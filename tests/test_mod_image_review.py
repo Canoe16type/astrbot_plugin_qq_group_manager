@@ -107,19 +107,20 @@ class NearbyImagesTest(unittest.TestCase):
 
 
 class ImageOnlyQuoteTest(unittest.TestCase):
-    def test_image_only_quote_falls_back_to_latest_image(self):
-        """引用纯图片消息：摘要没有正文，按最近图片消息兜底，不能直接判「定位不到」。"""
+    def test_image_only_quote_without_exact_id_is_ambiguous(self):
+        """引用纯图片消息且拿不到精确 msg_id：不猜最近图片，明确标记无法定位。"""
         p = _plugin()
         now = time.time()
         p._recent_group_msgs["g1"] = [
             {"id": "m-img", "text": "", "ts": now - 5, "sender": "u1",
              "sender_name": "A", "images": ["https://img/x.png"]},
         ]
-        ev = _Event(raw=_Raw(elements=[{"content": ""}]))
+        ev = _Event(raw=_Raw(elements=[{
+            "content": "", "attachments": [{"content_type": "image/png", "url": "//img/x.png"}]
+        }]))
         rep = p._mod_resolve_reported(ev)
-        self.assertTrue(rep["resolved"])
-        self.assertEqual(rep["images"], ["https://img/x.png"])
-        self.assertIn("纯图片消息", p.logger.text("info"))
+        self.assertFalse(rep["resolved"])
+        self.assertEqual(rep.get("unsupported"), "image_unresolved")
 
     def test_quote_attachments_are_normalized(self):
         """引用事件自带 attachments 时也要认，且补齐 https:// 前缀。"""

@@ -220,3 +220,5 @@ TEMPLATE_DEFAULTS.update({'msg_appeal_prompt': '如认为本次处罚有误，�
 
 TEMPLATE_DEFAULTS['msg_appeal_limit']='今日申诉次数已达上限。'
 
+
+TEMPLATE_DEFAULTS.update({'mod_unsupported_msg_type': '暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。', 'mod_quote_image_lost': '引用图片已过期或无法定位，请重新引用原图后再举报。'})
