@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import json
 import os
+import threading
+
+DATA_LOCK = threading.RLock()
 
 
 def write_json_atomic(path: str, payload, *, indent: int = 1) -> None:
@@ -15,12 +18,13 @@ def write_json_atomic(path: str, payload, *, indent: int = 1) -> None:
     这些文件（群列表 / 禁言历史 / 撤回历史 / 自我介绍状态）都是整份重写，
     直接 open(w) 在写一半时崩溃会留下被截断的 JSON，下次启动解析失败 → 数据静默清零。
     """
-    tmp = f"{path}.tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=indent)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    with DATA_LOCK:
+        tmp = f"{path}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=indent)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
 
 
 def read_json(path: str, default=None):

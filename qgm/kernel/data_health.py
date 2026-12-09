@@ -8,6 +8,7 @@ import json
 import shutil
 import time
 import zipfile
+from .storage import DATA_LOCK
 from pathlib import Path
 
 FILES = (
@@ -144,6 +145,14 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
 def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
            files: list[str] | tuple[str, ...] | None = None, kind: str = "manual",
            reason: str = "", keep_auto: int = 3, logger=None) -> str:
+    with DATA_LOCK:
+        return _backup_locked(data_dir, backup_dir, keep=keep, files=files, kind=kind,
+                              reason=reason, keep_auto=keep_auto, logger=logger)
+
+
+def _backup_locked(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
+                   files: list[str] | tuple[str, ...] | None = None, kind: str = "manual",
+                   reason: str = "", keep_auto: int = 3, logger=None) -> str:
     root = Path(data_dir)
     out = _backup_root(root, backup_dir)
     out.mkdir(parents=True, exist_ok=True)

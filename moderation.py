@@ -24,6 +24,7 @@ import hashlib
 import json
 import re
 import time
+from qgm.kernel.storage import DATA_LOCK
 from typing import Any, Optional
 
 # ---------------------------------------------------------------------------
@@ -653,10 +654,11 @@ class ModerationStore:
 
     def _save(self, path: str, data) -> None:
         try:
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, path)
+            with DATA_LOCK:
+                tmp = path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                os.replace(tmp, path)
         except Exception as e:
             if self.logger:
                 self.logger.error(f"[审核] 写入 {os.path.basename(path)} 失败: {e}")
@@ -766,11 +768,12 @@ class ModerationStore:
 
     def _rewrite_verdicts(self, records: list) -> None:
         """整表重写（删除/更新/裁剪用），先写临时文件再原子替换。"""
-        tmp = self._verdict_log + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            for rec in records or []:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        os.replace(tmp, self._verdict_log)
+        with DATA_LOCK:
+            tmp = self._verdict_log + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                for rec in records or []:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            os.replace(tmp, self._verdict_log)
         self._vcount = len(records or [])
         if self._vcount == 0:
             # 记录全清后序号归零：没有历史 ID 需要保护，也没必要让新人从 #20 开始
@@ -1047,8 +1050,9 @@ class ModerationStore:
         rec = dict(rec or {})
         rec["id"] = self._seq
         rec.setdefault("created_at", int(time.time()))
-        with open(self._verdict_log, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        with DATA_LOCK:
+            with open(self._verdict_log, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         self._vcount += 1
         self._save_vmeta()
         self._invalidate_stats()
