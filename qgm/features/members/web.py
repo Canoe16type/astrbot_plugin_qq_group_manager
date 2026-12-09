@@ -7,6 +7,11 @@ import re
 from astrbot.api.web import json_response, request
 from . import group_prefs
 
+
+def _allowed(host, group: str) -> bool:
+    fn = getattr(host, "_web_group_allowed", None)
+    return True if not callable(fn) else bool(fn(group))
+
 from ...kernel.timefmt import fmt_ts
 try:
     from .... import member_registry as member_registry_lib
@@ -22,8 +27,8 @@ async def web_members(host):
         """GET /members?group=xxx&status=&keyword=&sort=&page=&size= 成员档案列表。"""
         g = str(request.query.get("group", "") or "")
         host._bind_log_group(str(g or ""))
-        if not g:
-            return json_response({"error": "missing group"})
+        if not g or not _allowed(host, g):
+            return json_response({"error": "group not allowed"}, status_code=403)
         status = str(request.query.get("status", "all") or "all")
         keyword = str(request.query.get("keyword", "") or "")
         sort = str(request.query.get("sort", "last_seen") or "last_seen")
@@ -50,8 +55,8 @@ async def web_members_stats(host):
         """GET /members/stats?group=xxx 档案统计。"""
         g = str(request.query.get("group", "") or "")
         host._bind_log_group(str(g or ""))
-        if not g:
-            return json_response({"error": "missing group"})
+        if not g or not _allowed(host, g):
+            return json_response({"error": "group not allowed"}, status_code=403)
         return json_response(host.members.stats(g))
 
 async def web_members_update(host):
@@ -60,7 +65,7 @@ async def web_members_update(host):
         g = str(payload.get("group") or "")
         host._bind_log_group(str(g or ""))
         openid = str(payload.get("openid") or "")
-        if not g or not openid:
+        if not g or not _allowed(host, g) or not openid:
             return json_response({"error": "invalid payload"})
         if not host.members.has(g, openid):
             return json_response({"error": "member not found"})
@@ -79,7 +84,7 @@ async def web_members_delete(host):
         g = str(payload.get("group") or "")
         host._bind_log_group(str(g or ""))
         openid = str(payload.get("openid") or "")
-        if not g or not openid:
+        if not g or not _allowed(host, g) or not openid:
             return json_response({"error": "invalid payload"})
         ok = host.members.delete(g, openid)
         return json_response({"ok": ok, "stats": host.members.stats(g)})
@@ -89,8 +94,8 @@ async def web_members_clear_left(host):
         payload = await request.json(default={})
         g = str(payload.get("group") or "")
         host._bind_log_group(str(g or ""))
-        if not g:
-            return json_response({"error": "invalid payload"})
+        if not g or not _allowed(host, g):
+            return json_response({"error": "group not allowed"}, status_code=403)
         n = host.members.delete_left(g)
         return json_response({"removed": n, "stats": host.members.stats(g)})
 
@@ -104,7 +109,7 @@ async def web_members_import(host):
         g = str(payload.get("group") or "")
         host._bind_log_group(str(g or ""))
         text = str(payload.get("text") or "")
-        if not g or not text.strip():
+        if not g or not _allowed(host, g) or not text.strip():
             return json_response({"error": "invalid payload"})
         rows = []
         for raw in text.splitlines():
@@ -136,8 +141,8 @@ async def web_members_sync(host):
         payload = await request.json(default={})
         g = str(payload.get("group") or "")
         host._bind_log_group(str(g or ""))
-        if not g:
-            return json_response({"error": "invalid payload"})
+        if not g or not _allowed(host, g):
+            return json_response({"error": "group not allowed"}, status_code=403)
         api = host._api_for_group_or_default(g)
         if api is None:
             return json_response({"error": "no_api", "message": "没有可用的机器人实例"})
