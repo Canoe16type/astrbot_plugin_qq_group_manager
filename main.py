@@ -872,6 +872,17 @@ class QQGroupManager(Star):
         # 剥离所有 <@openid> 文本（QQ 官方消息中 @ 就是这种纯文本格式）
         return re.sub(r"<@!?[0-9A-Za-z_-]+>", " ", text).strip()
 
+    def _get_data_lock(self):
+        """备份/恢复的最小互斥锁；事件写入的快照锁另做。"""
+        if not hasattr(self, "_data_restore_lock"):
+            import asyncio
+            self._data_restore_lock = asyncio.Lock()
+        return self._data_restore_lock
+
+    def _web_group_allowed(self, group: str) -> bool:
+        """Web API 插件层群范围校验；不要把前端传来的 group 直接当真。"""
+        return bool(group) and self._target_group_allowed(str(group), "")
+
     def _mod_cache_version(self, group: str) -> str:
         base_version = self.mod.rules_version(group)
         try:

@@ -168,8 +168,8 @@ async def web_members_sync(host):
 async def web_members_rejoin(host):
     """GET /members/rejoin?group=xxx 本群多次进/退群文案开关。"""
     g = str(request.query.get("group", "") or "")
-    if not g:
-        return json_response({"error": "missing group"})
+    if not g or not host._web_group_allowed(g):
+        return json_response({"error": "group not allowed"}, status_code=403)
     return json_response({"group": g, "enabled": group_prefs.rejoin_copy(host, g)})
 
 
@@ -177,7 +177,7 @@ async def web_members_rejoin_save(host):
     """POST /members/rejoin body: {group, enabled}"""
     payload = await request.json(default={})
     g = str(payload.get("group") or "")
-    if not g or "enabled" not in payload:
-        return json_response({"error": "invalid payload"})
+    if not g or not host._web_group_allowed(g) or "enabled" not in payload:
+        return json_response({"error": "group not allowed"}, status_code=403)
     group_prefs.set_rejoin_copy(host, g, bool(payload.get("enabled")))
     return json_response({"ok": True, "enabled": group_prefs.rejoin_copy(host, g)})

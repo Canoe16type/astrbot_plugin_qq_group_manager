@@ -139,8 +139,8 @@ async def web_mod_group_names_refresh(host):
 async def web_mod_detail(host):
         g = request.query.get("group", "")
         host._bind_log_group(str(g or ""))
-        if not g:
-            return json_response({"error": "missing group"})
+        if not g or not host._web_group_allowed(g):
+            return json_response({"error": "group not allowed"}, status_code=403)
         return json_response({
             **host._mod_group_entry(g),
             "bot": host._bot_label(host._group_bot(g)),
@@ -168,8 +168,8 @@ async def web_mod_rules_save(host):
         g = str(payload.get("group") or "")
         host._bind_log_group(str(g or ""))
         rules = payload.get("rules")
-        if not g or not isinstance(rules, list):
-            return json_response({"error": "invalid payload"})
+        if not g or not host._web_group_allowed(g) or not isinstance(rules, list):
+            return json_response({"error": "group not allowed"}, status_code=403)
         clean = []
         for i, r in enumerate(rules):
             if not isinstance(r, dict):
@@ -206,6 +206,8 @@ async def web_mod_rules_transfer(host):
             ids = None
         if not src or not dst:
             return json_response({"ok": False, "error": "缺少源群或目标群"})
+        if not host._web_group_allowed(src) or not host._web_group_allowed(dst):
+            return json_response({"ok": False, "error": "group not allowed"}, status_code=403)
         if src == dst:
             return json_response({"ok": False, "error": "源群和目标群相同"})
         res = host.mod.transfer_rules(src, dst, mode, ids=ids)
@@ -267,6 +269,8 @@ async def web_mod_verdicts_revoke(host):
             return json_response({"ok": False, "error": "not_found"})
         group = str(payload.get("group") or rec.get("group") or "")
         host._bind_log_group(str(group or ""))
+        if not host._web_group_allowed(group):
+            return json_response({"ok": False, "error": "group not allowed"}, status_code=403)
         # 面板登录者就是 AstrBot 管理员，按 bot admin 处理（不受「不能撤自己」限制）
         res = await host._revoke_verdict(
             group, vid, operator="panel", operator_name="面板管理员",
@@ -284,6 +288,8 @@ async def web_mod_verdicts_prune(host):
             days = 0
         group = str(payload.get("group") or "")
         host._bind_log_group(str(group or ""))
+        if group and not host._web_group_allowed(group):
+            return json_response({"ok": False, "error": "group not allowed"}, status_code=403)
         if days <= 0:
             return json_response({"ok": False, "error": "days 必须大于 0"})
         removed = host.mod.prune_older_than(days, group)
@@ -297,6 +303,8 @@ async def web_mod_verdicts_export(host):
         """
         g = str(request.query.get("group", "") or "")
         host._bind_log_group(str(g or ""))
+        if g and not host._web_group_allowed(g):
+            return json_response({"error": "group not allowed"}, status_code=403)
         days = request.query.get("days", 0, type=int) or 0
         limit = min(5000, max(1, request.query.get("limit", 1000, type=int)))
         since = int(time.time()) - days * 86400 if days > 0 else 0
@@ -535,6 +543,9 @@ async def web_mod_verdicts_delete(host):
             return json_response({"ok": False, "message": "记录 id 无效"})
         if not vid:
             return json_response({"ok": False, "message": "缺少记录 id"})
+        rec = host.mod.get_verdict(vid)
+        if rec is not None and not host._web_group_allowed(str(rec.get("group") or "")):
+            return json_response({"ok": False, "error": "group not allowed"}, status_code=403)
         ok = host.mod.delete_verdict(vid)
         if ok:
             host.logger.info(f"WebUI 删除判定记录 #{vid}")
@@ -550,6 +561,8 @@ async def web_mod_verdicts_clear(host):
         g = str(payload.get("group") or "").strip()
         if not g and not payload.get("all"):
             return json_response({"ok": False, "error": "group_required"}, status_code=400)
+        if g and not host._web_group_allowed(g):
+            return json_response({"ok": False, "error": "group not allowed"}, status_code=403)
         host._bind_log_group(str(g or ""))
         try:
             data_health.backup(host._plugin_data_dir(), kind="auto", reason="clear-verdicts",
