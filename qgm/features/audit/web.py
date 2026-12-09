@@ -315,6 +315,8 @@ async def web_mod_verdicts_export(host):
 async def web_mod_verdicts(host):
         g = request.query.get("group", "")
         host._bind_log_group(str(g or ""))
+        if g and not host._web_group_allowed(str(g)):
+            return json_response({"error": "group not allowed"}, status_code=403)
         limit = request.query.get("limit", 100, type=int)
         items = host.mod.list_verdicts(g, limit)
         for it in items:
@@ -334,6 +336,9 @@ async def web_mod_feedback(host):
             vid = int(payload.get("id") or 0)
         except (TypeError, ValueError):
             return json_response({"error": "invalid id"})
+        rec = host.mod.get_verdict(vid)
+        if rec is not None and not host._web_group_allowed(str(rec.get("group") or "")):
+            return json_response({"error": "group not allowed"}, status_code=403)
         label = str(payload.get("label") or "")[:20]
         note = str(payload.get("note") or "")[:300]
         if not host.mod.update_verdict(vid, feedback=label, feedback_note=note):
@@ -348,8 +353,8 @@ async def web_mod_admins(host):
         """GET /mod/admins?group=xxx 变体提醒名单（群内管理员用 /管理登记 自助登记）。"""
         g = request.query.get("group", "")
         host._bind_log_group(str(g or ""))
-        if not g:
-            return json_response({"error": "missing group"})
+        if not g or not host._web_group_allowed(str(g)):
+            return json_response({"error": "group not allowed"}, status_code=403)
         items = host.mod.get_admins(g)
         return json_response({"items": items, "count": len(items),
                               "notify": bool(host.mod.get_settings(g).get("variant_strike_notify", True))})
