@@ -722,9 +722,10 @@ class ModerationStore:
         if existing == 0:
             try:
                 old = self._load(self._verdict_path, []) or []
-                with open(self._verdict_log, "w", encoding="utf-8") as f:
-                    for rec in old:
-                        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                with DATA_LOCK:
+                    with open(self._verdict_log, "w", encoding="utf-8") as f:
+                        for rec in old:
+                            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 migrated = True
                 if self.logger:
                     self.logger.info(f"[审核] 判定记录已迁移到 JSONL：{len(old)} 条")

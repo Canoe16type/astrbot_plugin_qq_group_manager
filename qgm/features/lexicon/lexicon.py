@@ -1088,9 +1088,10 @@ class LexiconManager:
             payload["kind"] = "allow"
         if regexes:
             payload["regexes"] = {c: sorted(set(v)) for c, v in regexes.items() if v}
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=1)
-        _restrict(path, 0o600)
+        with DATA_LOCK:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=1)
+            _restrict(path, 0o600)
         self._cache.pop(lid, None)
         self._compiled = ("", LiteralIndex(), [], frozenset())
         return path
