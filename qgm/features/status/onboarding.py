@@ -1,7 +1,7 @@
 """首次使用检查：只读，不修改配置。"""
 
 from __future__ import annotations
-from qgm.kernel.storage import DATA_LOCK
+from ...kernel.storage import DATA_LOCK
 
 import json
 import time

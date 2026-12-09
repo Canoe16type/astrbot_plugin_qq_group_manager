@@ -24,7 +24,7 @@ import hashlib
 import json
 import re
 import time
-from qgm.kernel.storage import DATA_LOCK
+from .qgm.kernel.storage import DATA_LOCK
 from typing import Any, Optional
 
 # ---------------------------------------------------------------------------

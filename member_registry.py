@@ -29,7 +29,7 @@ QQ 官方机器人 v2 的隐私策略决定了三件事：
 """
 
 import json
-from qgm.kernel.storage import DATA_LOCK
+from .qgm.kernel.storage import DATA_LOCK
 import os
 import time
 from typing import Iterable, Optional

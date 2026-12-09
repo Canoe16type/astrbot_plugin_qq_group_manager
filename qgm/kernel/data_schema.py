@@ -1,7 +1,7 @@
 """数据目录 schema manifest。"""
 
 from __future__ import annotations
-from qgm.kernel.storage import DATA_LOCK
+from .storage import DATA_LOCK
 
 import json
 import time

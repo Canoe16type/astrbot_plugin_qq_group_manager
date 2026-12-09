@@ -1,7 +1,7 @@
 """成员事件按群偏好：目前只控制多次进/退群专用文案。"""
 
 from __future__ import annotations
-from qgm.kernel.storage import DATA_LOCK
+from ...kernel.storage import DATA_LOCK
 
 import json
 from pathlib import Path

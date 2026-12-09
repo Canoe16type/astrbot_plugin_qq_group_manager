@@ -4,7 +4,7 @@
 """
 
 from __future__ import annotations
-from qgm.kernel.storage import DATA_LOCK
+from ...kernel.storage import DATA_LOCK
 
 import json
 import os

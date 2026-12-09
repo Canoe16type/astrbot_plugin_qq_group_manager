@@ -1,7 +1,7 @@
 """处罚申诉：按钮回调 → 同一审核链路复核 → 误判撤销。"""
 
 from __future__ import annotations
-from qgm.kernel.storage import DATA_LOCK
+from ...kernel.storage import DATA_LOCK
 
 import json
 import time
