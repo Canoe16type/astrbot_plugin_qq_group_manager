@@ -15,8 +15,6 @@
   <img src="https://count.getloli.com/get/@canoe16-qgm?theme=moebooru" alt="Moe Counter" />
 </p>
 
-> 反馈入口：[提交 Issue / 反馈](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
-
 > 🤖 **AI 辅助声明**：本插件的代码与文档由 AI 辅助生成，经人工审核与实测后发布。  
 > 如有与描述不符的表现，请按下方[反馈](#反馈)告知。
 
