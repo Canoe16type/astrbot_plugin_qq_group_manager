@@ -218,6 +218,8 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
                 if p.exists():
                     (root / f).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(p, root / f)
+            if logger is not None:
+                logger.warning(f"[数据][备份] 恢复失败，已回滚到恢复前备份 name={Path(auto).name}")
         raise
 
 

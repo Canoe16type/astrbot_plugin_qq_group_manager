@@ -37,15 +37,17 @@ class _Obj:
 
 
 class _Api:
-    def __init__(self, fail=None):
+    def __init__(self, fail=None, result="success"):
         self.fail = fail
+        self.result = result
         self.calls = []
 
     async def batch_remove_members(self, group, ids):
         self.calls.append((group, ids))
         if self.fail:
             raise self.fail
-        return {"remove_members_result": "success", "add_to_member_blacklist_fail_openids": []}
+        return {"remove_members_result": self.result,
+                "add_to_member_blacklist_fail_openids": []}
 
 
 class _Host:
@@ -87,6 +89,15 @@ class KickTest(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertTrue(rows[0]["ok"])
         self.assertEqual(rows[0]["reason"], "刷屏")
+        host.tmp.cleanup()
+
+    def test_non_success_result_is_not_reported_as_success(self):
+        api = _Api(result="failed"); host = _Host(api); ev = _Obj()
+        asyncio.run(commands.cmd_kick(host, ev, ["/踢人", "刷屏"]))
+        self.assertFalse(any("已移除" in x for x in host.replies))
+        self.assertTrue(any("踢人失败" in x for x in host.replies))
+        self.assertFalse(record.recent(host, "g1")[0]["ok"])
+        self.assertTrue(any("未成功" in x and "结果=failed" in x for x in host.logger.lines))
         host.tmp.cleanup()
 
     def test_unknown_error_uses_generic_failure(self):

@@ -881,7 +881,10 @@ class QQGroupManager(Star):
 
     def _web_group_allowed(self, group: str) -> bool:
         """Web API 插件层群范围校验；不要把前端传来的 group 直接当真。"""
-        return bool(group) and self._target_group_allowed(str(group), "")
+        allowed = bool(group) and self._target_group_allowed(str(group), "")
+        if not allowed:
+            self.logger.warning(f"[Web] 拒绝未纳管群 group={str(group)[-6:] or '-'}")
+        return allowed
 
     def _mod_cache_version(self, group: str) -> str:
         base_version = self.mod.rules_version(group)

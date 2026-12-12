@@ -69,6 +69,13 @@ async def cmd_kick(host, event, parts: list[str] | None = None) -> None:
         })
         names = "、".join(t["name"] for t in targets)
         ctx = host._ctx(event.get_platform_id(), group, operator)
+        if not ok:
+            result = str((resp or {}).get("remove_members_result") or "unknown")
+            host.logger.warning(
+                f"{ctx}[踢人] 未成功 结果={result} 目标={names} 人数={len(targets)} "
+                f"记录#{rec['id']} 理由={reason or '-'}")
+            await host._reply(event, host._render("msg_kick_fail", error=f"接口返回：{result}"))
+            return
         host.logger.info(f"{ctx}[踢人] 成功 目标={names} 人数={len(targets)} 记录#{rec['id']} 理由={reason or '-'}")
         await host._reply(event, host._render("msg_kick_success", names=names, id=rec["id"]))
     except Exception as e:  # noqa: BLE001

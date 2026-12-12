@@ -184,5 +184,7 @@ async def web_members_rejoin_save(host):
     g = str(payload.get("group") or "")
     if not g or not host._web_group_allowed(g) or "enabled" not in payload:
         return json_response({"error": "group not allowed"}, status_code=403)
-    group_prefs.set_rejoin_copy(host, g, bool(payload.get("enabled")))
+    enabled = bool(payload.get("enabled"))
+    group_prefs.set_rejoin_copy(host, g, enabled)
+    host.logger.info(f"[成员][多次文案] group={g[-6:]} enabled={enabled}")
     return json_response({"ok": True, "enabled": group_prefs.rejoin_copy(host, g)})

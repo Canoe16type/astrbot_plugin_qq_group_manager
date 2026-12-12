@@ -98,7 +98,8 @@ async def revoke_verdict(host, group: str, vid: int, *, operator: str = "",
         host.mod.update_verdict(vid, revoked=info)
         host.mod.cache_invalidate(str(rec.get("text") or ""), group, (host._mod_cache_version(group) if hasattr(host, "_mod_cache_version") else host.mod.rules_version(group)))
         host.logger.info(
-            f"{host._ctx('', group, record=vid)}[审核] 撤销处罚 by={info['by_name'] or info['by']} "
+            f"{host._ctx('', group, str(rec.get('target') or ''), record=vid)}[审核] 撤销处罚 "
+            f"target={str(rec.get('target') or '')[-6:]} by={info['by_name'] or info['by']} "
             f"reason={info['reason']!r} 解禁={unmute}"
         )
         return {"ok": True, "record": rec, "revoke": info, "unmute": unmute}
