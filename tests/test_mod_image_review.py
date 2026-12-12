@@ -126,6 +126,21 @@ class ImageOnlyQuoteTest(unittest.TestCase):
         self.assertEqual(rep["sender"], "u1")
         self.assertEqual(rep["images"], ["https://img/x.png"])
 
+    def test_image_quote_matches_fileid_when_rkey_changes(self):
+        p = _plugin()
+        now = time.time()
+        p._recent_group_msgs["g1"] = [
+            {"id": "m-img", "text": "", "ts": now - 5, "sender": "u1",
+             "sender_name": "A", "images": ["https://img/x.png?fileid=ABC&rkey=old"]},
+        ]
+        ev = _Event(raw=_Raw(elements=[{
+            "content": "", "attachments": [{"content_type": "image/png",
+                                            "url": "//img/x.png?fileid=ABC&rkey=new"}]
+        }]))
+        rep = p._mod_resolve_reported(ev)
+        self.assertTrue(rep["resolved"])
+        self.assertEqual(rep["id"], "m-img")
+
     def test_image_only_quote_different_url_is_ambiguous(self):
         p = _plugin()
         now = time.time()

@@ -7,7 +7,7 @@ import time
 from astrbot.api.message_components import Reply
 
 from ...kernel.text import _norm_media_url
-from .media import is_safe_media_url
+from .media import image_key, is_safe_media_url
 
 
 def _mod_resolve_reported(host, event):
@@ -87,8 +87,8 @@ def _mod_resolve_reported(host, event):
             # 纯图片引用没有正文，message_id 又可能只是 REFIDX；
             # 按图片 URL 在最近消息里精确匹配，命中的是同一张图才使用。
             for r in (host._recent_group_msgs.get(g) or []):
-                imgs = {str(x) for x in (r.get("images") or [])}
-                if any(str(u) in imgs for u in quoted_images):
+                imgs = {image_key(x) for x in (r.get("images") or [])}
+                if any(image_key(u) in imgs for u in quoted_images):
                     rec = r
                     host.logger.info(
                         f"{host._ctx('', g, str(r.get('sender') or ''))}[审核] 纯图片引用按图片 URL 命中缓存"
