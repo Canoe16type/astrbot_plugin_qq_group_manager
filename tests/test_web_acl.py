@@ -13,6 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT.parent.parent))
 
+from plugins.astrbot_plugin_qq_group_manager import moderation as _moderation
+sys.modules.setdefault("moderation", _moderation)
+from plugins.astrbot_plugin_qq_group_manager.qgm.features.audit import web as audit_web
 from plugins.astrbot_plugin_qq_group_manager.qgm.features.members import web as members_web
 
 
@@ -52,6 +55,19 @@ class WebGroupAclTest(unittest.TestCase):
             r = asyncio.run(members_web.web_members_rejoin_save(_Host()))
         self.assertEqual(r["status"], 403)
 
+
+
+    def test_mod_detail_rejects_foreign_group(self):
+        with patch.object(audit_web, "request", _request({"group": "bad-group"})), \
+             patch.object(audit_web, "json_response", _response()):
+            r = asyncio.run(audit_web.web_mod_detail(_Host()))
+        self.assertEqual(r["status"], 403)
+
+    def test_verdict_revoke_rejects_foreign_group(self):
+        with patch.object(audit_web, "request", _request(payload={"id": 1})), \
+             patch.object(audit_web, "json_response", _response()):
+            r = asyncio.run(audit_web.web_mod_verdicts_revoke(_Host()))
+        self.assertEqual(r["status"], 403)
 
 if __name__ == "__main__":
     unittest.main()
