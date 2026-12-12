@@ -31,7 +31,7 @@ cd ..
 mkdir -p plugins
 ln -sfn astrbot_plugin_qq_group_manager plugins/astrbot_plugin_qq_group_manager
 PYTHONPATH=. python -m unittest discover -s plugins/astrbot_plugin_qq_group_manager/tests -v
-# 当前 493 例：指令别名 / 审核加固 / 撤销 / 存储 / 智能分级 / 话术 / 缓存
+# 当前 494 例：指令别名 / 审核加固 / 撤销 / 存储 / 智能分级 / 话术 / 缓存
 node --check pages/dashboard/app.js         # 动过面板必跑
 ```
 
