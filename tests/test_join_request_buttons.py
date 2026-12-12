@@ -283,6 +283,18 @@ class ButtonInteractionTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(p._interaction_last_result.startswith("失败"))
         self.assertEqual(p.sent, [])
 
+    async def test_concurrent_same_request_only_once(self):
+        """同一申请并发审批：只能真正调用一次 API。"""
+        api = _Api()
+        p = make_plugin(api=api, pending=[_req()])
+        results = await asyncio.gather(
+            p._apply_join_decision(None, GROUP, "qq_official_1", _req(), "approve"),
+            p._apply_join_decision(None, GROUP, "qq_official_1", _req(), "approve"),
+        )
+        self.assertEqual(sum(1 for ok, _ in results if ok), 1)
+        self.assertEqual(sum(1 for _, reason in results if reason == "already_processed"), 1)
+        self.assertEqual(sum(1 for c in api.calls if c["op"] == "approve"), 1)
+
     async def test_same_decision_for_command_and_button(self):
         """指令与按钮必须走同一份实现：都调接口、都删缓存、都清去重键。"""
         data = _bk.encode_join_action(_bk.OP_APPROVE, MEMBER, APPLY_AT)
