@@ -24,7 +24,7 @@ jobs:
         run: python tools/sync_views.py --check
 
       - name: 前端纯函数测试
-        run: node --test tests/js
+        run: node --test tests/js/*.test.mjs
 
       - uses: actions/setup-python@v5
         with:
