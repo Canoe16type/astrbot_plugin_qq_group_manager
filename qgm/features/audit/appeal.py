@@ -183,7 +183,7 @@ async def handle_button(host, event, vid: int) -> bool:
     items.append(item)
     _save(host, data)
     host.mod.update_verdict(vid, appeal_status="pending", appeal_at=int(time.time()))
-    host.logger.info(f"[申诉][提交] group={group[-6:]} sender={sender[-6:]} verdict={vid}")
+    host.logger.info(f"[申诉][提交] group={host._group_label(group)} sender={host._member_label(group, sender)} verdict={vid}")
     await _send_passive(host, event, host._render("msg_appeal_pending", record_id=vid), reply_id)
 
     rep = {"text": str(rec.get("text") or ""), "sender": sender,
@@ -231,6 +231,6 @@ def list_text(host, group: str = "", limit: int = 20) -> str:
     for x in reversed(items):
         lines.append(
             f"#{x.get('verdict_id')} {labels.get(str(x.get('status')), x.get('status'))} "
-            f"group={str(x.get('group') or '')[-6:]} sender={str(x.get('sender') or '')[-6:]}"
+            f"group={host._group_label(str(x.get('group') or ''))} sender={host._member_label(str(x.get('group') or ''), str(x.get('sender') or ''))}"
         )
     return "最近申诉：\n" + "\n".join(lines)

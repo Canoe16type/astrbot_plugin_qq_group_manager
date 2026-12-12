@@ -76,6 +76,7 @@ async def web_members_update(host):
         rec = host.members.get(g, openid) or {}
         rec = dict(rec)
         rec["short"] = member_registry_lib.short_id(openid)
+        host.logger.info(f"[成员][更新] group={host._group_label(g)} member={host._member_label(g, openid)} fields={sorted(payload.keys() & {'nickname','note'})}")
         return json_response({"ok": True, "item": rec})
 
 async def web_members_delete(host):
@@ -87,6 +88,7 @@ async def web_members_delete(host):
         if not g or not _allowed(host, g) or not openid:
             return json_response({"error": "invalid payload"})
         ok = host.members.delete(g, openid)
+        host.logger.warning(f"[成员][删除] group={host._group_label(g)} member={host._member_label(g, openid)} ok={ok}")
         return json_response({"ok": ok, "stats": host.members.stats(g)})
 
 async def web_members_clear_left(host):
@@ -97,6 +99,7 @@ async def web_members_clear_left(host):
         if not g or not _allowed(host, g):
             return json_response({"error": "group not allowed"}, status_code=403)
         n = host.members.delete_left(g)
+        host.logger.info(f"[成员][清理退群] group={host._group_label(g)} removed={n}")
         return json_response({"removed": n, "stats": host.members.stats(g)})
 
 async def web_members_import(host):
@@ -127,6 +130,7 @@ async def web_members_import(host):
                 row["note"] = parts[2]
             rows.append(row)
         added, updated = host.members.upsert_many(g, rows)
+        host.logger.info(f"[成员][导入] group={host._group_label(g)} parsed={len(rows)} added={added} updated={updated}")
         return json_response({
             "added": added, "updated": updated,
             "parsed": len(rows), "stats": host.members.stats(g),
@@ -149,6 +153,7 @@ async def web_members_sync(host):
         try:
             members = await api.list_group_members(g)
         except QQApiError as e:
+            host.logger.warning(f"[成员][同步] group={host._group_label(g)} code={e.code} err={e}")
             return json_response({
                 "error": "api_error", "code": e.code,
                 "message": "官方群成员列表接口是内邀能力（11253），本机器人暂无权限"
@@ -186,5 +191,5 @@ async def web_members_rejoin_save(host):
         return json_response({"error": "group not allowed"}, status_code=403)
     enabled = bool(payload.get("enabled"))
     group_prefs.set_rejoin_copy(host, g, enabled)
-    host.logger.info(f"[成员][多次文案] group={g[-6:]} enabled={enabled}")
+    host.logger.info(f"[成员][多次文案] group={host._group_label(g)} enabled={enabled}")
     return json_response({"ok": True, "enabled": group_prefs.rejoin_copy(host, g)})

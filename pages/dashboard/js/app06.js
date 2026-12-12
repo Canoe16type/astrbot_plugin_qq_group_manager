@@ -316,8 +316,9 @@ document.addEventListener('keydown',e=>{
       return `<tr>
         <td>${qgmPageNumber(res.page || page, res.size || 30, i)}</td>
         <td>
-          <div style="font-weight:600">${named ? esc(name) : '<span style="color:var(--dim)">未命名</span>'}
+          <div style="font-weight:600">用户名：${named ? esc(name) : '<span style="color:var(--dim)">未命名</span>'}
             ${src ? `<span class="hint" style="margin-left:6px">${src}</span>` : ""}</div>
+          <div class="hint">群昵称：${esc(it.group_nickname || "-")}</div>
           <div class="hint oid" title="${esc(it.openid || "")}">${esc(it.openid || "")}</div>
         </td>
         <td>${esc(it.note || "")}</td>
@@ -332,7 +333,7 @@ document.addEventListener('keydown',e=>{
       </tr>`;
     }).join("");
     $("memList").innerHTML = `<div class="table-wrap"><table class="group-table">
-      <thead><tr><th>#</th><th>昵称 / openid</th><th>备注</th><th>发言</th><th>最近发言</th><th>状态</th><th>操作</th></tr></thead>
+      <thead><tr><th>#</th><th>用户名 / 群昵称 / openid</th><th>备注</th><th>发言</th><th>最近发言</th><th>状态</th><th>操作</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
 

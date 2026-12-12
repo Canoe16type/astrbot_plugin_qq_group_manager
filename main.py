@@ -883,7 +883,7 @@ class QQGroupManager(Star):
         """Web API 插件层群范围校验；不要把前端传来的 group 直接当真。"""
         allowed = bool(group) and self._target_group_allowed(str(group), "")
         if not allowed:
-            self.logger.warning(f"[Web] 拒绝未纳管群 group={str(group)[-6:] or '-'}")
+            self.logger.warning(f"[Web] 拒绝未纳管群 group={self._group_label(str(group))}")
         return allowed
 
     def _mod_cache_version(self, group: str) -> str:
@@ -1896,6 +1896,26 @@ class QQGroupManager(Star):
         """短标识：日志里统一取后 6 位，完整值只在 DEBUG 出现。"""
         return short_id(value, n)
 
+    def _group_label(self, group: str) -> str:
+        """日志/展示用：群昵称(openid 后 6 位)。"""
+        gid = str(group or "")
+        try:
+            name = str(self.mod.get_group_meta(gid).get("name") or "").strip()
+        except Exception:
+            name = ""
+        short = self._lb(gid)
+        return f"{name}({short})" if name else short
+
+    def _member_label(self, group: str, member: str) -> str:
+        """日志/展示用：用户名(openid 后 6 位)。"""
+        mid = str(member or "")
+        try:
+            name = str(self.members.label(str(group or ""), mid) or "").strip()
+        except Exception:
+            name = ""
+        short = self._lb(mid)
+        return f"{name}({short})" if name else short
+
     def _ctx(self, platform: str = "", group: str = "", member: str = "", record=None) -> str:
         """日志上下文前缀：[实例 xxx|群 yyy|成员 zzz|记录 #id]。
 
@@ -1905,9 +1925,9 @@ class QQGroupManager(Star):
         if platform:
             parts.append(f"实例 {platform}")
         if group:
-            parts.append(f"群 {self._lb(group)}")
+            parts.append(f"群 {self._group_label(group)}")
         if member:
-            parts.append(f"成员 {self._lb(member)}")
+            parts.append(f"成员 {self._member_label(group, member)}")
         if record is not None:
             parts.append(f"记录 #{record}")
         return ("[" + "|".join(parts) + "] ") if parts else ""

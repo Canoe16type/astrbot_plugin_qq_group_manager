@@ -134,8 +134,8 @@ async def _handle_button_interaction(host, event):
                 )
                 if not sent:
                     host.logger.warning(
-                        f"[审批] 欢迎语补发失败 group={group_openid[-6:]} "
-                        f"target={str(target.get('member_openid') or '')[-6:]}"
+                        f"[审批] 欢迎语补发失败 group={host._group_label(str(group_openid))} "
+                        f"target={host._member_label(str(group_openid), str(target.get('member_openid') or ''))}"
                     )
             await host._reply_button_result(
                 event, group_openid, platform_id, text
