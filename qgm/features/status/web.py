@@ -58,8 +58,9 @@ async def web_logs_stream(host):
 async def web_logs_clear(host):
         """清空内存日志，并删除磁盘上的日志文件（真正释放空间）。"""
         n = host.log_buffer.clear(remove_files=True)
-        host.logger.info(f"WebUI 清空日志：内存 {n} 条 + 磁盘文件已删除")
-        return json_response({"cleared": n, **host.log_buffer.log_status()})
+        removed = int(getattr(host.log_buffer, "last_clear_removed", 0) or 0)
+        host.logger.info(f"WebUI 清空日志：内存 {n} 条，磁盘删除 {removed} 个文件")
+        return json_response({"cleared": n, "files_removed": removed, **host.log_buffer.log_status()})
 
 
 async def web_status(host):

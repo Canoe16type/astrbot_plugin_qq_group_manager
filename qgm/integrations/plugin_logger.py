@@ -115,6 +115,7 @@ class LogBuffer:
         self._last_cleanup = 0.0
         self._perm_fixed = False
         self._size_warned: str | None = None
+        self.last_clear_removed = 0
         self.log_dir = self._resolve_dir(log_dir)
         if self.to_file and self.log_dir:
             self.file_path = os.path.join(self.log_dir, self._today_name())
@@ -514,9 +515,12 @@ class LogBuffer:
             try:
                 os.remove(p)
                 removed += 1
+            except OSError as e:
+                self.warning(f"[日志][删除失败] file={os.path.basename(p)} error={e}")
             except Exception:
                 # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
+        self.last_clear_removed = removed
         return removed
 
     def buffer_bytes(self) -> int:
