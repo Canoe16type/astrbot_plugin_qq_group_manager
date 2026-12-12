@@ -73,6 +73,15 @@ class DataHealthTest(unittest.TestCase):
                 data_health.shutil.copy2 = real_copy
             self.assertEqual((root / "known_groups.json").read_text(encoding="utf-8"), '{"v":"new"}')
 
+    def test_restore_old_backup_without_lexicons(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "known_groups.json").write_text('{"v":"old"}', encoding="utf-8")
+            name = Path(data_health.backup(root, keep=3)).name
+            (root / "known_groups.json").write_text('{"v":"new"}', encoding="utf-8")
+            data_health.restore_backup(root, name)
+            self.assertEqual((root / "known_groups.json").read_text(encoding="utf-8"), '{"v":"old"}')
+
     def test_backup_logs_reason_and_name(self):
         class L:
             def __init__(self): self.lines=[]
