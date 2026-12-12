@@ -81,7 +81,11 @@ async def _cmd_selfcheck(host, event, parts=None):
             f"｜单次超时 {timeout or '不限'}s",
             last_line,
             (f"数据文件：{len(info['missing'])} 缺失｜{len(info['errors'])} 异常｜{round(info['total_bytes']/1024)} KB"
-             + (f"｜缺失：{', '.join(info['missing'])}（可试 /群管 状态 修复）" if info['missing'] else ""))
+             + (f"｜缺失：{', '.join(info['missing'])}（可试 /群管 状态 修复）" if info['missing'] else "")
+             + ("\n问题明细：" + "；".join(
+                 [f"缺失 {x}" for x in info['missing']]
+                 + [f"异常 {f['name']}：{f['error']}" for f in info['files'] if f.get('error')]
+             ) if (info['missing'] or info['errors']) else ""))
             if (info := data_health.inspect(host._plugin_data_dir())) else "数据文件：检查失败",
             f"运行环境：Python {platform.python_version()}｜插件 {PLUGIN_VERSION}",
             "提示：不做主动探活（会真花钱）；想看调用细节，把日志级别调到 DEBUG 看 [模型] 行。",
