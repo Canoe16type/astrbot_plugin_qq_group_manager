@@ -27,18 +27,23 @@ async def _apply_join_decision(host, event, group_openid, platform_id, req, op, 
         join_id = str(req.get("join_request_id") or "")
         key = (str(group_openid or ""), member, join_id)
         lock = _JOIN_DECISION_LOCKS.setdefault(key, asyncio.Lock())
-        async with lock:
-            pending = host._pending.get(group_openid) or []
-            if not any(host._req_key(x) == host._req_key(req) for x in pending):
-                host.logger.info(
-                    f"[审批] 跳过重复处理（{via}）group={str(group_openid)[-6:]} "
-                    f"member={member[-6:]}"
+        try:
+            async with lock:
+                pending = host._pending.get(group_openid) or []
+                if not any(host._req_key(x) == host._req_key(req) for x in pending):
+                    host.logger.info(
+                        f"[审批] 跳过重复处理（{via}）group={str(group_openid)[-6:]} "
+                        f"member={member[-6:]}"
+                    )
+                    return False, "already_processed"
+                return await _apply_join_decision_locked(
+                    host, event, group_openid, platform_id, req, op,
+                    reason=reason, via=via,
                 )
-                return False, "already_processed"
-            return await _apply_join_decision_locked(
-                host, event, group_openid, platform_id, req, op,
-                reason=reason, via=via,
-            )
+        finally:
+            # 没有等待者就回收，避免长期运行积累每个申请的 Lock 对象
+            if not getattr(lock, "_waiters", None):
+                _JOIN_DECISION_LOCKS.pop(key, None)
 
 
 async def _apply_join_decision_locked(host, event, group_openid, platform_id, req, op, *, reason=None, via='指令'):
