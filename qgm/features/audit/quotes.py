@@ -83,6 +83,17 @@ def _mod_resolve_reported(host, event):
                 if str(r.get("id") or "") == message_id:
                     rec = r
                     break
+        if rec is None and quoted_images:
+            # 纯图片引用没有正文，message_id 又可能只是 REFIDX；
+            # 按图片 URL 在最近消息里精确匹配，命中的是同一张图才使用。
+            for r in (host._recent_group_msgs.get(g) or []):
+                imgs = {str(x) for x in (r.get("images") or [])}
+                if any(str(u) in imgs for u in quoted_images):
+                    rec = r
+                    host.logger.info(
+                        f"{host._ctx('', g, str(r.get('sender') or ''))}[审核] 纯图片引用按图片 URL 命中缓存"
+                    )
+                    break
         if rec is None and not quoted_content.strip():
             # 不再用“最近图片”猜被举报对象；命中不到就明确提示引用失效/类型不支持。
             if unsupported:

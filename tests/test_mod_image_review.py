@@ -109,13 +109,29 @@ class NearbyImagesTest(unittest.TestCase):
 
 
 class ImageOnlyQuoteTest(unittest.TestCase):
-    def test_image_only_quote_without_exact_id_is_ambiguous(self):
-        """引用纯图片消息且拿不到精确 msg_id：不猜最近图片，明确标记无法定位。"""
+    def test_image_only_quote_matches_same_image_url(self):
+        """纯图片引用没有正文时，按图片 URL 精确命中缓存。"""
         p = _plugin()
         now = time.time()
         p._recent_group_msgs["g1"] = [
             {"id": "m-img", "text": "", "ts": now - 5, "sender": "u1",
              "sender_name": "A", "images": ["https://img/x.png"]},
+        ]
+        ev = _Event(raw=_Raw(elements=[{
+            "content": "", "attachments": [{"content_type": "image/png", "url": "//img/x.png"}]
+        }]))
+        rep = p._mod_resolve_reported(ev)
+        self.assertTrue(rep["resolved"])
+        self.assertEqual(rep["id"], "m-img")
+        self.assertEqual(rep["sender"], "u1")
+        self.assertEqual(rep["images"], ["https://img/x.png"])
+
+    def test_image_only_quote_different_url_is_ambiguous(self):
+        p = _plugin()
+        now = time.time()
+        p._recent_group_msgs["g1"] = [
+            {"id": "m-img", "text": "", "ts": now - 5, "sender": "u1",
+             "sender_name": "A", "images": ["https://img/other.png"]},
         ]
         ev = _Event(raw=_Raw(elements=[{
             "content": "", "attachments": [{"content_type": "image/png", "url": "//img/x.png"}]
