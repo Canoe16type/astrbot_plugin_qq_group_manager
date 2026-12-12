@@ -11,6 +11,18 @@ from urllib.parse import urlparse
 from ...kernel.text import _looks_like_image_url, _norm_media_url
 
 
+def image_key(url: str) -> str:
+    """QQ 图片 URL 的 rkey 会变，fileid 才是同一张图的稳定标识。"""
+    try:
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(str(url)).query)
+        fileid = (q.get("fileid") or [""])[0]
+        if fileid:
+            return "fileid:" + fileid
+        return "url:" + str(url).split("?", 1)[0]
+    except Exception:  # noqa: BLE001  # silent-cleanup（无法解析时退回原串）
+        return "url:" + str(url)
+
+
 def is_safe_media_url(url: str) -> bool:
     """只接受公网 http(s) URL，挡住 localhost/内网/链路本地/保留地址。"""
     try:
