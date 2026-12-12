@@ -246,7 +246,7 @@ async function selectGroup(g) {
   renderGroups();
   try {
     const nextDetail = await bridge.apiGet("mod/detail", { group: g });
-    if (seq !== loadSeq) return;
+    if (!qgmIsLatest(seq, loadSeq)) return;
     detail = nextDetail;
   } catch (e) {
     if (seq === loadSeq) toast("读取群配置失败：" + e.message, true);
@@ -578,7 +578,7 @@ async function loadAdmins() {
   }
   try {
     const res = await bridge.apiGet("mod/admins", { group: current });
-    if (seq !== loadSeq) return;
+    if (!qgmIsLatest(seq, loadSeq)) return;
     const items = res.items || [];
     const cnt = $("admin-count");
     if (cnt) cnt.textContent = `${res.count || 0} 人${res.notify === false ? "（提醒已关）" : ""}`;
