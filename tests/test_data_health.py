@@ -40,6 +40,18 @@ class DataHealthTest(unittest.TestCase):
             data_health.delete_backup(other, "qgm-backup-import-1")
             self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 
+    def test_import_zip_rejects_path_traversal(self):
+        import io, json, zipfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr("manifest.json", json.dumps({"app": "astrbot_plugin_qq_group_manager"}))
+                z.writestr("../evil.json", "{}")
+            with self.assertRaises(ValueError):
+                data_health.import_zip(root, "evil-import", buf.getvalue())
+            self.assertFalse((root.parent / "evil.json").exists())
+
     def test_restore_failure_rolls_back(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
