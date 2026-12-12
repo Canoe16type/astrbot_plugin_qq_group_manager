@@ -678,7 +678,8 @@ class QQGroupManager(Star):
         secret = cfg.get("secret")
         if not appid or not secret:
             raise QQApiError(f"平台 {platform_id} 未配置 appid/secret")
-        api = QQApi(appid, secret, self.logger)
+        bot_info = self._bot_label(platform_id)
+        api = QQApi(appid, secret, self.logger, bot_label=bot_info.get("display") or platform_id)
         self._apis[platform_id] = api
         self.logger.info(f"初始化 QQ API 客户端: platform={platform_id} appid={appid}")
         return api
@@ -1927,7 +1928,8 @@ class QQGroupManager(Star):
         """
         parts = []
         if platform:
-            parts.append(f"实例 {platform}")
+            b = self._bot_label(platform)
+            parts.append(f"机器人 {b.get('display') or platform}")
         if group:
             parts.append(f"群 {self._group_label(group)}")
         if member:
@@ -2355,15 +2357,23 @@ class QQGroupManager(Star):
     # ---------------- 机器人 / 群名（openid 太抽象，这里做人类可读映射） ----------------
     def _bot_label(self, platform_id: str) -> dict:
         """机器人展示信息：platform_id + appid 掩码 + 昵称（有缓存时）。"""
-        info = {"platform_id": platform_id, "appid": "", "appid_masked": "", "name": "", "enable": True}
+        info = {"platform_id": platform_id, "appid": "", "appid_masked": "", "name": "",
+                "openid": "", "enable": True}
+        if not hasattr(self, "mod"):
+            info["display"] = platform_id or "未知机器人"
+            return info
         for pl in self._platform_list():
             if pl.get("id") == platform_id:
                 info["appid"] = pl.get("appid") or ""
                 info["appid_masked"] = pl.get("appid_masked") or ""
                 info["enable"] = bool(pl.get("enable", True))
                 break
-        info["name"] = str(self.mod.get_bot_meta(platform_id).get("name") or "")
-        info["display"] = info["name"] or platform_id or "未知机器人"
+        getter = getattr(self.mod, "get_bot_meta", None)
+        meta = getter(platform_id) if callable(getter) else {}
+        info["name"] = str(meta.get("name") or "")
+        info["openid"] = str(meta.get("openid") or "")
+        short = (info["openid"][-6:] if info["openid"] else "") or info["appid_masked"] or platform_id[-6:]
+        info["display"] = f"{info['name'] or '未命名机器人'}({short})" if short else (info["name"] or "未知机器人")
         return info
 
     def _group_bot(self, group: str) -> str:

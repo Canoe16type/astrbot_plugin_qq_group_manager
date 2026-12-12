@@ -270,9 +270,12 @@ async def _refresh_bot_name(host, platform_id, ttl=120.0):
         try:
             api = host._get_api(platform_id)
             info = await api.get_bot_info()
-            name = str((info or {}).get("username") or "").strip()
-            if name:
-                host.mod.set_bot_meta(platform_id, name=name[:40])
+            data = info or {}
+            name = str(data.get("username") or "").strip()
+            openid = str(data.get("id") or data.get("openid") or "")
+            if name or openid:
+                host.mod.set_bot_meta(platform_id, name=name[:40] or None, openid=openid or None)
+                api.bot_label = host._bot_label(platform_id).get("display") or api.bot_label
             return name
         except Exception as e:  # noqa: BLE001 昵称拿不到不影响主流程
             host.logger.debug(f"[入群审批] 拉取机器人昵称失败 {platform_id}: {e}")
