@@ -14,6 +14,7 @@ class GuideHtmlTest(unittest.TestCase):
         html, _ = _render_markdown("```mindmap\nQQ群管\n├─ 入门\n```")
         self.assertIn('class="mindmap"', html)
         self.assertIn("QQ群管", html)
+        self.assertNotIn("├─", html)
 
     def test_render_guide_is_self_contained(self):
         html = render_guide()

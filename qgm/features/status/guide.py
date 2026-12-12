@@ -30,8 +30,12 @@ _CSS = """
 .doc .alert{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:var(--soft)}
 .doc .alert-title{font-weight:700;color:var(--acc);margin-bottom:5px}.doc .alert-warning,.doc .alert-caution{border-left-color:#e0a33a}.doc .alert-warning .alert-title,.doc .alert-caution .alert-title{color:#e0a33a}.doc .alert-body{font-size:12.5px;line-height:1.75;color:var(--ink2)}
 .doc .mindmap{margin:16px 0;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(160deg,var(--soft2),var(--soft));overflow:auto}
-.doc .mindmap pre{margin:0;padding:0;border:0;background:transparent;color:var(--ink2);font-size:12.5px;line-height:1.85}
-.doc .mindmap pre code{font-size:12.5px;line-height:1.85}
+.doc .mindmap-root{display:inline-block;padding:7px 12px;border:1px solid var(--acc);border-radius:8px;background:var(--soft2);color:var(--acc);font-weight:700;margin-bottom:10px}
+.doc .mindmap-tree{list-style:none;margin:0;padding-left:18px;border-left:1px dashed var(--line)}
+.doc .mindmap-tree li{position:relative;padding:4px 0 4px 18px}
+.doc .mindmap-tree li:before{content:"";position:absolute;left:0;top:19px;width:12px;border-top:1px dashed var(--line)}
+.doc .mindmap-node{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink2);font-size:12px;line-height:1.5}
+.doc .mindmap-tree ul{padding-left:18px}
 .doc code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .doc pre{margin:12px 0;padding:12px 14px;background:var(--pre);border:1px solid var(--line);border-radius:8px;overflow:auto}
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
@@ -119,6 +123,40 @@ def _split_row(line: str) -> list[str]:
     return cells
 
 
+def _render_mindmap(text: str) -> str:
+    """把 ├─/└─ 文本树转换成嵌套 HTML 导图，而不是显示 ASCII 字符。"""
+    root = {"label": "", "children": []}
+    stack = [(0, root)]
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if not line.strip():
+            continue
+        m = re.match(r"^((?:│  |   )*)(?:├─|└─)\s*(.+)$", line)
+        if not m:
+            if not root["label"]:
+                root["label"] = line.strip()
+            else:
+                root["children"].append({"label": line.strip(), "children": []})
+            continue
+        prefix, label = m.group(1), m.group(2).strip()
+        depth = len(prefix) // 3 + 1
+        node = {"label": label, "children": []}
+        while len(stack) > 1 and stack[-1][0] >= depth:
+            stack.pop()
+        stack[-1][1]["children"].append(node)
+        stack.append((depth, node))
+
+    def render(items):
+        return '<ul class="mindmap-tree">' + "".join(
+            f'<li><span class="mindmap-node">{html.escape(x["label"])}</span>'
+            + (render(x["children"]) if x["children"] else "") + "</li>"
+            for x in items
+        ) + "</ul>"
+
+    return (f'<div class="mindmap"><div class="mindmap-root">{html.escape(root["label"])}</div>'
+            + render(root["children"]) + "</div>")
+
+
 def _render_markdown(text: str) -> tuple[str, str]:
     lines = text.splitlines()
     out: list[str] = []
@@ -142,7 +180,7 @@ def _render_markdown(text: str) -> tuple[str, str]:
             lang = m.group(1).strip().lower()
             body = html.escape("\n".join(buf))
             if lang in ("mindmap", "mind-map"):
-                out.append(f'<div class="mindmap"><pre>{body}</pre></div>')
+                out.append(_render_mindmap("\n".join(buf)))
             else:
                 out.append(f"<pre><code>{body}</code></pre>")
             continue
