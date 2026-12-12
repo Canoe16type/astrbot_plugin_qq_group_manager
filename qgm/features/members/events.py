@@ -151,7 +151,7 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
             tpl_key = "msg_member_leave_rejoin" if leave_count > 1 and group_prefs.rejoin_copy(host, g) else "msg_member_remove_notify"
             text = host._render(
                 tpl_key,
-                username=username or "某位成员",
+                username=username or "未记录昵称",
                 short=member_registry_lib.short_id(member),
                 openid=member,
                 at=member,
@@ -171,7 +171,7 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
                 tpl_key = "msg_member_remove_notify"
                 text = host._render(
                     tpl_key,
-                    username=username or "某位成员",
+                    username=username or "未记录昵称",
                     short=member_registry_lib.short_id(member),
                     openid=member,
                     at=member,
