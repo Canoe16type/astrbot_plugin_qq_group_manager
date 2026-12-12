@@ -38,13 +38,13 @@ async def report_violation(host, event, parts):
     if not rep.get("quoted"):
         await host._reply(event, host._mod_tpl(g, "mod_no_quote"))
         return
-    if rep.get("unsupported"):
-        kind = str(rep["unsupported"])
-        if kind == "image_unresolved":
-            await host._reply(event, host._mod_tpl(g, "mod_quote_image_lost"))
-        else:
-            await host._reply(event, host._mod_tpl(g, "mod_unsupported_msg_type") or
-                              "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。")
+    kind = str(rep.get("unsupported") or "")
+    if kind in ("voice", "record", "video", "file", "node"):
+        await host._reply(event, host._mod_tpl(g, "mod_unsupported_msg_type") or
+                          "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。")
+        return
+    if kind == "image_unresolved":
+        await host._reply(event, host._mod_tpl(g, "mod_quote_image_lost"))
         return
     has_content = bool((rep.get("text") or "").strip() or rep.get("images"))
     if not has_content or (not rep.get("resolved") and not rep.get("unattributed")):
