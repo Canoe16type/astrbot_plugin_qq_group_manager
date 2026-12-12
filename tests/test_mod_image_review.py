@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
+from astrbot.api.message_components import File, Plain, Record, Reply, Video
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent))
 
@@ -168,3 +170,40 @@ class ExtractImagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ReportInputBranchTest(unittest.TestCase):
+    def _quote_event(self, component):
+        reply = Reply(id="q1", chain=[component], sender_id="u1", message_str="")
+        return _Event(message=[reply], raw=_Raw(elements=[]))
+
+    def test_no_quote_is_not_media_unsupported(self):
+        p = _plugin()
+        rep = p._mod_resolve_reported(_Event(raw=_Raw(elements=[], message_type=0)))
+        self.assertFalse(rep["quoted"])
+        self.assertNotIn(rep.get("unsupported"), ("voice", "record", "video", "file", "node"))
+
+    def test_member_role_is_propagated_from_quote_cache(self):
+        p = _plugin()
+        p._recent_group_msgs = {"g1": [{
+            "id": "m1", "text": "hello", "sender": "u1",
+            "member_role": "admin", "ts": time.time(),
+        }]}
+        reply = Reply(id="q1", chain=[Plain("hello")], sender_id="u1", message_str="hello")
+        rep = p._mod_resolve_reported(_Event(message=[reply]))
+        self.assertEqual(rep.get("member_role"), "admin")
+
+    def test_record_quote_is_unsupported(self):
+        p = _plugin()
+        rep = p._mod_resolve_reported(self._quote_event(Record(file="x")))
+        self.assertEqual(rep.get("unsupported"), "record")
+
+    def test_video_quote_is_unsupported(self):
+        p = _plugin()
+        rep = p._mod_resolve_reported(self._quote_event(Video(file="x")))
+        self.assertEqual(rep.get("unsupported"), "video")
+
+    def test_file_quote_is_unsupported(self):
+        p = _plugin()
+        rep = p._mod_resolve_reported(self._quote_event(File(name="x", file="x")))
+        self.assertEqual(rep.get("unsupported"), "file")
+

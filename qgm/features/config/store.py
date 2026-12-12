@@ -4,6 +4,7 @@
 """
 
 from __future__ import annotations
+from ...kernel.storage import DATA_LOCK
 
 import json
 import os
@@ -53,10 +54,11 @@ def load_tpl_formats(host) -> dict:
 def save_tpl_formats(host, formats: dict) -> None:
     path = tpl_formats_path(host)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(formats, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)  # 原子替换，避免写一半损坏格式文件
+    with DATA_LOCK:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(formats, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)  # 原子替换，避免写一半损坏格式文件
 
 
 def tpl_format(formats: dict, key: str, kinds: tuple[str, ...]) -> str:

@@ -50,7 +50,7 @@ async def web_logs_stream(host):
                             yield ": keepalive\n\n"
                     await asyncio.sleep(1)
             except asyncio.CancelledError:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
 
         return stream_response(gen())
@@ -58,8 +58,9 @@ async def web_logs_stream(host):
 async def web_logs_clear(host):
         """清空内存日志，并删除磁盘上的日志文件（真正释放空间）。"""
         n = host.log_buffer.clear(remove_files=True)
-        host.logger.info(f"WebUI 清空日志：内存 {n} 条 + 磁盘文件已删除")
-        return json_response({"cleared": n, **host.log_buffer.log_status()})
+        removed = int(getattr(host.log_buffer, "last_clear_removed", 0) or 0)
+        host.logger.info(f"WebUI 清空日志：内存 {n} 条，磁盘删除 {removed} 个文件")
+        return json_response({"cleared": n, "files_removed": removed, **host.log_buffer.log_status()})
 
 
 async def web_status(host):
@@ -201,11 +202,15 @@ async def web_mod_backups(host):
                     files.extend(data_health.CATEGORIES.get(c, ()))
                 data_health.backup(host._plugin_data_dir(), files=files, kind="manual", reason="manual",
                                    logger=host.logger)
+                host.logger.info(f"[数据][备份] 创建完成 categories={cats} files={len(files)}")
                 return json_response({"ok": True, "backups": data_health.backup_info(host._plugin_data_dir(), include_data=True)})
             if action == "restore":
-                files = data_health.restore_backup(host._plugin_data_dir(), str(payload.get("name") or ""),
-                                                   logger=host.logger)
-                host._reload_after_restore()
+                host.logger.info(f"[数据][恢复] 开始 name={payload.get('name') or '-'}")
+                async with host._get_data_lock():
+                    files = data_health.restore_backup(
+                        host._plugin_data_dir(), str(payload.get("name") or ""), logger=host.logger)
+                    host.logger.info(f"[数据][恢复] 文件已恢复，开始重载 files={len(files)}")
+                    host._reload_after_restore()
                 host.logger.info(f"[数据][备份] 恢复并重载完成：{payload.get('name')} · {len(files)} 个文件")
                 return json_response({"ok": True, "restored": files, "reloaded": True})
             if action == "import":

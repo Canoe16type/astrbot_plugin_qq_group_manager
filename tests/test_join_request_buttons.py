@@ -283,6 +283,18 @@ class ButtonInteractionTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(p._interaction_last_result.startswith("失败"))
         self.assertEqual(p.sent, [])
 
+    async def test_concurrent_same_request_only_once(self):
+        """同一申请并发审批：只能真正调用一次 API。"""
+        api = _Api()
+        p = make_plugin(api=api, pending=[_req()])
+        results = await asyncio.gather(
+            p._apply_join_decision(None, GROUP, "qq_official_1", _req(), "approve"),
+            p._apply_join_decision(None, GROUP, "qq_official_1", _req(), "approve"),
+        )
+        self.assertEqual(sum(1 for ok, _ in results if ok), 1)
+        self.assertEqual(sum(1 for _, reason in results if reason == "already_processed"), 1)
+        self.assertEqual(sum(1 for c in api.calls if c["op"] == "approve"), 1)
+
     async def test_same_decision_for_command_and_button(self):
         """指令与按钮必须走同一份实现：都调接口、都删缓存、都清去重键。"""
         data = _bk.encode_join_action(_bk.OP_APPROVE, MEMBER, APPLY_AT)
@@ -450,21 +462,23 @@ class WelcomeAfterApproveTest(unittest.IsolatedAsyncioTestCase):
         event = _Event(_Comp(data, "INT_W"), sender=ADMIN)
         return await p._handle_button_interaction(event)
 
-    async def test_welcome_folded_into_passive_receipt_when_proactive_fails(self):
-        """主动消息推不上去时，欢迎语必须并进 passive 回执，不能静默丢掉。"""
+    async def test_welcome_retry_when_proactive_fails(self):
+        """主动欢迎失败时要明确补发一次，不能拼进 no-op 文本后丢掉。"""
         api = _Api()
         p = make_plugin(api=api, pending=[_req()], config={"basic": {"enable_welcome": True},
                               "templates": {"msg_welcome_after_approve": "🎉 欢迎 {username} 加入本群！"}})
+        attempts = []
 
         async def _proactive_fail(group_openid, text, platform_id, at_openid="", keyboard=None):
+            attempts.append(str(text))
             return False
 
         p._send_group_proactive = _proactive_fail
         self.assertTrue(await self._click_approve(p, api))
         self.assertEqual(api.calls[0]["op"], "approve")
-        self.assertEqual(p.sent, [])
+        self.assertTrue(any("欢迎" in x for x in attempts), "失败后必须尝试补发欢迎语")
         self.assertEqual(p.replies, [])
-        self.assertIn(f"{GROUP}:{MEMBER}", p._join_welcomed, "合并发送后同样要记入欢迎去重表")
+        self.assertIn(f"{GROUP}:{MEMBER}", p._join_welcomed, "补发后同样要记入欢迎去重表")
 
     async def test_welcome_uses_proactive_when_available(self):
         api = _Api()
@@ -473,6 +487,25 @@ class WelcomeAfterApproveTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await self._click_approve(p, api))
         self.assertTrue(any("欢迎" in x["text"] for x in p.sent))
         self.assertFalse(any("已通过" in x["text"] for x in p.sent))
+
+    async def test_refresh_caps_pending_window(self):
+        from plugins.astrbot_plugin_qq_group_manager.qgm.features.approval import service as approval_service
+        api = _Api(pending=[_req(member=f"m{i}", jrid=f"JR_{i}") for i in range(60)])
+        p = make_plugin(api=api, pending=[])
+        p._pending = {"g1": []}
+        p._join_error_code = {}
+        await approval_service._refresh_requests(p, "g1", "qq_official_1")
+        self.assertEqual(len(p._pending["g1"]), 50)
+
+    async def test_refresh_keeps_event_pending_when_api_list_lags(self):
+        from plugins.astrbot_plugin_qq_group_manager.qgm.features.approval import service as approval_service
+        api = _Api(pending=[])
+        p = make_plugin(api=api, pending=[])
+        req = _req()
+        p._pending = {"g1": [req]}
+        p._join_error_code = {}
+        await approval_service._refresh_requests(p, "g1", "qq_official_1")
+        self.assertTrue(any(p._req_key(x) == p._req_key(req) for x in p._pending["g1"]))
 
     async def test_welcome_disabled_sends_receipt_only(self):
         api = _Api()

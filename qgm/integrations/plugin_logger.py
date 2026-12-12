@@ -49,7 +49,7 @@ class _QGMHandler(Handler):
         try:
             self.owner._write(record.levelno, record.getMessage())
         except Exception:
-            # noqa: silent-cleanup —— 日志缓冲自身异常不能影响主流程
+            # noqa: BLE001  # silent-cleanup —— 日志缓冲自身异常不能影响主流程
             pass
 
 
@@ -70,6 +70,7 @@ CLEANUP_INTERVAL = 3600         # 运行中清理检查间隔（秒）
 DEFAULT_MAX_ENTRIES = 300       # 内存实时缓冲默认条数（历史查询走磁盘，不需要大）
 READ_CHUNK = 64 * 1024          # 倒序读日志文件的块大小（64 KB）
 MAX_SCAN_BYTES = 8 * 1024 * 1024  # 单次检索最多回扫的字节数，防止超大文件拖住
+MAX_LOG_BYTES = 50 * 1024 * 1024
 MAX_MSG_CHARS = 8000            # 单条日志最大字符数（超长 traceback 截断，别撑内存）
 FLUSH_INTERVAL = 2.0            # 磁盘写入合并间隔（秒）
 FLUSH_BATCH = 200               # 攒够这么多条立即落盘
@@ -113,6 +114,8 @@ class LogBuffer:
         self.keep_days = max(0, int(keep_days or 0))
         self._last_cleanup = 0.0
         self._perm_fixed = False
+        self._size_warned: str | None = None
+        self.last_clear_removed = 0
         self.log_dir = self._resolve_dir(log_dir)
         if self.to_file and self.log_dir:
             self.file_path = os.path.join(self.log_dir, self._today_name())
@@ -121,6 +124,10 @@ class LogBuffer:
         self._flusher = threading.Thread(
             target=self._flush_loop, name="qgm-log-flush", daemon=True)
         self._flusher.start()
+
+    @property
+    def level_name(self) -> str:
+        return LEVEL_NAMES.get(self.level, "INFO")
 
     def _today_name(self, now: datetime | None = None) -> str:
         now = now or datetime.now()
@@ -152,7 +159,7 @@ class LogBuffer:
             try:
                 os.chmod(base, 0o700)   # 日志里有 openid / 群名，目录不给其他用户进
             except OSError:
-                # noqa: silent-cleanup —— 解析/读取兜底，失败即跳过
+                # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
                 pass
             return base
         except Exception:
@@ -206,7 +213,7 @@ class LogBuffer:
                     os.remove(p)
                     removed += 1
                 except Exception:
-                    # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                    # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                     pass
         return removed
 
@@ -274,7 +281,7 @@ class LogBuffer:
                 if self._pending:
                     self.flush()
             except Exception:
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
 
     def flush(self) -> None:
@@ -292,16 +299,26 @@ class LogBuffer:
             self.cleanup_old_files()   # 内部有节流，每小时最多真扫一次目录
             with open(path, "a", encoding="utf-8") as f:
                 f.write(lines)
+            try:
+                if os.path.getsize(path) > MAX_LOG_BYTES and self._size_warned != path:
+                    self._size_warned = path
+                    self.warning(
+                        f"[日志][体积告警] file={os.path.basename(path)} "
+                        f"size={os.path.getsize(path)} threshold={MAX_LOG_BYTES}；"
+                        f"建议开启 concise 或调低日志级别"
+                    )
+            except OSError:  # noqa: BLE001  # silent-cleanup（日志体积检查失败不影响写入）
+                pass
             if not self._perm_fixed:
                 # 新建的日志文件收紧到 0600；每个文件只做一次
                 try:
                     os.chmod(path, 0o600)
                 except OSError:
-                    # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                    # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                     pass
                 self._perm_fixed = True
         except Exception:
-            # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
             pass
 
     def close(self) -> None:
@@ -313,7 +330,7 @@ class LogBuffer:
                 if _ACTIVE_HANDLER is self._handler:
                     _ACTIVE_HANDLER = None
         except Exception:
-            # noqa: silent-cleanup —— 关闭阶段失败不影响退出
+            # noqa: BLE001  # silent-cleanup —— 关闭阶段失败不影响退出
             pass
         """插件禁用/重载时调用：停掉后台线程并补最后一次落盘。"""
         self._closed = True
@@ -498,9 +515,12 @@ class LogBuffer:
             try:
                 os.remove(p)
                 removed += 1
+            except OSError as e:
+                self.warning(f"[日志][删除失败] file={os.path.basename(p)} error={e}")
             except Exception:
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
+        self.last_clear_removed = removed
         return removed
 
     def buffer_bytes(self) -> int:
@@ -528,7 +548,7 @@ class LogBuffer:
             try:
                 size += os.path.getsize(p)
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
         return {
             "dir": self.log_dir or "",

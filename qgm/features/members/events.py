@@ -151,7 +151,7 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
             tpl_key = "msg_member_leave_rejoin" if leave_count > 1 and group_prefs.rejoin_copy(host, g) else "msg_member_remove_notify"
             text = host._render(
                 tpl_key,
-                username=username or "某位成员",
+                username=username or "未记录昵称",
                 short=member_registry_lib.short_id(member),
                 openid=member,
                 at=member,
@@ -171,7 +171,7 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
                 tpl_key = "msg_member_remove_notify"
                 text = host._render(
                     tpl_key,
-                    username=username or "某位成员",
+                    username=username or "未记录昵称",
                     short=member_registry_lib.short_id(member),
                     openid=member,
                     at=member,
@@ -229,7 +229,7 @@ async def on_member_remove(host, data: dict, platform_id: str | None = None) -> 
                         if int(code) == 40034105:
                             host._member_perm_blocked.add(g)
                     except (TypeError, ValueError):
-                        # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                        # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                         pass
                     if blocked:
                         # 已经提示过该群没开主动消息权限，后续同类失败不再刷 ERROR
@@ -262,7 +262,7 @@ async def on_member_add(host, data: dict, platform_id: str | None = None) -> Non
         try:
             host.members.clear_tombstone(g, member)   # 重新入群：允许重建档案
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
         ctx = host._ctx(platform_id or "-", g, member)
         ev_id = host._member_event_key(g, member, data)
@@ -330,7 +330,7 @@ async def _on_group_join_request(host, data, platform_id=None):
             try:
                 host._nick_cache.setdefault(group_openid, {})[member_openid] = req["username"]
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
 
         # 自动审批策略已经放行：这不是「待审批」，只发一条结果提示（可关）。
@@ -499,7 +499,7 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
         tpl_key = "msg_welcome_rejoin" if join_count > 1 and group_prefs.rejoin_copy(host, group_openid) else "msg_welcome_after_approve"
         text = host._render(
             tpl_key,
-            username=username or "新朋友",
+            username=username or "未记录昵称",
             group_name=group_name,
             bot_name=platform_id or "",
             at=member_openid,
@@ -514,7 +514,7 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
             tpl_key = "msg_welcome_after_approve"
             text = host._render(
                 tpl_key,
-                username=username or "新朋友",
+                username=username or "未记录昵称",
                 group_name=group_name,
                 bot_name=platform_id or "",
                 at=member_openid,

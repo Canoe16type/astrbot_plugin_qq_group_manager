@@ -242,20 +242,21 @@ document.addEventListener('keydown',e=>{
   function renderStats(st) {
     if (!st) { $("memStats").textContent = ""; return; }
     $("memStats").innerHTML =
-      `累计发言 <b>${st.messages}</b> 条 · 未命名 <b>${st.unnamed}</b>`;
+      `累计发言 <b>${st.messages}</b> 条 · 未记录昵称 <b>${st.unnamed}</b>`;
     const set = (id, v) => { const el = $(id); if (el) el.textContent = String(v ?? 0); };
     set("mem-kpi-total", st.total); set("mem-kpi-active", st.active);
     set("mem-kpi-left", st.left); set("mem-kpi-named", st.named);
   }
 
   async function loadRejoin() {
+    const want = current;
     const btn = $("btnMemRejoin");
     if (!btn) return;
     if (!current) { btn.textContent = "多次文案：—"; btn.disabled = true; return; }
     btn.disabled = false;
     try {
-      const r = await bridge.apiGet("members/rejoin", { group: current });
-      if (current) {
+      const r = await bridge.apiGet("members/rejoin", { group: want });
+      if (current && current === want) {
         rejoinEnabled = r.enabled !== false;
         btn.textContent = `多次文案：${rejoinEnabled ? "开" : "关"}`;
       }
@@ -313,14 +314,16 @@ document.addEventListener('keydown',e=>{
       const joins = Number(it.join_count || 1);
       const joinTag = joins > 1 ? ` <span class="hint">第 ${joins} 次进群</span>` : "";
       return `<tr>
-        <td>${i + 1}</td>
+        <td>${qgmPageNumber(res.page || page, res.size || 30, i)}</td>
         <td>
-          <div style="font-weight:600">${named ? esc(name) : '<span style="color:var(--dim)">未命名</span>'}
+          <div style="font-weight:600">用户名：${named ? esc(name) : '<span style="color:var(--dim)">未记录昵称</span>'}
             ${src ? `<span class="hint" style="margin-left:6px">${src}</span>` : ""}</div>
+          <div class="hint">群昵称：${esc(it.group_nickname || "未记录")}</div>
           <div class="hint oid" title="${esc(it.openid || "")}">${esc(it.openid || "")}</div>
         </td>
-        <td>${esc(it.note || "")}</td>
-        <td>${it.msg_count || 0}</td>
+        <td>${esc(it.note || "未备注")}</td>
+        <td>${Number(it.msg_count || 0)} 条</td>
+        <td>${it.first_seen ? `${Math.max(0, Math.floor((Date.now() / 1000 - Number(it.first_seen)) / 86400))} 天` : "未记录"}</td>
         <td>${it.status === "left" ? '<span class="hint">-</span>' : esc(it.last_seen_text || fmtTs(it.last_seen))}</td>
         <td>${badge}${joinTag}</td>
         <td style="white-space:nowrap">
@@ -331,7 +334,7 @@ document.addEventListener('keydown',e=>{
       </tr>`;
     }).join("");
     $("memList").innerHTML = `<div class="table-wrap"><table class="group-table">
-      <thead><tr><th>#</th><th>昵称 / openid</th><th>备注</th><th>发言</th><th>最近发言</th><th>状态</th><th>操作</th></tr></thead>
+      <thead><tr><th>#</th><th>用户名 / 群昵称 / openid</th><th>备注</th><th>发言（记录）</th><th>入群（记录）</th><th>最近发言</th><th>状态</th><th>操作</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
 

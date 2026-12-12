@@ -29,6 +29,7 @@ QQ 官方机器人 v2 的隐私策略决定了三件事：
 """
 
 import json
+from .qgm.kernel.storage import DATA_LOCK
 import os
 import time
 from typing import Iterable, Optional
@@ -175,7 +176,7 @@ class MemberRegistry:
         try:
             getattr(self.logger, level.lower(), self.logger.info)(f"[成员档案] {msg}")
         except Exception:  # noqa: BLE001
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     # ------------------------------------------------------------------
@@ -202,10 +203,11 @@ class MemberRegistry:
     def _save_counts(self) -> None:
         try:
             os.makedirs(self.dir, exist_ok=True)
-            tmp = self.stats_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"version": 1, "groups": self.counts}, f, ensure_ascii=False)
-            os.replace(tmp, self.stats_path)
+            with DATA_LOCK:
+                tmp = self.stats_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"version": 1, "groups": self.counts}, f, ensure_ascii=False)
+                os.replace(tmp, self.stats_path)
         except Exception as e:  # noqa: BLE001
             self._log("WARNING", f"写入 member_stats.json 失败: {e}")
 
@@ -224,10 +226,11 @@ class MemberRegistry:
     def _save_daily(self) -> None:
         try:
             os.makedirs(self.dir, exist_ok=True)
-            tmp = self.daily_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump({"version": 1, "groups": self.daily}, f, ensure_ascii=False)
-            os.replace(tmp, self.daily_path)
+            with DATA_LOCK:
+                tmp = self.daily_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"version": 1, "groups": self.daily}, f, ensure_ascii=False)
+                os.replace(tmp, self.daily_path)
         except Exception as e:  # noqa: BLE001
             self._log("WARNING", f"写入 member_daily_stats.json 失败: {e}")
 

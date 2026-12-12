@@ -41,7 +41,9 @@ async def fetch_upstream_lexicon(host, url: str = "", name: str = "", category: 
 
         text, err, source, used_url = await host._download_upstream(url, use_mirror, force)
         if err:
-            host.logger.warning(f"[词库] 一键获取失败：{err}（{url}）")
+            host.logger.warning(
+                f"[词库] 一键获取失败 source={'mirror' if source == 'mirror' else 'direct'} "
+                f"host={urllib.parse.urlsplit(used_url or url).hostname or '-'} error={err}")
             return {"ok": False, "error": err, "url": url, "mirror": use_mirror}
 
         exist = next(

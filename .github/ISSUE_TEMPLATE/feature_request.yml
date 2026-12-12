@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        当前版本 **1.18.0**。提建议前请先搜索是否已有同类 issue。
+        当前版本 **1.19.0**。提建议前请先搜索是否已有同类 issue。
         本轮重构后优先处理体验问题和稳定性缺陷，新功能会排期评估。
 
   - type: textarea

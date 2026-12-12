@@ -1,6 +1,7 @@
 """最近消息缓存与成员事件去重。"""
 
 from __future__ import annotations
+from ...kernel.storage import DATA_LOCK
 
 import json
 import os
@@ -20,7 +21,7 @@ def _in_scope(host, group: str, platform_id: str = "") -> bool:
         return True
     try:
         return bool(scope(group, platform_id))
-    except Exception:  # noqa: silent-cleanup（配置未初始化时按兼容放行）
+    except Exception:  # noqa: BLE001  # silent-cleanup（配置未初始化时按兼容放行）
         return True
 
 
@@ -59,10 +60,11 @@ def _save_recent_msgs(host, force=False):
                 for g, lst in host._recent_group_msgs.items()
                 if _in_scope(host, str(g), "")
             }
-            tmp = host._recent_cache_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False)
-            os.replace(tmp, host._recent_cache_path)
+            with DATA_LOCK:
+                tmp = host._recent_cache_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False)
+                os.replace(tmp, host._recent_cache_path)
             host._recent_saved_at = now
         except Exception as e:
             host.logger.debug(f"[审核] 最近消息缓存写入失败（忽略）：{e}")
@@ -130,7 +132,7 @@ def _record_recent_msg(host, event):
                 if mt is not None and int(mt) == 103:
                     return  # 引用消息自身不入缓存
             except (TypeError, ValueError):
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
             text = host._extract_text(event)[:500]   # 落盘缓存只留前 500 字
             images = host._extract_images(event)
@@ -153,7 +155,7 @@ def _record_recent_msg(host, event):
             lst[:] = [r for r in lst if now - r["ts"] <= 600][-200:]
             host._save_recent_msgs()
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
 def _lookup_recent_msg(host, group_openid, message_id):
@@ -163,7 +165,7 @@ def _lookup_recent_msg(host, group_openid, message_id):
                 if str(r.get("id") or "") == str(message_id or ""):
                     return r
         except Exception:
-            # noqa: silent-cleanup —— 缓存查询失败按未命中处理
+            # noqa: BLE001  # silent-cleanup —— 缓存查询失败按未命中处理
             pass
         return {}
 
@@ -268,9 +270,12 @@ async def _refresh_bot_name(host, platform_id, ttl=120.0):
         try:
             api = host._get_api(platform_id)
             info = await api.get_bot_info()
-            name = str((info or {}).get("username") or "").strip()
-            if name:
-                host.mod.set_bot_meta(platform_id, name=name[:40])
+            data = info or {}
+            name = str(data.get("username") or "").strip()
+            openid = str(data.get("id") or data.get("openid") or "")
+            if name or openid:
+                host.mod.set_bot_meta(platform_id, name=name[:40] or None, openid=openid or None)
+                api.bot_label = host._bot_label(platform_id).get("display") or api.bot_label
             return name
         except Exception as e:  # noqa: BLE001 昵称拿不到不影响主流程
             host.logger.debug(f"[入群审批] 拉取机器人昵称失败 {platform_id}: {e}")

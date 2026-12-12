@@ -38,13 +38,13 @@ async def report_violation(host, event, parts):
     if not rep.get("quoted"):
         await host._reply(event, host._mod_tpl(g, "mod_no_quote"))
         return
-    if rep.get("unsupported"):
-        kind = str(rep["unsupported"])
-        if kind == "image_unresolved":
-            await host._reply(event, host._mod_tpl(g, "mod_quote_image_lost"))
-        else:
-            await host._reply(event, host._mod_tpl(g, "mod_unsupported_msg_type") or
-                              "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。")
+    kind = str(rep.get("unsupported") or "")
+    if kind in ("voice", "record", "video", "file", "node"):
+        await host._reply(event, host._mod_tpl(g, "mod_unsupported_msg_type") or
+                          "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。")
+        return
+    if kind == "image_unresolved":
+        await host._reply(event, host._mod_tpl(g, "mod_quote_image_lost"))
         return
     has_content = bool((rep.get("text") or "").strip() or rep.get("images"))
     if not has_content or (not rep.get("resolved") and not rep.get("unattributed")):
@@ -197,7 +197,7 @@ async def report_violation(host, event, parts):
         # 只缓存「过了置信度阈值」或试运行下的违规判定：
         # 置信度不足被放过的判定绝不能进缓存，否则它会在 TTL 内绕过阈值直接执行
         if result["violation"] and "置信度" not in str(result["skipped_reason"]):
-            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=host.mod.rules_version(g))
+            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=(host._mod_cache_version(g) if hasattr(host, "_mod_cache_version") else host.mod.rules_version(g)))
         # 回复话术（被动消息）
         if not result["violation"]:
             if variant:
@@ -284,6 +284,9 @@ async def report_violation(host, event, parts):
             reason=result["reason"],
         ))
         if result.get("executed") and not result.get("dry_run"):
+            if (str(result.get("action") or "") == "mute" and rec.get("target")
+                    and hasattr(host, "_link_mute_to_verdict")):
+                host._link_mute_to_verdict(g, str(rec.get("target")), int(rec.get("id") or 0))
             await appeal.send_button(host, rec, event)
     except Exception as e:
         host.logger.exception(f"[审核] 处理举报异常: {e}")

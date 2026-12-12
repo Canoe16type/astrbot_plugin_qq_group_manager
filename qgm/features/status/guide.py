@@ -27,6 +27,24 @@ _CSS = """
 .doc h4,.doc h5,.doc h6{font-size:13px;margin:15px 0 6px;color:var(--ink)}
 .doc p{margin:10px 0}.doc ul,.doc ol{margin:10px 0 10px 23px;padding:0}.doc li{margin:4px 0}
 .doc blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--acc);background:var(--soft);color:var(--dim);border-radius:0 7px 7px 0}
+.doc .alert{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:var(--soft)}
+.doc .alert-title{font-weight:700;color:var(--acc);margin-bottom:5px}.doc .alert-warning,.doc .alert-caution{border-left-color:#e0a33a}.doc .alert-warning .alert-title,.doc .alert-caution .alert-title{color:#e0a33a}.doc .alert-body{font-size:12.5px;line-height:1.75;color:var(--ink2)}
+.doc .mindmap{margin:16px 0;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(160deg,var(--soft2),var(--soft));overflow:auto}
+.doc .mindmap-root{display:inline-block;padding:7px 12px;border:1px solid var(--acc);border-radius:8px;background:var(--soft2);color:var(--acc);font-weight:700;margin-bottom:10px}
+.doc .mindmap-tree{list-style:none;margin:0;padding-left:18px;border-left:1px dashed var(--line)}
+.doc .mindmap-tree li{position:relative;padding:4px 0 4px 18px}
+.doc .mindmap-tree li:before{content:"";position:absolute;left:0;top:19px;width:12px;border-top:1px dashed var(--line)}
+.doc .mindmap-node{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink2);font-size:12px;line-height:1.5}
+.doc .mindmap-tree ul{padding-left:18px}
+.doc .flow{display:flex;flex-direction:column;align-items:stretch;gap:0;margin:18px 0;padding:18px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(165deg,var(--soft2),var(--soft));box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+.doc .flow-node{width:fit-content;max-width:min(100%,560px);margin:0 auto;padding:9px 20px;border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));border-radius:999px;background:color-mix(in srgb,var(--acc) 8%,var(--soft));color:var(--ink);font-size:12.5px;font-weight:650;line-height:1.55;text-align:center;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.doc .flow-arrow{height:24px;margin:2px 0;text-align:center;color:var(--acc);font-size:14px;line-height:24px;position:relative}
+.doc .flow-arrow:before{content:"";position:absolute;left:50%;top:0;bottom:10px;border-left:1px dashed color-mix(in srgb,var(--acc) 55%,transparent)}
+.doc .flow-branches{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;width:100%;max-width:680px;margin:3px auto 8px;padding:2px 0}
+.doc .flow-branch{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--soft);color:var(--ink2);font-size:11.5px;line-height:1.55;overflow-wrap:anywhere;border-left:3px solid var(--acc)}
+.doc .flow-branch.tone-ok{border-left-color:#3fbf8f;color:#8fe0c2}
+.doc .flow-branch.tone-pending{border-left-color:#e0a33a;color:#f0c879}
+.doc .flow-branch.tone-bad{border-left-color:#e06464;color:#f29a9a}
 .doc code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .doc pre{margin:12px 0;padding:12px 14px;background:var(--pre);border:1px solid var(--line);border-radius:8px;overflow:auto}
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
@@ -114,6 +132,78 @@ def _split_row(line: str) -> list[str]:
     return cells
 
 
+def _render_flow(text: str) -> str:
+    """把 ASCII 流程图转成紧凑节点、箭头和分支网格。"""
+    body = []
+    branches = []
+
+    def flush_branches():
+        nonlocal branches
+        if branches:
+            body.append('<div class="flow-branches">' + "".join(branches) + '</div>')
+            branches = []
+
+    def tone(line: str) -> str:
+        if any(x in line for x in ("不违规", "拒绝", "结束", "不支持")):
+            return "tone-ok"
+        if any(x in line for x in ("低置信", "待办", "疑似")):
+            return "tone-pending"
+        if any(x in line for x in ("违规", "处罚", "禁言", "驳回")):
+            return "tone-bad"
+        return "tone-info"
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line == "│":
+            continue
+        if line == "▼":
+            flush_branches()
+            body.append('<div class="flow-arrow">↓</div>')
+            continue
+        line = re.sub(r"^[├└]─+\s*", "", line)
+        if "→" in line:
+            branches.append(f'<div class="flow-branch {tone(line)}">{html.escape(line)}</div>')
+        else:
+            flush_branches()
+            body.append(f'<div class="flow-node">{html.escape(line)}</div>')
+    flush_branches()
+    return '<div class="flow">' + "".join(body) + '</div>'
+
+
+def _render_mindmap(text: str) -> str:
+    """把 ├─/└─ 文本树转换成嵌套 HTML 导图，而不是显示 ASCII 字符。"""
+    root = {"label": "", "children": []}
+    stack = [(0, root)]
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if not line.strip():
+            continue
+        m = re.match(r"^((?:│  |   )*)(?:├─|└─)\s*(.+)$", line)
+        if not m:
+            if not root["label"]:
+                root["label"] = line.strip()
+            else:
+                root["children"].append({"label": line.strip(), "children": []})
+            continue
+        prefix, label = m.group(1), m.group(2).strip()
+        depth = len(prefix) // 3 + 1
+        node = {"label": label, "children": []}
+        while len(stack) > 1 and stack[-1][0] >= depth:
+            stack.pop()
+        stack[-1][1]["children"].append(node)
+        stack.append((depth, node))
+
+    def render(items):
+        return '<ul class="mindmap-tree">' + "".join(
+            f'<li><span class="mindmap-node">{html.escape(x["label"])}</span>'
+            + (render(x["children"]) if x["children"] else "") + "</li>"
+            for x in items
+        ) + "</ul>"
+
+    return (f'<div class="mindmap"><div class="mindmap-root">{html.escape(root["label"])}</div>'
+            + render(root["children"]) + "</div>")
+
+
 def _render_markdown(text: str) -> tuple[str, str]:
     lines = text.splitlines()
     out: list[str] = []
@@ -134,7 +224,14 @@ def _render_markdown(text: str) -> tuple[str, str]:
                 buf.append(lines[i])
                 i += 1
             i += 1
-            out.append(f"<pre><code>{html.escape(chr(10).join(buf))}</code></pre>")
+            lang = m.group(1).strip().lower()
+            body = html.escape("\n".join(buf))
+            if lang in ("mindmap", "mind-map"):
+                out.append(_render_mindmap("\n".join(buf)))
+            elif lang == "flow":
+                out.append(_render_flow("\n".join(buf)))
+            else:
+                out.append(f"<pre><code>{body}</code></pre>")
             continue
         # 标题
         m = _HEADING_RE.match(line)
@@ -178,7 +275,21 @@ def _render_markdown(text: str) -> tuple[str, str]:
             while i < len(lines) and lines[i].lstrip().startswith(">"):
                 buf.append(lines[i].lstrip()[1:].strip())
                 i += 1
-            out.append(f"<blockquote>{_inline(' '.join(buf))}</blockquote>")
+            alert = None
+            if buf and buf[0].startswith("[!"):
+                mm = re.match(r"^\[!(TIP|NOTE|WARNING|CAUTION|IMPORTANT)\]\s*(.*)$", buf[0])
+                if mm:
+                    alert = mm.group(1).lower()
+                    buf[0] = mm.group(2)
+                    if not buf[0]:
+                        buf = buf[1:]
+            if alert:
+                labels = {"tip": "提示", "note": "说明", "warning": "警告",
+                          "caution": "注意", "important": "重要"}
+                out.append(f'<div class="alert alert-{alert}"><div class="alert-title">{labels[alert]}</div>'
+                           f'<div class="alert-body">{"<br>".join(_inline(x) for x in buf)}</div></div>')
+            else:
+                out.append(f"<blockquote>{_inline(' '.join(buf))}</blockquote>")
             continue
         # 无序列表
         if _UL_RE.match(line):

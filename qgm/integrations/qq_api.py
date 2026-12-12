@@ -56,11 +56,13 @@ class QQApiError(Exception):
 class QQApi:
     """面向单个机器人（appid+secret）的 API 客户端。"""
 
-    def __init__(self, appid: str, secret: str, logger=None, proxy: str | None = None):
+    def __init__(self, appid: str, secret: str, logger=None, proxy: str | None = None,
+                 bot_label: str = ""):
         self.appid = str(appid)
         self.secret = secret
         self.logger = logger
         self.proxy = proxy
+        self.bot_label = str(bot_label or "")
         self._token: str | None = None
         self._token_expire_at: float = 0.0
         self._token_lock = asyncio.Lock()
@@ -189,7 +191,8 @@ class QQApi:
 
     def _log(self, level: str, msg: str) -> None:
         if self.logger is not None:
-            getattr(self.logger, level.lower())(msg)
+            prefix = f"[bot {self.bot_label}] " if self.bot_label else ""
+            getattr(self.logger, level.lower())(prefix + msg)
 
     # ---------- 群禁言 ----------
     async def set_mute(self, group_openid: str, member_openid: str,

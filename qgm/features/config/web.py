@@ -100,7 +100,7 @@ async def web_config_bulk_save(host):
                     try:
                         del host.config[ikey]
                     except Exception:
-                        # noqa: silent-cleanup —— 解析/读取兜底，失败即跳过
+                        # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
                         pass
                 applied.setdefault(gkey, {})[ikey] = value
 
@@ -116,6 +116,7 @@ async def web_config_bulk_save(host):
         # 日志类配置支持热更新，不必重启插件
         if "log" in applied:
             log_cfg = applied["log"]
+            old_level = getattr(host.log_buffer, "level_name", None)
             try:
                 host.log_buffer.reconfigure(
                     level=log_cfg.get("log_level"),
@@ -125,6 +126,12 @@ async def web_config_bulk_save(host):
                     log_dir=host._plugin_data_dir(),
                     plugin_name=PLUGIN_NAME,
                 )
+                new_level = getattr(host.log_buffer, "level_name", None)
+                if "log_level" in log_cfg and old_level != new_level:
+                    host.logger.info(
+                        f"[日志][级别变更] old={old_level} new={new_level} "
+                        f"to_file={getattr(host.log_buffer, 'to_file', None)} "
+                        f"keep_days={getattr(host.log_buffer, 'keep_days', None)}")
             except Exception as e:
                 host.logger.warning(f"日志配置热更新失败: {e}")
 

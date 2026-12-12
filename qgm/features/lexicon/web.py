@@ -52,6 +52,7 @@ async def web_lexicon_export(host):
 async def web_lexicon_rename(host):
         p = await request.json(default={})
         r = host.lexicons.rename(str(p.get("id") or ""), str(p.get("name") or ""))
+        host.logger.info(f"[词库][重命名] id={p.get('id')} ok={r.get('ok')} name={p.get('name')}")
         return json_response(r)
 
 async def web_lexicon_delete(host):
@@ -68,6 +69,7 @@ async def web_lexicon_apply(host):
             return json_response({"error": "ids 必须是数组"})
         stats = host.lexicons.apply([str(x) for x in ids])
         host._variant_sync(force=True)
+        host.logger.info(f"[词库][应用] ids={ids} stats={stats}")
         return json_response({"ok": True, "stats": stats})
 
 async def web_lexicon_toggle(host):
@@ -90,6 +92,7 @@ async def web_lexicon_fetch_upstream(host):
             mirror=None if p.get("mirror") is None else str(p.get("mirror") or ""),
             force_mirror=None if p.get("force_mirror") is None else bool(p.get("force_mirror")),
         )
+        host.logger.info(f"[词库][上游] ok={r.get('ok')} name={p.get('name') or '-'} error={r.get('error') or r.get('message') or '-'}")
         return json_response(r)
 
 async def web_lexicon_upload(host):

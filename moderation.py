@@ -24,6 +24,7 @@ import hashlib
 import json
 import re
 import time
+from .qgm.kernel.storage import DATA_LOCK
 from typing import Any, Optional
 
 # ---------------------------------------------------------------------------
@@ -150,7 +151,7 @@ def parse_json_loose(raw: str) -> Optional[dict]:
         obj = json.loads(s)
         return obj if isinstance(obj, dict) else None
     except Exception:
-        # noqa: silent-cleanup —— 解析/读取兜底，失败即跳过
+        # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
         pass
     # 退化为括号配对扫描
     start = s.find("{")
@@ -323,7 +324,7 @@ def decide_action(
             if steps:
                 sev = tier_order[min(tier_order.index(sev) + steps, len(tier_order) - 1)]
         except (TypeError, ValueError):
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
         if sev == "high":
             if conf < float(high_conf):
@@ -653,10 +654,11 @@ class ModerationStore:
 
     def _save(self, path: str, data) -> None:
         try:
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, path)
+            with DATA_LOCK:
+                tmp = path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                os.replace(tmp, path)
         except Exception as e:
             if self.logger:
                 self.logger.error(f"[审核] 写入 {os.path.basename(path)} 失败: {e}")
@@ -720,9 +722,10 @@ class ModerationStore:
         if existing == 0:
             try:
                 old = self._load(self._verdict_path, []) or []
-                with open(self._verdict_log, "w", encoding="utf-8") as f:
-                    for rec in old:
-                        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+                with DATA_LOCK:
+                    with open(self._verdict_log, "w", encoding="utf-8") as f:
+                        for rec in old:
+                            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 migrated = True
                 if self.logger:
                     self.logger.info(f"[审核] 判定记录已迁移到 JSONL：{len(old)} 条")
@@ -735,7 +738,7 @@ class ModerationStore:
         try:
             os.replace(self._verdict_path, self._verdict_path + ".migrated")
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     def _iter_verdicts(self, reverse: bool = True):
@@ -766,11 +769,12 @@ class ModerationStore:
 
     def _rewrite_verdicts(self, records: list) -> None:
         """整表重写（删除/更新/裁剪用），先写临时文件再原子替换。"""
-        tmp = self._verdict_log + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            for rec in records or []:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        os.replace(tmp, self._verdict_log)
+        with DATA_LOCK:
+            tmp = self._verdict_log + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                for rec in records or []:
+                    f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            os.replace(tmp, self._verdict_log)
         self._vcount = len(records or [])
         if self._vcount == 0:
             # 记录全清后序号归零：没有历史 ID 需要保护，也没必要让新人从 #20 开始
@@ -789,7 +793,7 @@ class ModerationStore:
                 try:
                     seq = max(seq, int(v.get("id") or 0))
                 except Exception:
-                    # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                    # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                     pass
             self._seq, self._vcount = seq, cnt
             self._save_vmeta()
@@ -799,7 +803,7 @@ class ModerationStore:
         try:
             self._save(self._verdict_meta, {"seq": int(self._seq), "count": int(self._vcount)})
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     @property
@@ -938,7 +942,7 @@ class ModerationStore:
                 self.set_rules(group, rules)
                 return removed
         except (TypeError, ValueError):
-            # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
             pass
         return None
 
@@ -1047,8 +1051,9 @@ class ModerationStore:
         rec = dict(rec or {})
         rec["id"] = self._seq
         rec.setdefault("created_at", int(time.time()))
-        with open(self._verdict_log, "a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        with DATA_LOCK:
+            with open(self._verdict_log, "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
         self._vcount += 1
         self._save_vmeta()
         self._invalidate_stats()

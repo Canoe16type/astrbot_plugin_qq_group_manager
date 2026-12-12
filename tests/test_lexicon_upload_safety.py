@@ -80,5 +80,16 @@ class LexiconUploadPathTest(unittest.TestCase):
         self.assertEqual(r["id"], "custom-新库")
 
 
+
+    def test_cache_signature_changes_when_file_changes(self):
+        r = self.store.upload(name="缓存测试", content="广告")
+        self.assertTrue(r.get("ok"), r)
+        entry = next(e for e in self.store.scan() if e["name"] == "缓存测试")
+        path = Path(entry["path"])
+        before = self.store.cache_signature()
+        path.write_text("广告\n刷屏", encoding="utf-8")
+        os.utime(path, None)
+        self.assertNotEqual(before, self.store.cache_signature())
+
 if __name__ == "__main__":
     unittest.main()

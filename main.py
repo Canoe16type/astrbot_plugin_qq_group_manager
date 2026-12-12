@@ -357,7 +357,7 @@ class QQGroupManager(Star):
                     f"plugin_set 里残留旧插件名 {LEGACY_PLUGIN_NAME}（该目录已不存在），可在面板手动删除。"
                 )
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     def __init__(self, context, config=None) -> None:
@@ -513,6 +513,10 @@ class QQGroupManager(Star):
     def _load_mute_history(self) -> None:
         try:
             self._mute_history, self._history_seq = history_store.load_grouped(self._history_file())
+            for records in self._mute_history.values():
+                for rec in records:
+                    rec.setdefault("verdict_id", 0)
+                    rec.setdefault("source", "legacy")
             total = sum(len(v) for v in self._mute_history.values())
             self.logger.info(f"加载禁言历史: {total} 条（{len(self._mute_history)} 个群）")
         except Exception as e:
@@ -614,12 +618,14 @@ class QQGroupManager(Star):
     def _add_mute_record(self, group_openid: str, platform_id: str,
                          member_openid: str, username: str, reason: str,
                          seconds: int, expire_ts: float, operator: str,
-                         operator_name: str = "") -> dict:
+                         operator_name: str = "", verdict_id: int = 0,
+                         source: str = "manual") -> dict:
         """记录一条禁言。返回记录 dict。"""
         self._history_seq += 1
         rec = history_store.make_mute_record(
             self._history_seq, group_openid, platform_id, member_openid, username,
-            reason, seconds, expire_ts, operator, operator_name, fmt_duration)
+            reason, seconds, expire_ts, operator, operator_name, fmt_duration,
+            verdict_id=verdict_id, source=source)
         history_store.append_limited(self._mute_history, group_openid, rec, HISTORY_MAX_PER_GROUP)
         self._save_mute_history()
         return rec
@@ -631,18 +637,31 @@ class QQGroupManager(Star):
                 return rec.get("reason")
         return None
 
-    def _mark_unmuted(self, group_openid: str, member_openid: str) -> None:
-        """解禁时把该成员最近一条 active 记录标记为已解禁。"""
+    def _mark_unmuted(self, group_openid: str, member_openid: str,
+                      verdict_id: int = 0) -> None:
+        """解禁时标记对应来源的 active 记录；没有 verdict_id 时退回最近一条。"""
         lst = self._mute_history.get(group_openid, [])
         changed = False
         for rec in reversed(lst):
-            if rec.get("member_openid") == member_openid and rec.get("status") == "active":
-                rec["status"] = "unmuted"
-                rec["unmute_at"] = int(time.time())
-                changed = True
-                break
+            if rec.get("member_openid") != member_openid or rec.get("status") != "active":
+                continue
+            if verdict_id and int(rec.get("verdict_id") or 0) != int(verdict_id):
+                continue
+            rec["status"] = "unmuted"
+            rec["unmute_at"] = int(time.time())
+            changed = True
+            break
         if changed:
             self._save_mute_history()
+
+    def _link_mute_to_verdict(self, group_openid: str, member_openid: str, verdict_id: int) -> None:
+        """自动禁言后把最近一条 active 禁言记录绑定到 verdict。"""
+        for rec in reversed(self._mute_history.get(group_openid, [])):
+            if rec.get("member_openid") == member_openid and rec.get("status") == "active":
+                rec["verdict_id"] = int(verdict_id)
+                rec["source"] = "auto"
+                self._save_mute_history()
+                return
 
     # ------------------------------------------------------------------
     # 身份获取 / API
@@ -659,7 +678,8 @@ class QQGroupManager(Star):
         secret = cfg.get("secret")
         if not appid or not secret:
             raise QQApiError(f"平台 {platform_id} 未配置 appid/secret")
-        api = QQApi(appid, secret, self.logger)
+        bot_info = self._bot_label(platform_id)
+        api = QQApi(appid, secret, self.logger, bot_label=bot_info.get("display") or platform_id)
         self._apis[platform_id] = api
         self.logger.info(f"初始化 QQ API 客户端: platform={platform_id} appid={appid}")
         return api
@@ -857,6 +877,28 @@ class QQGroupManager(Star):
         # 剥离所有 <@openid> 文本（QQ 官方消息中 @ 就是这种纯文本格式）
         return re.sub(r"<@!?[0-9A-Za-z_-]+>", " ", text).strip()
 
+    def _get_data_lock(self):
+        """备份/恢复的最小互斥锁；事件写入的快照锁另做。"""
+        if not hasattr(self, "_data_restore_lock"):
+            import asyncio
+            self._data_restore_lock = asyncio.Lock()
+        return self._data_restore_lock
+
+    def _web_group_allowed(self, group: str) -> bool:
+        """Web API 插件层群范围校验；不要把前端传来的 group 直接当真。"""
+        allowed = bool(group) and self._target_group_allowed(str(group), "")
+        if not allowed:
+            self.logger.warning(f"[Web] 拒绝未纳管群 group={self._group_label(str(group))}")
+        return allowed
+
+    def _mod_cache_version(self, group: str) -> str:
+        base_version = self.mod.rules_version(group)
+        try:
+            base_version += ":" + self.lexicons.cache_signature()
+        except Exception:  # noqa: BLE001  # silent-cleanup（词库不可用时退回规则版本）
+            pass
+        return base_version
+
     def _reload_after_restore(self):
         """恢复备份后统一重载内存态，避免旧数据被下一次保存写回。"""
         self.mod.reload()
@@ -870,7 +912,7 @@ class QQGroupManager(Star):
         self._known_groups = {}
         try:
             self._load_known_groups()
-        except Exception:  # noqa: silent-cleanup（旧版本可能没有该方法）
+        except Exception:  # noqa: BLE001  # silent-cleanup（旧版本可能没有该方法）
             pass
 
     def _load_recent_msgs(self):
@@ -927,7 +969,7 @@ class QQGroupManager(Star):
             try:
                 event.stop_event()
             except Exception:  # noqa: BLE001 - 老版本没有 stop_event 也无妨
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
             return True
         except Exception as e:  # noqa: BLE001
@@ -1295,7 +1337,7 @@ class QQGroupManager(Star):
             try:
                 await task
             except (asyncio.CancelledError, Exception):
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
 
         # 定时汇报任务同理：不取消的话重载后会和新实例一起发，一天变两条
@@ -1306,7 +1348,7 @@ class QQGroupManager(Star):
             try:
                 await rtask
             except (asyncio.CancelledError, Exception):
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
 
         # 入群申请的「合并推送」任务也要收掉：它 sleep(2s) 后才真正发消息，
@@ -1337,7 +1379,7 @@ class QQGroupManager(Star):
         try:
             self.log_buffer.close()
         except Exception:
-            # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
             pass
 
     def _ensure_poll_task(self) -> None:
@@ -1851,13 +1893,33 @@ class QQGroupManager(Star):
             if group:
                 LOG_CONTEXT.set(self._ctx("", str(group)))
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     @staticmethod
     def _lb(value, n: int = 6) -> str:
         """短标识：日志里统一取后 6 位，完整值只在 DEBUG 出现。"""
         return short_id(value, n)
+
+    def _group_label(self, group: str) -> str:
+        """日志/展示用：群昵称(openid 后 6 位)。"""
+        gid = str(group or "")
+        try:
+            name = str(self.mod.get_group_meta(gid).get("name") or "").strip()
+        except Exception:
+            name = ""
+        short = self._lb(gid)
+        return f"{name}({short})" if name else short
+
+    def _member_label(self, group: str, member: str) -> str:
+        """日志/展示用：用户名(openid 后 6 位)。"""
+        mid = str(member or "")
+        try:
+            name = str(self.members.label(str(group or ""), mid) or "").strip()
+        except Exception:
+            name = ""
+        short = self._lb(mid)
+        return f"{name}({short})" if name else short
 
     def _ctx(self, platform: str = "", group: str = "", member: str = "", record=None) -> str:
         """日志上下文前缀：[实例 xxx|群 yyy|成员 zzz|记录 #id]。
@@ -1866,11 +1928,12 @@ class QQGroupManager(Star):
         """
         parts = []
         if platform:
-            parts.append(f"实例 {platform}")
+            b = self._bot_label(platform)
+            parts.append(f"机器人 {b.get('display') or platform}")
         if group:
-            parts.append(f"群 {self._lb(group)}")
+            parts.append(f"群 {self._group_label(group)}")
         if member:
-            parts.append(f"成员 {self._lb(member)}")
+            parts.append(f"成员 {self._member_label(group, member)}")
         if record is not None:
             parts.append(f"记录 #{record}")
         return ("[" + "|".join(parts) + "] ") if parts else ""
@@ -2217,7 +2280,7 @@ class QQGroupManager(Star):
             try:
                 coro.close()
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
             return False, "动作队列繁忙（并发上限 2），本次未执行"
         try:
@@ -2294,15 +2357,23 @@ class QQGroupManager(Star):
     # ---------------- 机器人 / 群名（openid 太抽象，这里做人类可读映射） ----------------
     def _bot_label(self, platform_id: str) -> dict:
         """机器人展示信息：platform_id + appid 掩码 + 昵称（有缓存时）。"""
-        info = {"platform_id": platform_id, "appid": "", "appid_masked": "", "name": "", "enable": True}
+        info = {"platform_id": platform_id, "appid": "", "appid_masked": "", "name": "",
+                "openid": "", "enable": True}
+        if not hasattr(self, "mod"):
+            info["display"] = platform_id or "未知机器人"
+            return info
         for pl in self._platform_list():
             if pl.get("id") == platform_id:
                 info["appid"] = pl.get("appid") or ""
                 info["appid_masked"] = pl.get("appid_masked") or ""
                 info["enable"] = bool(pl.get("enable", True))
                 break
-        info["name"] = str(self.mod.get_bot_meta(platform_id).get("name") or "")
-        info["display"] = info["name"] or platform_id or "未知机器人"
+        getter = getattr(self.mod, "get_bot_meta", None)
+        meta = getter(platform_id) if callable(getter) else {}
+        info["name"] = str(meta.get("name") or "")
+        info["openid"] = str(meta.get("openid") or "")
+        short = (info["openid"][-6:] if info["openid"] else "") or info["appid_masked"] or platform_id[-6:]
+        info["display"] = f"{info['name'] or '未命名机器人'}({short})" if short else (info["name"] or "未知机器人")
         return info
 
     def _group_bot(self, group: str) -> str:
@@ -2512,10 +2583,10 @@ class QQGroupManager(Star):
                 if not QQGroupManager._ip_is_public(ipaddress.ip_address(addr)):
                     return "该域名解析到本机 / 内网地址，已拒绝"
         except (socket.gaierror, ValueError):
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
         except Exception:                                          # noqa: BLE001
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
         return ""
 

@@ -22,6 +22,9 @@
 """
 
 from __future__ import annotations
+from ...kernel.storage import DATA_LOCK
+
+import hashlib
 
 import json
 from astrbot.api import logger
@@ -550,6 +553,21 @@ class LexiconManager:
         self._extra_cache: dict[tuple, list] = {}  # 群自定义关键词的编译缓存
         self.state: dict[str, Any] = self._load_state()
 
+    def cache_signature(self) -> str:
+        """词库文件/启停状态签名，用于判定缓存版本。"""
+        parts = []
+        for e in self.scan():
+            parts.append([e.get("id"), e.get("enabled"), e.get("regex_count"),
+                          e.get("literal_count"), e.get("path")])
+        for d in (self.builtin_dir, self.custom_dir):
+            for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+                if fn.endswith(".json"):
+                    fp = os.path.join(d, fn)
+                    st = os.stat(fp)
+                    parts.append(["file", fn, int(st.st_mtime), st.st_size])
+        return hashlib.sha1(json.dumps(parts, ensure_ascii=False, sort_keys=True,
+                                       default=str).encode("utf-8")).hexdigest()[:12]
+
     def reload(self) -> None:
         """恢复备份后重新读取启停状态和词库文件。"""
         self.state = self._load_state()
@@ -605,10 +623,11 @@ class LexiconManager:
         st = st if st is not None else self.state
         st["updated_at"] = time.strftime("%Y-%m-%d %H:%M:%S")
         try:
-            tmp = self.state_path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(st, f, ensure_ascii=False, indent=2)
-            os.replace(tmp, self.state_path)
+            with DATA_LOCK:
+                tmp = self.state_path + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(st, f, ensure_ascii=False, indent=2)
+                os.replace(tmp, self.state_path)
             _restrict(self.state_path, 0o600)
         except Exception as e:
             if self.logger:
@@ -1069,9 +1088,10 @@ class LexiconManager:
             payload["kind"] = "allow"
         if regexes:
             payload["regexes"] = {c: sorted(set(v)) for c, v in regexes.items() if v}
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(payload, f, ensure_ascii=False, indent=1)
-        _restrict(path, 0o600)
+        with DATA_LOCK:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, ensure_ascii=False, indent=1)
+            _restrict(path, 0o600)
         self._cache.pop(lid, None)
         self._compiled = ("", LiteralIndex(), [], frozenset())
         return path

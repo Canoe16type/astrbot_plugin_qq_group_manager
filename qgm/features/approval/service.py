@@ -6,6 +6,7 @@ import asyncio
 import time
 
 from ...kernel.timefmt import fmt_rfc3339
+from ..members import group_prefs
 
 try:
     from .... import button_kit, member_registry as member_registry_lib
@@ -18,7 +19,35 @@ except ImportError:
     from qq_api import QQApiError  # type: ignore
 
 
+_JOIN_DECISION_LOCKS: dict[tuple[str, str, str], asyncio.Lock] = {}
+
+
 async def _apply_join_decision(host, event, group_openid, platform_id, req, op, *, reason=None, via='指令'):
+        """按申请加锁后执行审批，防止按钮/指令并发重复处理。"""
+        member = str(req.get("member_openid") or "")
+        join_id = str(req.get("join_request_id") or "")
+        key = (str(group_openid or ""), member, join_id)
+        lock = _JOIN_DECISION_LOCKS.setdefault(key, asyncio.Lock())
+        try:
+            async with lock:
+                pending = host._pending.get(group_openid) or []
+                if not any(host._req_key(x) == host._req_key(req) for x in pending):
+                    host.logger.info(
+                        f"[审批] 跳过重复处理（{via}）group={host._group_label(str(group_openid))} "
+                        f"member={host._member_label(str(group_openid), member)}"
+                    )
+                    return False, "already_processed"
+                return await _apply_join_decision_locked(
+                    host, event, group_openid, platform_id, req, op,
+                    reason=reason, via=via,
+                )
+        finally:
+            # 没有等待者就回收，避免长期运行积累每个申请的 Lock 对象
+            if not getattr(lock, "_waiters", None):
+                _JOIN_DECISION_LOCKS.pop(key, None)
+
+
+async def _apply_join_decision_locked(host, event, group_openid, platform_id, req, op, *, reason=None, via='指令'):
         """执行一次入群审批，并同步本地缓存（指令与按钮**共用这一份实现**）。
 
         在 1.4.0 之前，审批逻辑只存在于 ``_cmd_review`` 里；消息按钮上线后如果
@@ -43,7 +72,7 @@ async def _apply_join_decision(host, event, group_openid, platform_id, req, op, 
                 op=op, reject_reason=reason,
             )
         except QQApiError as e:
-            host.logger.error(f"[审批] 失败（{via}）: {e} group={group_openid[-6:]}")
+            host.logger.error(f"[审批] 失败（{via}）: {e} group={host._group_label(str(group_openid))}")
             return False, str(e)
         # 从待审批缓存移除，并清掉通知去重键——否则这条申请被处理掉之后，
         # 轮询仍可能因为去重表还没过期而反复提示。
@@ -53,8 +82,8 @@ async def _apply_join_decision(host, event, group_openid, platform_id, req, op, 
         ]
         host._notified.get(group_openid, {}).pop(host._req_key(req), None)
         host.logger.info(
-            f"[审批] 完成（{via}）: group={group_openid[-6:]} op={op} "
-            f"member={member_openid[-6:]} reason={reason or '-'}"
+            f"[审批] 完成（{via}）: group={host._group_label(str(group_openid))} op={op} "
+            f"member={host._member_label(str(group_openid), member_openid)} reason={reason or '-'}"
         )
         return True, ""
 
@@ -108,7 +137,19 @@ async def _refresh_requests(host, group_openid, platform_id):
             api = host._get_api(platform_id)
             data = await api.get_join_request_list(group_openid, limit=20)
             items = data.get("list") or []
-            host._pending[group_openid] = items[-50:]
+            # 事件入口和轮询可能并发：不能整体覆盖，按申请键合并。
+            # API 结果覆盖已知申请，但保留事件刚写入、API 列表尚未带上的项。
+            def _key(x):
+                fn = getattr(host, "_req_key", None)
+                return fn(x) if callable(fn) else (
+                    str(x.get("member_openid") or "") + ":" + str(x.get("apply_at") or "")
+                )
+            merged = {}
+            for old in (host._pending.get(group_openid) or []):
+                merged[_key(old)] = old
+            for item in items:
+                merged[_key(item)] = item
+            host._pending[group_openid] = list(merged.values())[-50:]
             host._join_error_code[group_openid] = None
             return items
         except QQApiError as e:
@@ -154,7 +195,7 @@ def _request_brief(r):
             if vi.get("method") == "verify_message" and vi.get("verify_message"):
                 brief += f" 验证消息: {vi['verify_message']}"
         except Exception:  # noqa: BLE001
-            # noqa: silent-cleanup —— 解析/读取兜底，失败即跳过
+            # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
             pass
         return brief
 
@@ -246,21 +287,33 @@ async def _welcome_after_approve(host, event, group_openid, platform_id, member_
         if not host._claim_join_welcome(group_openid, member_openid):
             # 成员真进群的 GROUP_MEMBER_ADD 已经先发过欢迎了，这里别再补一条
             host.logger.info(
-                f"群 {group_openid[-6:]} 成员 "
-                f"{member_registry_lib.short_id(member_openid)} 刚欢迎过，审批路径跳过欢迎语"
+                f"群 {host._group_label(str(group_openid))} 成员 "
+                f"{host._member_label(str(group_openid), member_openid)} 刚欢迎过，审批路径跳过欢迎语"
             )
             return None
+        counts = {}
+        try:
+            counts = host.members.get_counts(group_openid, member_openid)
+        except Exception:  # noqa: BLE001
+            counts = {}
+        next_join = int(counts.get("join_count") or 0) + 1
+        leave_count = int(counts.get("leave_count") or 0)
+        tpl_key = ("msg_welcome_rejoin"
+                   if next_join > 1 and group_prefs.rejoin_copy(host, group_openid)
+                   else "msg_welcome_after_approve")
         welcome = host._render(
-            "msg_welcome_after_approve",
-            username=username,
+            tpl_key,
+            username=username or "未记录昵称",
             group_name=host._welcome_group_name(group_openid),
             bot_name=platform_id,
             at=member_openid,
+            join_count=next_join,
+            leave_count=leave_count,
         )
         if await host._send_group_proactive(
             group_openid, welcome, platform_id, at_openid=member_openid
         ):
-            host.logger.info(f"已向群 {group_openid[-6:]} 推送欢迎语")
+            host.logger.info(f"已向群 {host._group_label(str(group_openid))} 推送欢迎语 tpl={tpl_key}")
             return None
         host.logger.warning(
             "主动推送欢迎语失败（主动消息受限或频控），改由调用方随回执一起发出"

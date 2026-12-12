@@ -7,15 +7,13 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.18.0-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.19.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
 <p align="center">
   <img src="https://count.getloli.com/get/@canoe16-qgm?theme=moebooru" alt="Moe Counter" />
 </p>
-
-> 反馈入口：[提交 Issue / 反馈](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 
 > 🤖 **AI 辅助声明**：本插件的代码与文档由 AI 辅助生成，经人工审核与实测后发布。  
 > 如有与描述不符的表现，请按下方[反馈](#反馈)告知。

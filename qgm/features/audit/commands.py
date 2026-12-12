@@ -144,7 +144,7 @@ async def _cmd_rules(host, event, parts):
                     continue
                 host.mod.add_rule(g, r)
                 added += 1
-            host.logger.info(f"[群规][模板] group={g[-6:]} template={name} added={added}")
+            host.logger.info(f"[群规][模板] group={host._group_label(g)} template={name} added={added}")
             await host._reply(event, f"模板「{name}」已应用：新增 {added} 条，当前共 {len(host.mod.get_rules(g))} 条。")
 
         if sub in ("设置", "修改"):

@@ -126,6 +126,20 @@ class RevokeCoreTest(unittest.TestCase):
         self.assertTrue(saved["revoked"]["unmute_ok"])
         self.assertEqual(saved["revoked"]["reason"], "误判")
 
+    def test_revoke_old_verdict_does_not_unmute_newer_mute(self):
+        api = _FakeApi(muted_first=True)
+        p = _plugin(api)
+        p._mute_history = {"g1": [{
+            "member_openid": "u-target", "status": "active",
+            "expire_at": time.time() + 600, "verdict_id": 999,
+        }]}
+        rec = _rec(p)
+        r = asyncio.run(p._revoke_verdict("g1", rec["id"], operator="u-admin"))
+        self.assertTrue(r["ok"])
+        self.assertFalse(r["unmute"]["ok"])
+        self.assertEqual(r["unmute"]["code"], "mute_not_owned_by_verdict")
+        self.assertNotIn(("set", "del", "u-target"), api.calls)
+
     def test_unmute_when_already_clear(self):
         api = _FakeApi(muted_first=False)
         p = _plugin(api)

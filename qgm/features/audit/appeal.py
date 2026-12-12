@@ -1,6 +1,7 @@
 """处罚申诉：按钮回调 → 同一审核链路复核 → 误判撤销。"""
 
 from __future__ import annotations
+from ...kernel.storage import DATA_LOCK
 
 import json
 import time
@@ -43,7 +44,7 @@ async def _send_passive(host, event, text: str, msg_id: str = "") -> None:
         )
         if api is not None:
             await api.send_group_message(str(event.get_group_id() or ""), text, msg_id=msg_id)
-    except Exception as e:  # noqa: silent-cleanup（被动回执失败不影响结果）
+    except Exception as e:  # noqa: BLE001  # silent-cleanup（被动回执失败不影响结果）
         host.logger.debug(f"[申诉] 被动回执失败: {e}")
 
 
@@ -85,11 +86,12 @@ def _prune(data: dict) -> dict:
 
 def _save(host, data: dict) -> None:
     data = _prune(data)
-    p = _path(host)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(p)
+    with DATA_LOCK:
+        p = _path(host)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(p)
 
 
 async def send_button(host, rec: dict, event=None) -> None:
@@ -131,7 +133,7 @@ async def send_button(host, rec: dict, event=None) -> None:
         await api.send_group_message(
             str(rec.get("group") or ""), text, msg_id=mid, markdown=True, keyboard=kb
         )
-    except Exception as e:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
+    except Exception as e:  # noqa: BLE001  # silent-cleanup（被动按钮失败不影响处罚）
         host.logger.warning(f"[申诉] 申诉按钮发送失败: {e}")
 
 
@@ -181,7 +183,7 @@ async def handle_button(host, event, vid: int) -> bool:
     items.append(item)
     _save(host, data)
     host.mod.update_verdict(vid, appeal_status="pending", appeal_at=int(time.time()))
-    host.logger.info(f"[申诉][提交] group={group[-6:]} sender={sender[-6:]} verdict={vid}")
+    host.logger.info(f"[申诉][提交] group={host._group_label(group)} sender={host._member_label(group, sender)} verdict={vid}")
     await _send_passive(host, event, host._render("msg_appeal_pending", record_id=vid), reply_id)
 
     rep = {"text": str(rec.get("text") or ""), "sender": sender,
@@ -229,6 +231,6 @@ def list_text(host, group: str = "", limit: int = 20) -> str:
     for x in reversed(items):
         lines.append(
             f"#{x.get('verdict_id')} {labels.get(str(x.get('status')), x.get('status'))} "
-            f"group={str(x.get('group') or '')[-6:]} sender={str(x.get('sender') or '')[-6:]}"
+            f"group={host._group_label(str(x.get('group') or ''))} sender={host._member_label(str(x.get('group') or ''), str(x.get('sender') or ''))}"
         )
     return "最近申诉：\n" + "\n".join(lines)

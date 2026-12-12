@@ -46,7 +46,8 @@ def make_recall_record(seq: int, group_openid: str, platform_id: str, message_id
 
 def make_mute_record(seq: int, group_openid: str, platform_id: str, member_openid: str,
                      username: str, reason: str, seconds: int, expire_ts: float,
-                     operator: str, operator_name: str, fmt_duration) -> dict:
+                     operator: str, operator_name: str, fmt_duration,
+                     verdict_id: int = 0, source: str = "manual") -> dict:
     return {
         "id": seq, "group_openid": group_openid, "platform_id": platform_id,
         "member_openid": member_openid, "username": username or "未知成员",
@@ -54,6 +55,7 @@ def make_mute_record(seq: int, group_openid: str, platform_id: str, member_openi
         "duration_text": fmt_duration(int(seconds)), "mute_at": int(time.time()),
         "expire_at": int(expire_ts), "operator": operator,
         "operator_name": operator_name, "status": "active",
+        "verdict_id": int(verdict_id or 0), "source": str(source or "manual"),
     }
 
 

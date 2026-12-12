@@ -1,6 +1,7 @@
 """首次使用检查：只读，不修改配置。"""
 
 from __future__ import annotations
+from ...kernel.storage import DATA_LOCK
 
 import json
 import time
@@ -23,7 +24,7 @@ async def checks(host) -> list[dict]:
     astrbot_admins = []
     try:
         astrbot_admins = (host.context.get_config() or {}).get("admins_id") or []
-    except Exception:  # noqa: silent-cleanup（读取 AstrBot 管理员失败时仍允许 QQ 群角色）
+    except Exception:  # noqa: BLE001  # silent-cleanup（读取 AstrBot 管理员失败时仍允许 QQ 群角色）
         pass
     admin_ok = bool(extra_admins or astrbot_admins)
     if admin_ok:
@@ -93,8 +94,9 @@ def is_dismissed(host) -> bool:
 
 
 def dismiss(host) -> None:
-    path = _state_path(host)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"dismissed": True, "updated_at": int(time.time())}, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
+    with DATA_LOCK:
+        path = _state_path(host)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"dismissed": True, "updated_at": int(time.time())}, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(path)

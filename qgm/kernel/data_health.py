@@ -5,9 +5,11 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import shutil
 import time
 import zipfile
+from .storage import DATA_LOCK
 from pathlib import Path
 
 FILES = (
@@ -75,27 +77,79 @@ def _backup_root(data_dir: str | Path, backup_dir: str | Path | None = None) -> 
     return (Path(backup_dir) if backup_dir else Path(data_dir) / "backups").resolve()
 
 
-def inspect(data_dir: str | Path) -> dict:
+def inspect(data_dir: str | Path, log_dir: str | Path | None = None) -> dict:
     root = Path(data_dir)
     files = []
-    for name in FILES:
+    for name in list(FILES) + _extra_files(root):
         p = root / name
-        item = {"name": name, "exists": p.exists(), "bytes": 0, "error": ""}
+        item = {"name": name, "exists": p.exists(), "bytes": 0, "error": "", "jsonl_lines": 0}
         try:
             if p.exists():
                 item["bytes"] = p.stat().st_size
-                if name.endswith(".json") and item["bytes"] <= 2_000_000:
-                    json.loads(p.read_text(encoding="utf-8"))
+                if name.endswith(".jsonl"):
+                    bad = 0
+                    for line_no, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                        if not line.strip():
+                            continue
+                        item["jsonl_lines"] += 1
+                        try:
+                            json.loads(line)
+                        except Exception as e:
+                            bad += 1
+                            if not item["error"]:
+                                item["error"] = f"JSONL 第 {line_no} 行: {str(e)[:160]}"
+                    if bad:
+                        item["error"] = f"{bad} 行解析失败；{item['error']}"
+                elif name.endswith(".json") and item["bytes"] <= 2_000_000:
+                    parsed = json.loads(p.read_text(encoding="utf-8"))
+                    if not isinstance(parsed, (dict, list)):
+                        item["error"] = "JSON 根节点不是 object/array"
         except Exception as e:
             item["error"] = str(e)[:200]
         files.append(item)
+    log_info = {"files": 0, "bytes": 0, "writable": None, "error": ""}
+    if log_dir:
+        ld = Path(log_dir)
+        try:
+            log_info["writable"] = bool(ld.exists() and os.access(ld, os.W_OK))
+            if ld.is_dir():
+                logs = list(ld.glob("*.log"))
+                log_info["files"] = len(logs)
+                log_info["bytes"] = sum(x.stat().st_size for x in logs)
+        except Exception as e:
+            log_info["error"] = str(e)[:200]
     return {
         "data_dir": str(root),
         "total_bytes": sum(x["bytes"] for x in files),
         "missing": [x["name"] for x in files if not x["exists"]],
         "errors": [x["name"] for x in files if x["error"]],
         "files": files,
+        "log": log_info,
     }
+
+
+REPAIR_DEFAULTS = {
+    "member_group_prefs.json": {},
+    "appeals.json": {"items": []},
+    "onboarding_state.json": {"dismissed": False},
+}
+
+
+def repair_missing(data_dir: str | Path) -> list[str]:
+    """只修复可安全默认可建的状态文件，不重建业务数据。"""
+    root = Path(data_dir)
+    repaired = []
+    with DATA_LOCK:
+        for name, default in REPAIR_DEFAULTS.items():
+            p = root / name
+            if p.exists():
+                continue
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(default, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(p)
+            repaired.append(name)
+    return repaired
 
 
 def list_backups(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[str]:
@@ -135,7 +189,7 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
                 row["filename"] = filename
                 row["data"] = base64.b64encode(raw).decode("ascii")
                 used_data += len(raw)
-            except Exception:  # noqa: silent-cleanup（备份导出失败不影响列表展示）
+            except Exception:  # noqa: BLE001  # silent-cleanup（备份导出失败不影响列表展示）
                 pass
         rows.append(row)
     return rows
@@ -144,6 +198,14 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
 def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
            files: list[str] | tuple[str, ...] | None = None, kind: str = "manual",
            reason: str = "", keep_auto: int = 3, logger=None) -> str:
+    with DATA_LOCK:
+        return _backup_locked(data_dir, backup_dir, keep=keep, files=files, kind=kind,
+                              reason=reason, keep_auto=keep_auto, logger=logger)
+
+
+def _backup_locked(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int = 10,
+                   files: list[str] | tuple[str, ...] | None = None, kind: str = "manual",
+                   reason: str = "", keep_auto: int = 3, logger=None) -> str:
     root = Path(data_dir)
     out = _backup_root(root, backup_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -172,7 +234,7 @@ def backup(data_dir: str | Path, backup_dir: str | Path | None = None, keep: int
         k = "unknown"
         try:
             k = str(json.loads((p / MANIFEST).read_text(encoding="utf-8")).get("kind") or "unknown")
-        except Exception:  # noqa: silent-cleanup（旧备份没有 manifest）
+        except Exception:  # noqa: BLE001  # silent-cleanup（旧备份没有 manifest）
             pass
         buckets.setdefault(k, []).append(p)
     for k, items in buckets.items():
@@ -190,15 +252,28 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
     src = (out / safe).resolve()
     if src.parent != out or not src.is_dir():
         raise ValueError("备份不存在")
-    backup(root, out, keep=10, kind="auto", reason="before-restore", logger=logger)
+    auto = backup(root, out, keep=10, kind="auto", reason="before-restore", logger=logger)
     restored = []
-    for f in list(FILES) + _extra_files(src):
-        p = src / f
-        if p.exists():
-            (root / f).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(p, root / f)
-            restored.append(f)
-    return restored
+    try:
+        for f in list(FILES) + _extra_files(src):
+            p = src / f
+            if p.exists():
+                (root / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, root / f)
+                restored.append(f)
+        return restored
+    except Exception:
+        # 恢复中途失败：用恢复前自动备份回滚，避免留下半新半旧数据
+        rollback = Path(auto)
+        if rollback.is_dir():
+            for f in list(FILES) + _extra_files(rollback):
+                p = rollback / f
+                if p.exists():
+                    (root / f).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(p, root / f)
+            if logger is not None:
+                logger.warning(f"[数据][备份] 恢复失败，已回滚到恢复前备份 name={Path(auto).name}")
+        raise
 
 
 def delete_backup(data_dir: str | Path, name: str, backup_dir: str | Path | None = None) -> None:

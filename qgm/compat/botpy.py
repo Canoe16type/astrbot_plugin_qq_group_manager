@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import inspect
+
 
 def patch_botpy_quote_fields(logger) -> None:
     """Monkey-patch botpy 消息类，补齐 QQ 官方群消息事件里的引用字段。
@@ -26,6 +28,16 @@ def patch_botpy_quote_fields(logger) -> None:
         base = _botpy_message.BaseMessage
         if getattr(base, "_qq_group_manager_quote_patched", False):
             return
+        try:
+            params = list(inspect.signature(base.__init__).parameters)
+            if params[:4] != ["self", "api", "event_id", "data"] or len(params) != 4:
+                logger.warning(
+                    f"[compat] botpy BaseMessage.__init__ 签名不匹配，跳过引用补丁: {params}"
+                )
+                return
+        except (TypeError, ValueError):
+            logger.warning("[compat] 无法读取 botpy BaseMessage.__init__ 签名，跳过引用补丁")
+            return
 
         # botpy 消息类用 __slots__ 且未含 __weakref__，实例不能 weakref；
         # 用 id() 索引 + FIFO 上限，读取时校验 self.id 防止 id 复用误读。
@@ -44,7 +56,7 @@ def patch_botpy_quote_fields(logger) -> None:
                         for _k in list(_extra_by_id)[: len(_extra_by_id) - _MAX_EXTRA]:
                             del _extra_by_id[_k]
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
 
         base.__init__ = _patched_init
