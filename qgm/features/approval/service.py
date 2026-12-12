@@ -6,6 +6,7 @@ import asyncio
 import time
 
 from ...kernel.timefmt import fmt_rfc3339
+from ..members import group_prefs
 
 try:
     from .... import button_kit, member_registry as member_registry_lib
@@ -286,21 +287,33 @@ async def _welcome_after_approve(host, event, group_openid, platform_id, member_
         if not host._claim_join_welcome(group_openid, member_openid):
             # 成员真进群的 GROUP_MEMBER_ADD 已经先发过欢迎了，这里别再补一条
             host.logger.info(
-                f"群 {group_openid[-6:]} 成员 "
-                f"{member_registry_lib.short_id(member_openid)} 刚欢迎过，审批路径跳过欢迎语"
+                f"群 {host._group_label(str(group_openid))} 成员 "
+                f"{host._member_label(str(group_openid), member_openid)} 刚欢迎过，审批路径跳过欢迎语"
             )
             return None
+        counts = {}
+        try:
+            counts = host.members.get_counts(group_openid, member_openid)
+        except Exception:  # noqa: BLE001
+            counts = {}
+        next_join = int(counts.get("join_count") or 0) + 1
+        leave_count = int(counts.get("leave_count") or 0)
+        tpl_key = ("msg_welcome_rejoin"
+                   if next_join > 1 and group_prefs.rejoin_copy(host, group_openid)
+                   else "msg_welcome_after_approve")
         welcome = host._render(
-            "msg_welcome_after_approve",
-            username=username,
+            tpl_key,
+            username=username or "未记录昵称",
             group_name=host._welcome_group_name(group_openid),
             bot_name=platform_id,
             at=member_openid,
+            join_count=next_join,
+            leave_count=leave_count,
         )
         if await host._send_group_proactive(
             group_openid, welcome, platform_id, at_openid=member_openid
         ):
-            host.logger.info(f"已向群 {group_openid[-6:]} 推送欢迎语")
+            host.logger.info(f"已向群 {host._group_label(str(group_openid))} 推送欢迎语 tpl={tpl_key}")
             return None
         host.logger.warning(
             "主动推送欢迎语失败（主动消息受限或频控），改由调用方随回执一起发出"

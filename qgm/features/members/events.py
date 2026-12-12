@@ -499,7 +499,7 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
         tpl_key = "msg_welcome_rejoin" if join_count > 1 and group_prefs.rejoin_copy(host, group_openid) else "msg_welcome_after_approve"
         text = host._render(
             tpl_key,
-            username=username or "新朋友",
+            username=username or "未记录昵称",
             group_name=group_name,
             bot_name=platform_id or "",
             at=member_openid,
@@ -514,7 +514,7 @@ async def _welcome_member_on_join(host, group_openid, member_openid, platform_id
             tpl_key = "msg_welcome_after_approve"
             text = host._render(
                 tpl_key,
-                username=username or "新朋友",
+                username=username or "未记录昵称",
                 group_name=group_name,
                 bot_name=platform_id or "",
                 at=member_openid,
