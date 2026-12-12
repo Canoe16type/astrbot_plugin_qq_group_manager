@@ -13,6 +13,7 @@ from ..plugin_logger import LogBuffer
 from astrbot.api import logger
 from .. import lexicon as lexicon_lib, member_registry as member_registry_lib, moderation, variant as variant_lib
 from .kernel.constants import PLUGIN_NAME, plugin_root
+from .kernel import data_health
 
 
 def init_plugin(host, context, config=None):
@@ -87,6 +88,12 @@ def init_plugin(host, context, config=None):
         # 群规审核（/举报）：数据按群隔离、全部本地落盘；
         # 注意：只有收到 /举报 才会调用模型，平时不扫描、不判定、不执行。
         host.mod = moderation.ModerationStore(host._plugin_data_dir(), host.logger)
+        try:
+            repaired = data_health.repair_missing(host._plugin_data_dir())
+            if repaired:
+                host.logger.info(f"[数据][迁移] 自动补建安全默认文件: {repaired}")
+        except Exception as e:  # noqa: BLE001  # silent-cleanup（补建失败不阻塞启动）
+            host.logger.warning(f"[数据][迁移] 自动补建失败: {e}")
         host._migrate_template_defaults()
         try:
             host.mod.verdict_max_records = int(

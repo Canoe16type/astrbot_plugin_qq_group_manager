@@ -1738,6 +1738,13 @@ data/plugin_data/astrbot_plugin_qq_group_manager/backups/
 
 配置分组与插件设置页一一对应，多数保存后即时生效。
 
+### 升级兼容
+
+- 旧版本没有 `member_group_prefs.json` 等新状态文件时，启动会自动补建安全默认文件
+- 旧禁言记录缺少 `verdict_id/source` 时补为 `0/legacy`，不会凭空解除旧禁言
+- 旧备份缺少 `lexicons/` 仍可恢复核心文件
+- 缓存 key 变化后旧缓存自然失配，不会误用
+
 ### 日志治理
 
 - 文件按天切换：`<插件id>_YYYYMMDD.log`

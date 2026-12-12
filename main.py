@@ -513,6 +513,10 @@ class QQGroupManager(Star):
     def _load_mute_history(self) -> None:
         try:
             self._mute_history, self._history_seq = history_store.load_grouped(self._history_file())
+            for records in self._mute_history.values():
+                for rec in records:
+                    rec.setdefault("verdict_id", 0)
+                    rec.setdefault("source", "legacy")
             total = sum(len(v) for v in self._mute_history.values())
             self.logger.info(f"加载禁言历史: {total} 条（{len(self._mute_history)} 个群）")
         except Exception as e:
