@@ -304,7 +304,6 @@ document.addEventListener('keydown',e=>{
         '<div class="empty"><span>没有记录。档案是随群消息自动攒的：机器人没收到过这个群的消息，这里就是空的。</span></div>';
       return;
     }
-    const start = (Number(res.page || page) - 1) * Number(res.size || 30);
     const rows = items.map((it, i) => {
       const name = (it.nickname || "").trim();
       const named = !!name;
@@ -315,7 +314,7 @@ document.addEventListener('keydown',e=>{
       const joins = Number(it.join_count || 1);
       const joinTag = joins > 1 ? ` <span class="hint">第 ${joins} 次进群</span>` : "";
       return `<tr>
-        <td>${start + i + 1}</td>
+        <td>${qgmPageNumber(res.page || page, res.size || 30, i)}</td>
         <td>
           <div style="font-weight:600">${named ? esc(name) : '<span style="color:var(--dim)">未命名</span>'}
             ${src ? `<span class="hint" style="margin-left:6px">${src}</span>` : ""}</div>

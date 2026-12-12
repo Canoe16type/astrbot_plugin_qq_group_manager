@@ -23,6 +23,9 @@ jobs:
       - name: 检查 views/pages 同源
         run: python tools/sync_views.py --check
 
+      - name: 前端纯函数测试
+        run: node --test tests/js
+
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
