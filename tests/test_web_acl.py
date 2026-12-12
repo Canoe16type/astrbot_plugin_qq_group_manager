@@ -82,5 +82,18 @@ class WebGroupAclTest(unittest.TestCase):
             r = asyncio.run(audit_web.web_mod_feedback(_Host()))
         self.assertEqual(r["status"], 403)
 
+
+    def test_verdict_export_rejects_foreign_group(self):
+        with patch.object(audit_web, "request", _request({"group": "bad-group"})), \
+             patch.object(audit_web, "json_response", _response()):
+            r = asyncio.run(audit_web.web_mod_verdicts_export(_Host()))
+        self.assertEqual(r["status"], 403)
+
+    def test_verdict_clear_rejects_foreign_group(self):
+        with patch.object(audit_web, "request", _request(payload={"group": "bad-group"})), \
+             patch.object(audit_web, "json_response", _response()):
+            r = asyncio.run(audit_web.web_mod_verdicts_clear(_Host()))
+        self.assertEqual(r["status"], 403)
+
 if __name__ == "__main__":
     unittest.main()
