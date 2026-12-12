@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from astrbot.api.message_components import File, Plain, Record, Reply, Video
+from astrbot.api.message_components import File, Image, Plain, Record, Reply, Video
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent))
@@ -154,6 +154,13 @@ class ImageOnlyQuoteTest(unittest.TestCase):
         rep = p._mod_resolve_reported(ev)
         self.assertFalse(rep["resolved"])
         self.assertEqual(rep.get("unsupported"), "image_unresolved")
+
+    def test_image_component_local_file_does_not_log_rejection(self):
+        p = _plugin()
+        ev = _Event(message=[Image(url="https://img/x.png", file="/tmp/local.png")])
+        urls = p._extract_images(ev)
+        self.assertEqual(urls, ["https://img/x.png"])
+        self.assertNotIn("拒绝", p.logger.text("info"))
 
     def test_quote_attachments_are_normalized(self):
         """引用事件自带 attachments 时也要认，且补齐 https:// 前缀。"""

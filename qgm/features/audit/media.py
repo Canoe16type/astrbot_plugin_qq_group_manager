@@ -58,7 +58,15 @@ def _extract_images(host, event):
         rejected: list[str] = []
 
         def add(u: str) -> None:
-            raw_u = str(u or "")
+            raw_u = str(u or "").strip()
+            # Image 组件可能同时带 url 和本地 file/path；只处理网络 URL，
+            # 不要把 /tmp/... 强行补成 https 后误报“拒绝”。
+            if raw_u.startswith(("http://", "https://", "//")):
+                pass
+            elif raw_u and not raw_u.startswith(("/", "file:", "data:", "base64:")) and "." in raw_u.split("/", 1)[0]:
+                pass
+            else:
+                return
             u = _norm_media_url(raw_u)
             if not u.startswith("http"):
                 return
