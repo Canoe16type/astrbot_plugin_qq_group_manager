@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from astrbot.api.message_components import File, Record, Reply, Video
+from astrbot.api.message_components import File, Plain, Record, Reply, Video
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent.parent))
@@ -181,6 +181,16 @@ class ReportInputBranchTest(unittest.TestCase):
         rep = p._mod_resolve_reported(_Event(raw=_Raw(elements=[], message_type=0)))
         self.assertFalse(rep["quoted"])
         self.assertNotIn(rep.get("unsupported"), ("voice", "record", "video", "file", "node"))
+
+    def test_member_role_is_propagated_from_quote_cache(self):
+        p = _plugin()
+        p._recent_group_msgs = {"g1": [{
+            "id": "m1", "text": "hello", "sender": "u1",
+            "member_role": "admin", "ts": time.time(),
+        }]}
+        reply = Reply(id="q1", chain=[Plain("hello")], sender_id="u1", message_str="hello")
+        rep = p._mod_resolve_reported(_Event(message=[reply]))
+        self.assertEqual(rep.get("member_role"), "admin")
 
     def test_record_quote_is_unsupported(self):
         p = _plugin()
