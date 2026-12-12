@@ -13,6 +13,9 @@ from ...kernel.text import _looks_like_image_url, _norm_media_url
 def is_safe_media_url(url: str) -> bool:
     """只接受公网 http(s) URL，挡住 localhost/内网/链路本地/保留地址。"""
     try:
+        raw = urlparse(str(url).strip())
+        if raw.scheme and raw.scheme.lower() not in ("http", "https"):
+            return False
         p = urlparse(_norm_media_url(url))
         if p.scheme not in ("http", "https") or not p.hostname:
             return False
