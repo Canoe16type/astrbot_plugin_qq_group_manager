@@ -18,7 +18,7 @@ def read_plugin_version() -> str:
         for line in path.read_text(encoding="utf-8").splitlines():
             if line.startswith("version:"):
                 return line.split(":", 1)[1].strip().strip('"\'')
-    except Exception:  # noqa: silent-cleanup（读不到 metadata 时由 AstrBot 版本缺省处理）
+    except Exception:  # noqa: BLE001  # silent-cleanup（读不到 metadata 时由 AstrBot 版本缺省处理）
         pass
     return ""
 
@@ -43,7 +43,7 @@ def ensure(data_dir: str | Path, plugin_version: str = "", logger=None) -> dict:
         try:
             from . import data_health
             data_health.backup(root, kind="auto", reason=f"upgrade-{old_version}-to-{new_version}", logger=logger)
-        except Exception:  # noqa: silent-cleanup（升级备份失败不阻断启动）
+        except Exception:  # noqa: BLE001  # silent-cleanup（升级备份失败不阻断启动）
             pass
     if not data:
         data = {"schema": SCHEMA_VERSION, "created_at": now}

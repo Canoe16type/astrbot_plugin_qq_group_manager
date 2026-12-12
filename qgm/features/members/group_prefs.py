@@ -15,7 +15,7 @@ def _load(host) -> dict:
     try:
         data = json.loads(_path(host).read_text(encoding="utf-8"))
         return data if isinstance(data, dict) else {}
-    except Exception:  # noqa: silent-cleanup（文件缺失/损坏按默认值）
+    except Exception:  # noqa: BLE001  # silent-cleanup（文件缺失/损坏按默认值）
         return {}
 
 

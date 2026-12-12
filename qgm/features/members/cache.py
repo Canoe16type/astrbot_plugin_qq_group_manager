@@ -21,7 +21,7 @@ def _in_scope(host, group: str, platform_id: str = "") -> bool:
         return True
     try:
         return bool(scope(group, platform_id))
-    except Exception:  # noqa: silent-cleanup（配置未初始化时按兼容放行）
+    except Exception:  # noqa: BLE001  # silent-cleanup（配置未初始化时按兼容放行）
         return True
 
 
@@ -132,7 +132,7 @@ def _record_recent_msg(host, event):
                 if mt is not None and int(mt) == 103:
                     return  # 引用消息自身不入缓存
             except (TypeError, ValueError):
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
             text = host._extract_text(event)[:500]   # 落盘缓存只留前 500 字
             images = host._extract_images(event)
@@ -155,7 +155,7 @@ def _record_recent_msg(host, event):
             lst[:] = [r for r in lst if now - r["ts"] <= 600][-200:]
             host._save_recent_msgs()
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
 def _lookup_recent_msg(host, group_openid, message_id):
@@ -165,7 +165,7 @@ def _lookup_recent_msg(host, group_openid, message_id):
                 if str(r.get("id") or "") == str(message_id or ""):
                     return r
         except Exception:
-            # noqa: silent-cleanup —— 缓存查询失败按未命中处理
+            # noqa: BLE001  # silent-cleanup —— 缓存查询失败按未命中处理
             pass
         return {}
 

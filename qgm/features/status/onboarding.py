@@ -24,7 +24,7 @@ async def checks(host) -> list[dict]:
     astrbot_admins = []
     try:
         astrbot_admins = (host.context.get_config() or {}).get("admins_id") or []
-    except Exception:  # noqa: silent-cleanup（读取 AstrBot 管理员失败时仍允许 QQ 群角色）
+    except Exception:  # noqa: BLE001  # silent-cleanup（读取 AstrBot 管理员失败时仍允许 QQ 群角色）
         pass
     admin_ok = bool(extra_admins or astrbot_admins)
     if admin_ok:

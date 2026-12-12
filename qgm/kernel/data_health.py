@@ -136,7 +136,7 @@ def backup_info(data_dir: str | Path, backup_dir: str | Path | None = None, incl
                 row["filename"] = filename
                 row["data"] = base64.b64encode(raw).decode("ascii")
                 used_data += len(raw)
-            except Exception:  # noqa: silent-cleanup（备份导出失败不影响列表展示）
+            except Exception:  # noqa: BLE001  # silent-cleanup（备份导出失败不影响列表展示）
                 pass
         rows.append(row)
     return rows
@@ -181,7 +181,7 @@ def _backup_locked(data_dir: str | Path, backup_dir: str | Path | None = None, k
         k = "unknown"
         try:
             k = str(json.loads((p / MANIFEST).read_text(encoding="utf-8")).get("kind") or "unknown")
-        except Exception:  # noqa: silent-cleanup（旧备份没有 manifest）
+        except Exception:  # noqa: BLE001  # silent-cleanup（旧备份没有 manifest）
             pass
         buckets.setdefault(k, []).append(p)
     for k, items in buckets.items():

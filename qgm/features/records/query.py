@@ -272,7 +272,7 @@ def invalidate(host) -> None:
     try:
         host._records_cache = {}
     except Exception:
-        # noqa: silent-cleanup —— 缓存失效失败不影响主查询
+        # noqa: BLE001  # silent-cleanup —— 缓存失效失败不影响主查询
         pass
 
 

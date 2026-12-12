@@ -43,7 +43,7 @@ class StaticHygieneTest(unittest.TestCase):
                 if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
                     ln = node.body[0].lineno
                     prev = lines[ln - 2] if 0 <= ln - 2 < len(lines) else ""
-                    if "noqa: silent-cleanup" not in prev:
+                    if "silent-cleanup" not in prev:
                         bad.append(f"{path}:{node.lineno}")
         self.assertEqual(bad, [], "未标注的静默 except：" + ", ".join(bad))
 

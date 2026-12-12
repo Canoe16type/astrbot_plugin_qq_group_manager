@@ -357,7 +357,7 @@ class QQGroupManager(Star):
                     f"plugin_set 里残留旧插件名 {LEGACY_PLUGIN_NAME}（该目录已不存在），可在面板手动删除。"
                 )
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     def __init__(self, context, config=None) -> None:
@@ -887,7 +887,7 @@ class QQGroupManager(Star):
         base_version = self.mod.rules_version(group)
         try:
             base_version += ":" + self.lexicons.cache_signature()
-        except Exception:  # noqa: silent-cleanup（词库不可用时退回规则版本）
+        except Exception:  # noqa: BLE001  # silent-cleanup（词库不可用时退回规则版本）
             pass
         return base_version
 
@@ -904,7 +904,7 @@ class QQGroupManager(Star):
         self._known_groups = {}
         try:
             self._load_known_groups()
-        except Exception:  # noqa: silent-cleanup（旧版本可能没有该方法）
+        except Exception:  # noqa: BLE001  # silent-cleanup（旧版本可能没有该方法）
             pass
 
     def _load_recent_msgs(self):
@@ -961,7 +961,7 @@ class QQGroupManager(Star):
             try:
                 event.stop_event()
             except Exception:  # noqa: BLE001 - 老版本没有 stop_event 也无妨
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
             return True
         except Exception as e:  # noqa: BLE001
@@ -1329,7 +1329,7 @@ class QQGroupManager(Star):
             try:
                 await task
             except (asyncio.CancelledError, Exception):
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
 
         # 定时汇报任务同理：不取消的话重载后会和新实例一起发，一天变两条
@@ -1340,7 +1340,7 @@ class QQGroupManager(Star):
             try:
                 await rtask
             except (asyncio.CancelledError, Exception):
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
 
         # 入群申请的「合并推送」任务也要收掉：它 sleep(2s) 后才真正发消息，
@@ -1371,7 +1371,7 @@ class QQGroupManager(Star):
         try:
             self.log_buffer.close()
         except Exception:
-            # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
             pass
 
     def _ensure_poll_task(self) -> None:
@@ -1885,7 +1885,7 @@ class QQGroupManager(Star):
             if group:
                 LOG_CONTEXT.set(self._ctx("", str(group)))
         except Exception:
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
 
     @staticmethod
@@ -2251,7 +2251,7 @@ class QQGroupManager(Star):
             try:
                 coro.close()
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
             return False, "动作队列繁忙（并发上限 2），本次未执行"
         try:
@@ -2546,10 +2546,10 @@ class QQGroupManager(Star):
                 if not QQGroupManager._ip_is_public(ipaddress.ip_address(addr)):
                     return "该域名解析到本机 / 内网地址，已拒绝"
         except (socket.gaierror, ValueError):
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
         except Exception:                                          # noqa: BLE001
-            # noqa: silent-cleanup —— 降级兜底，不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
             pass
         return ""
 

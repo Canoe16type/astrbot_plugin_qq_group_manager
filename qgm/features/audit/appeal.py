@@ -44,7 +44,7 @@ async def _send_passive(host, event, text: str, msg_id: str = "") -> None:
         )
         if api is not None:
             await api.send_group_message(str(event.get_group_id() or ""), text, msg_id=msg_id)
-    except Exception as e:  # noqa: silent-cleanup（被动回执失败不影响结果）
+    except Exception as e:  # noqa: BLE001  # silent-cleanup（被动回执失败不影响结果）
         host.logger.debug(f"[申诉] 被动回执失败: {e}")
 
 
@@ -133,7 +133,7 @@ async def send_button(host, rec: dict, event=None) -> None:
         await api.send_group_message(
             str(rec.get("group") or ""), text, msg_id=mid, markdown=True, keyboard=kb
         )
-    except Exception as e:  # noqa: silent-cleanup（被动按钮失败不影响处罚）
+    except Exception as e:  # noqa: BLE001  # silent-cleanup（被动按钮失败不影响处罚）
         host.logger.warning(f"[申诉] 申诉按钮发送失败: {e}")
 
 

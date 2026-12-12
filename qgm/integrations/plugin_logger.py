@@ -49,7 +49,7 @@ class _QGMHandler(Handler):
         try:
             self.owner._write(record.levelno, record.getMessage())
         except Exception:
-            # noqa: silent-cleanup —— 日志缓冲自身异常不能影响主流程
+            # noqa: BLE001  # silent-cleanup —— 日志缓冲自身异常不能影响主流程
             pass
 
 
@@ -152,7 +152,7 @@ class LogBuffer:
             try:
                 os.chmod(base, 0o700)   # 日志里有 openid / 群名，目录不给其他用户进
             except OSError:
-                # noqa: silent-cleanup —— 解析/读取兜底，失败即跳过
+                # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
                 pass
             return base
         except Exception:
@@ -206,7 +206,7 @@ class LogBuffer:
                     os.remove(p)
                     removed += 1
                 except Exception:
-                    # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                    # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                     pass
         return removed
 
@@ -274,7 +274,7 @@ class LogBuffer:
                 if self._pending:
                     self.flush()
             except Exception:
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
 
     def flush(self) -> None:
@@ -297,11 +297,11 @@ class LogBuffer:
                 try:
                     os.chmod(path, 0o600)
                 except OSError:
-                    # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                    # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                     pass
                 self._perm_fixed = True
         except Exception:
-            # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+            # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
             pass
 
     def close(self) -> None:
@@ -313,7 +313,7 @@ class LogBuffer:
                 if _ACTIVE_HANDLER is self._handler:
                     _ACTIVE_HANDLER = None
         except Exception:
-            # noqa: silent-cleanup —— 关闭阶段失败不影响退出
+            # noqa: BLE001  # silent-cleanup —— 关闭阶段失败不影响退出
             pass
         """插件禁用/重载时调用：停掉后台线程并补最后一次落盘。"""
         self._closed = True
@@ -499,7 +499,7 @@ class LogBuffer:
                 os.remove(p)
                 removed += 1
             except Exception:
-                # noqa: silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
                 pass
         return removed
 
@@ -528,7 +528,7 @@ class LogBuffer:
             try:
                 size += os.path.getsize(p)
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
         return {
             "dir": self.log_dir or "",

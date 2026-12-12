@@ -56,7 +56,7 @@ def patch_botpy_quote_fields(logger) -> None:
                         for _k in list(_extra_by_id)[: len(_extra_by_id) - _MAX_EXTRA]:
                             del _extra_by_id[_k]
             except Exception:
-                # noqa: silent-cleanup —— 降级兜底，不影响主流程
+                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
                 pass
 
         base.__init__ = _patched_init

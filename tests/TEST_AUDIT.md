@@ -54,13 +54,17 @@ Node 测试：2 例
 - `test_no_legacy_alias.py`
 - `test_config_single_source.py`
 
-### 删除候选：重复或低价值
+### 删除候选：本轮核对结果
 
-经人工确认后再删：
+经逐文件比对，**暂无可安全删除项**：
 
-- 与 `test_panel_html_structure.py` 重复的纯 HTML 断言
-- 与 `test_panel_bundle.py` 重复的源码行数断言
-- 已被行为测试覆盖的命令别名/格式源码断言
+- `test_panel_bundle.py`：脚本顺序/动态代码执行/分片体积，仍唯一
+- `test_panel_html_structure.py`：HTML 结构/列数/事件传播，仍唯一
+- `test_no_legacy_alias.py`：旧别名回退，仍唯一
+- `test_config_single_source.py`：默认项与面板字段一致性，仍唯一
+- `test_log_coverage.py` / `test_log_context_lint.py`：日志绑定覆盖，仍唯一
+
+结论：不为了减少数量而删测试；后续只做“源码断言 → 行为断言”的替换。
 
 ### 待补：P0 行为
 
