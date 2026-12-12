@@ -70,6 +70,7 @@ CLEANUP_INTERVAL = 3600         # 运行中清理检查间隔（秒）
 DEFAULT_MAX_ENTRIES = 300       # 内存实时缓冲默认条数（历史查询走磁盘，不需要大）
 READ_CHUNK = 64 * 1024          # 倒序读日志文件的块大小（64 KB）
 MAX_SCAN_BYTES = 8 * 1024 * 1024  # 单次检索最多回扫的字节数，防止超大文件拖住
+MAX_LOG_BYTES = 50 * 1024 * 1024
 MAX_MSG_CHARS = 8000            # 单条日志最大字符数（超长 traceback 截断，别撑内存）
 FLUSH_INTERVAL = 2.0            # 磁盘写入合并间隔（秒）
 FLUSH_BATCH = 200               # 攒够这么多条立即落盘
@@ -113,6 +114,7 @@ class LogBuffer:
         self.keep_days = max(0, int(keep_days or 0))
         self._last_cleanup = 0.0
         self._perm_fixed = False
+        self._size_warned: str | None = None
         self.log_dir = self._resolve_dir(log_dir)
         if self.to_file and self.log_dir:
             self.file_path = os.path.join(self.log_dir, self._today_name())
@@ -121,6 +123,10 @@ class LogBuffer:
         self._flusher = threading.Thread(
             target=self._flush_loop, name="qgm-log-flush", daemon=True)
         self._flusher.start()
+
+    @property
+    def level_name(self) -> str:
+        return LEVEL_NAMES.get(self.level, "INFO")
 
     def _today_name(self, now: datetime | None = None) -> str:
         now = now or datetime.now()
@@ -292,6 +298,16 @@ class LogBuffer:
             self.cleanup_old_files()   # 内部有节流，每小时最多真扫一次目录
             with open(path, "a", encoding="utf-8") as f:
                 f.write(lines)
+            try:
+                if os.path.getsize(path) > MAX_LOG_BYTES and self._size_warned != path:
+                    self._size_warned = path
+                    self.warning(
+                        f"[日志][体积告警] file={os.path.basename(path)} "
+                        f"size={os.path.getsize(path)} threshold={MAX_LOG_BYTES}；"
+                        f"建议开启 concise 或调低日志级别"
+                    )
+            except OSError:  # noqa: BLE001  # silent-cleanup（日志体积检查失败不影响写入）
+                pass
             if not self._perm_fixed:
                 # 新建的日志文件收紧到 0600；每个文件只做一次
                 try:
