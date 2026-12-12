@@ -15,6 +15,8 @@ class GuideHtmlTest(unittest.TestCase):
         self.assertIn('class="flow"', html)
         self.assertIn('flow-arrow', html)
         self.assertIn('flow-branch', html)
+        self.assertIn('flow-branches', html)
+        self.assertIn('tone-', html)
         self.assertNotIn("▼", html)
         self.assertNotIn("│", html)
 
