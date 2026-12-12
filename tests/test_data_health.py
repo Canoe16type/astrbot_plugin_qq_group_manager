@@ -40,6 +40,27 @@ class DataHealthTest(unittest.TestCase):
             data_health.delete_backup(other, "qgm-backup-import-1")
             self.assertNotIn("qgm-backup-import-1", data_health.list_backups(other))
 
+    def test_restore_failure_rolls_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "known_groups.json").write_text('{"v":"old"}', encoding="utf-8")
+            backup_dir = Path(data_health.backup(root, keep=3))
+            name = backup_dir.name
+            backup_root = backup_dir
+            (root / "known_groups.json").write_text('{"v":"new"}', encoding="utf-8")
+            real_copy = data_health.shutil.copy2
+            def fail_restore(a, b, *args, **kwargs):
+                if str(a).startswith(str(backup_root)):
+                    raise OSError("simulated restore failure")
+                return real_copy(a, b, *args, **kwargs)
+            data_health.shutil.copy2 = fail_restore
+            try:
+                with self.assertRaises(OSError):
+                    data_health.restore_backup(root, name)
+            finally:
+                data_health.shutil.copy2 = real_copy
+            self.assertEqual((root / "known_groups.json").read_text(encoding="utf-8"), '{"v":"new"}')
+
     def test_backup_logs_reason_and_name(self):
         class L:
             def __init__(self): self.lines=[]
