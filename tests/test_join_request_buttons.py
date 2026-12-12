@@ -462,21 +462,23 @@ class WelcomeAfterApproveTest(unittest.IsolatedAsyncioTestCase):
         event = _Event(_Comp(data, "INT_W"), sender=ADMIN)
         return await p._handle_button_interaction(event)
 
-    async def test_welcome_folded_into_passive_receipt_when_proactive_fails(self):
-        """主动消息推不上去时，欢迎语必须并进 passive 回执，不能静默丢掉。"""
+    async def test_welcome_retry_when_proactive_fails(self):
+        """主动欢迎失败时要明确补发一次，不能拼进 no-op 文本后丢掉。"""
         api = _Api()
         p = make_plugin(api=api, pending=[_req()], config={"basic": {"enable_welcome": True},
                               "templates": {"msg_welcome_after_approve": "🎉 欢迎 {username} 加入本群！"}})
+        attempts = []
 
         async def _proactive_fail(group_openid, text, platform_id, at_openid="", keyboard=None):
+            attempts.append(str(text))
             return False
 
         p._send_group_proactive = _proactive_fail
         self.assertTrue(await self._click_approve(p, api))
         self.assertEqual(api.calls[0]["op"], "approve")
-        self.assertEqual(p.sent, [])
+        self.assertTrue(any("欢迎" in x for x in attempts), "失败后必须尝试补发欢迎语")
         self.assertEqual(p.replies, [])
-        self.assertIn(f"{GROUP}:{MEMBER}", p._join_welcomed, "合并发送后同样要记入欢迎去重表")
+        self.assertIn(f"{GROUP}:{MEMBER}", p._join_welcomed, "补发后同样要记入欢迎去重表")
 
     async def test_welcome_uses_proactive_when_available(self):
         api = _Api()
