@@ -99,6 +99,30 @@ def inspect(data_dir: str | Path) -> dict:
     }
 
 
+REPAIR_DEFAULTS = {
+    "member_group_prefs.json": {},
+    "appeals.json": {"items": []},
+    "onboarding_state.json": {"dismissed": False},
+}
+
+
+def repair_missing(data_dir: str | Path) -> list[str]:
+    """只修复可安全默认可建的状态文件，不重建业务数据。"""
+    root = Path(data_dir)
+    repaired = []
+    with DATA_LOCK:
+        for name, default in REPAIR_DEFAULTS.items():
+            p = root / name
+            if p.exists():
+                continue
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(default, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(p)
+            repaired.append(name)
+    return repaired
+
+
 def list_backups(data_dir: str | Path, backup_dir: str | Path | None = None) -> list[str]:
     out = _backup_root(data_dir, backup_dir)
     if not out.exists():

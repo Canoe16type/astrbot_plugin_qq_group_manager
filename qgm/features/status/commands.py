@@ -24,6 +24,8 @@ async def _cmd_status(host, event, parts=None):
             await host._cmd_presence(event, ["/状态"] + args)
         elif sub in ("自检", "诊断", "selfcheck", "diag"):
             await host._cmd_selfcheck(event)
+        elif sub in ("修复", "repair"):
+            await _cmd_repair(host, event)
         elif sub in ("群名", "名称", "name", "刷新群名"):
             await host._cmd_group_name(event)
         else:
@@ -78,12 +80,22 @@ async def _cmd_selfcheck(host, event, parts=None):
             f"并发闸门：排队 {host._mod_llm_pending.get(g, 0)}/{queue or '不限'}"
             f"｜单次超时 {timeout or '不限'}s",
             last_line,
-            f"数据文件：{len(info['missing'])} 缺失｜{len(info['errors'])} 异常｜{round(info['total_bytes']/1024)} KB"
+            (f"数据文件：{len(info['missing'])} 缺失｜{len(info['errors'])} 异常｜{round(info['total_bytes']/1024)} KB"
+             + (f"｜缺失：{', '.join(info['missing'])}（可试 /群管 状态 修复）" if info['missing'] else ""))
             if (info := data_health.inspect(host._plugin_data_dir())) else "数据文件：检查失败",
             f"运行环境：Python {platform.python_version()}｜插件 {PLUGIN_VERSION}",
             "提示：不做主动探活（会真花钱）；想看调用细节，把日志级别调到 DEBUG 看 [模型] 行。",
         ]
         await host._reply(event, "\n".join(lines))
+
+async def _cmd_repair(host, event):
+    """只修可安全默认创建的状态文件。"""
+    repaired = data_health.repair_missing(host._plugin_data_dir())
+    if repaired:
+        host.logger.info(f"[数据][修复] files={repaired}")
+        await host._reply(event, "已修复缺失文件：\n" + "\n".join(f"· {x}" for x in repaired))
+    else:
+        await host._reply(event, "没有可自动修复的缺失文件；业务数据不会自动重建。")
 
 async def _cmd_report(host, event, parts=None):
         """被动版日报：/群管 汇报 —— 立刻回一条，不等定时任务。
