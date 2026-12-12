@@ -1,9 +1,20 @@
 import unittest
 
-from qgm.features.status.guide import _split_row, render_guide
+from qgm.features.status.guide import _render_markdown, _split_row, render_guide
 
 
 class GuideHtmlTest(unittest.TestCase):
+    def test_github_alerts_render_as_cards(self):
+        html, _ = _render_markdown("> [!TIP]\n> 第一行\n> 第二行")
+        self.assertIn("alert-tip", html)
+        self.assertIn("第一行", html)
+        self.assertNotIn("[!TIP]", html)
+
+    def test_mindmap_fence_renders_as_tree(self):
+        html, _ = _render_markdown("```mindmap\nQQ群管\n├─ 入门\n```")
+        self.assertIn('class="mindmap"', html)
+        self.assertIn("QQ群管", html)
+
     def test_render_guide_is_self_contained(self):
         html = render_guide()
         self.assertIn("<aside class=\"toc\">", html)

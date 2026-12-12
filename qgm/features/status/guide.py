@@ -27,6 +27,11 @@ _CSS = """
 .doc h4,.doc h5,.doc h6{font-size:13px;margin:15px 0 6px;color:var(--ink)}
 .doc p{margin:10px 0}.doc ul,.doc ol{margin:10px 0 10px 23px;padding:0}.doc li{margin:4px 0}
 .doc blockquote{margin:14px 0;padding:10px 14px;border-left:3px solid var(--acc);background:var(--soft);color:var(--dim);border-radius:0 7px 7px 0}
+.doc .alert{margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:8px;background:var(--soft)}
+.doc .alert-title{font-weight:700;color:var(--acc);margin-bottom:5px}.doc .alert-warning,.doc .alert-caution{border-left-color:#e0a33a}.doc .alert-warning .alert-title,.doc .alert-caution .alert-title{color:#e0a33a}.doc .alert-body{font-size:12.5px;line-height:1.75;color:var(--ink2)}
+.doc .mindmap{margin:16px 0;padding:16px 18px;border:1px solid var(--line);border-radius:10px;background:linear-gradient(160deg,var(--soft2),var(--soft));overflow:auto}
+.doc .mindmap pre{margin:0;padding:0;border:0;background:transparent;color:var(--ink2);font-size:12.5px;line-height:1.85}
+.doc .mindmap pre code{font-size:12.5px;line-height:1.85}
 .doc code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .doc pre{margin:12px 0;padding:12px 14px;background:var(--pre);border:1px solid var(--line);border-radius:8px;overflow:auto}
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
@@ -134,7 +139,12 @@ def _render_markdown(text: str) -> tuple[str, str]:
                 buf.append(lines[i])
                 i += 1
             i += 1
-            out.append(f"<pre><code>{html.escape(chr(10).join(buf))}</code></pre>")
+            lang = m.group(1).strip().lower()
+            body = html.escape("\n".join(buf))
+            if lang in ("mindmap", "mind-map"):
+                out.append(f'<div class="mindmap"><pre>{body}</pre></div>')
+            else:
+                out.append(f"<pre><code>{body}</code></pre>")
             continue
         # 标题
         m = _HEADING_RE.match(line)
@@ -178,7 +188,21 @@ def _render_markdown(text: str) -> tuple[str, str]:
             while i < len(lines) and lines[i].lstrip().startswith(">"):
                 buf.append(lines[i].lstrip()[1:].strip())
                 i += 1
-            out.append(f"<blockquote>{_inline(' '.join(buf))}</blockquote>")
+            alert = None
+            if buf and buf[0].startswith("[!"):
+                mm = re.match(r"^\[!(TIP|NOTE|WARNING|CAUTION|IMPORTANT)\]\s*(.*)$", buf[0])
+                if mm:
+                    alert = mm.group(1).lower()
+                    buf[0] = mm.group(2)
+                    if not buf[0]:
+                        buf = buf[1:]
+            if alert:
+                labels = {"tip": "提示", "note": "说明", "warning": "警告",
+                          "caution": "注意", "important": "重要"}
+                out.append(f'<div class="alert alert-{alert}"><div class="alert-title">{labels[alert]}</div>'
+                           f'<div class="alert-body">{"<br>".join(_inline(x) for x in buf)}</div></div>')
+            else:
+                out.append(f"<blockquote>{_inline(' '.join(buf))}</blockquote>")
             continue
         # 无序列表
         if _UL_RE.match(line):
