@@ -85,8 +85,10 @@ async def _cmd_selfcheck(host, event, parts=None):
              + ("\n问题明细：" + "；".join(
                  [f"缺失 {x}" for x in info['missing']]
                  + [f"异常 {f['name']}：{f['error']}" for f in info['files'] if f.get('error')]
-             ) if (info['missing'] or info['errors']) else ""))
-            if (info := data_health.inspect(host._plugin_data_dir())) else "数据文件：检查失败",
+             ) if (info['missing'] or info['errors']) else "")
+             + (f"\n日志：{info['log']['files']} 个文件｜{round(info['log']['bytes']/1024)} KB｜"
+                f"{'可写' if info['log']['writable'] else '不可写'}" if info['log'].get('files') or info['log'].get('writable') is not None else ""))
+            if (info := data_health.inspect(host._plugin_data_dir(), log_dir=getattr(getattr(host, "log_buffer", None), "log_dir", None))) else "数据文件：检查失败",
             f"运行环境：Python {platform.python_version()}｜插件 {PLUGIN_VERSION}",
             "提示：不做主动探活（会真花钱）；想看调用细节，把日志级别调到 DEBUG 看 [模型] 行。",
         ]

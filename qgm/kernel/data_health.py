@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import os
 import shutil
 import time
 import zipfile
@@ -76,26 +77,54 @@ def _backup_root(data_dir: str | Path, backup_dir: str | Path | None = None) -> 
     return (Path(backup_dir) if backup_dir else Path(data_dir) / "backups").resolve()
 
 
-def inspect(data_dir: str | Path) -> dict:
+def inspect(data_dir: str | Path, log_dir: str | Path | None = None) -> dict:
     root = Path(data_dir)
     files = []
-    for name in FILES:
+    for name in list(FILES) + _extra_files(root):
         p = root / name
-        item = {"name": name, "exists": p.exists(), "bytes": 0, "error": ""}
+        item = {"name": name, "exists": p.exists(), "bytes": 0, "error": "", "jsonl_lines": 0}
         try:
             if p.exists():
                 item["bytes"] = p.stat().st_size
-                if name.endswith(".json") and item["bytes"] <= 2_000_000:
-                    json.loads(p.read_text(encoding="utf-8"))
+                if name.endswith(".jsonl"):
+                    bad = 0
+                    for line_no, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+                        if not line.strip():
+                            continue
+                        item["jsonl_lines"] += 1
+                        try:
+                            json.loads(line)
+                        except Exception as e:
+                            bad += 1
+                            if not item["error"]:
+                                item["error"] = f"JSONL 第 {line_no} 行: {str(e)[:160]}"
+                    if bad:
+                        item["error"] = f"{bad} 行解析失败；{item['error']}"
+                elif name.endswith(".json") and item["bytes"] <= 2_000_000:
+                    parsed = json.loads(p.read_text(encoding="utf-8"))
+                    if not isinstance(parsed, (dict, list)):
+                        item["error"] = "JSON 根节点不是 object/array"
         except Exception as e:
             item["error"] = str(e)[:200]
         files.append(item)
+    log_info = {"files": 0, "bytes": 0, "writable": None, "error": ""}
+    if log_dir:
+        ld = Path(log_dir)
+        try:
+            log_info["writable"] = bool(ld.exists() and os.access(ld, os.W_OK))
+            if ld.is_dir():
+                logs = list(ld.glob("*.log"))
+                log_info["files"] = len(logs)
+                log_info["bytes"] = sum(x.stat().st_size for x in logs)
+        except Exception as e:
+            log_info["error"] = str(e)[:200]
     return {
         "data_dir": str(root),
         "total_bytes": sum(x["bytes"] for x in files),
         "missing": [x["name"] for x in files if not x["exists"]],
         "errors": [x["name"] for x in files if x["error"]],
         "files": files,
+        "log": log_info,
     }
 
 

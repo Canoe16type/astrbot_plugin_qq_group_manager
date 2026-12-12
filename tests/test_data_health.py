@@ -83,6 +83,18 @@ class DataHealthTest(unittest.TestCase):
                 data_health.shutil.copy2 = real_copy
             self.assertEqual((root / "known_groups.json").read_text(encoding="utf-8"), '{"v":"new"}')
 
+    def test_inspect_detects_jsonl_and_custom_lexicon_errors(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "mod_verdicts.jsonl").write_text('{"id":1}\nnot-json\n', encoding="utf-8")
+            (root / "lexicons").mkdir()
+            (root / "lexicons" / "bad.json").write_text("{oops", encoding="utf-8")
+            info = data_health.inspect(root)
+            self.assertIn("mod_verdicts.jsonl", info["errors"])
+            self.assertIn("lexicons/bad.json", info["errors"])
+            verdict = next(f for f in info["files"] if f["name"] == "mod_verdicts.jsonl")
+            self.assertIn("1 行解析失败", verdict["error"])
+
     def test_restore_old_backup_without_lexicons(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
