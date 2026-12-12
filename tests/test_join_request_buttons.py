@@ -488,6 +488,15 @@ class WelcomeAfterApproveTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("欢迎" in x["text"] for x in p.sent))
         self.assertFalse(any("已通过" in x["text"] for x in p.sent))
 
+    async def test_refresh_caps_pending_window(self):
+        from plugins.astrbot_plugin_qq_group_manager.qgm.features.approval import service as approval_service
+        api = _Api(pending=[_req(member=f"m{i}", jrid=f"JR_{i}") for i in range(60)])
+        p = make_plugin(api=api, pending=[])
+        p._pending = {"g1": []}
+        p._join_error_code = {}
+        await approval_service._refresh_requests(p, "g1", "qq_official_1")
+        self.assertEqual(len(p._pending["g1"]), 50)
+
     async def test_refresh_keeps_event_pending_when_api_list_lags(self):
         from plugins.astrbot_plugin_qq_group_manager.qgm.features.approval import service as approval_service
         api = _Api(pending=[])
