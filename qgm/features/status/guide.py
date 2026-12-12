@@ -36,6 +36,10 @@ _CSS = """
 .doc .mindmap-tree li:before{content:"";position:absolute;left:0;top:19px;width:12px;border-top:1px dashed var(--line)}
 .doc .mindmap-node{display:inline-block;padding:4px 8px;border:1px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink2);font-size:12px;line-height:1.5}
 .doc .mindmap-tree ul{padding-left:18px}
+.doc .flow{display:flex;flex-direction:column;gap:6px;margin:14px 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--soft2)}
+.doc .flow-node{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);font-size:12.5px;line-height:1.55;text-align:center}
+.doc .flow-arrow{text-align:center;color:var(--acc);font-size:15px;line-height:1.2}
+.doc .flow-branch{padding:6px 10px;border-left:2px solid var(--acc);background:transparent;color:var(--ink2);font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .doc code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
 .doc pre{margin:12px 0;padding:12px 14px;background:var(--pre);border:1px solid var(--line);border-radius:8px;overflow:auto}
 .doc pre code{border:0;background:transparent;padding:0;font-size:12px;line-height:1.6}
@@ -123,6 +127,22 @@ def _split_row(line: str) -> list[str]:
     return cells
 
 
+def _render_flow(text: str) -> str:
+    """把 ASCII 流程图转成窄屏可读的节点/箭头/分支。"""
+    out = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line == "│":
+            continue
+        if line == "▼":
+            out.append('<div class="flow-arrow">↓</div>')
+            continue
+        line = re.sub(r"^[├└]─+\s*", "", line)
+        cls = "flow-branch" if "→" in line else "flow-node"
+        out.append(f'<div class="{cls}">{html.escape(line)}</div>')
+    return '<div class="flow">' + "".join(out) + '</div>'
+
+
 def _render_mindmap(text: str) -> str:
     """把 ├─/└─ 文本树转换成嵌套 HTML 导图，而不是显示 ASCII 字符。"""
     root = {"label": "", "children": []}
@@ -181,6 +201,8 @@ def _render_markdown(text: str) -> tuple[str, str]:
             body = html.escape("\n".join(buf))
             if lang in ("mindmap", "mind-map"):
                 out.append(_render_mindmap("\n".join(buf)))
+            elif lang == "flow":
+                out.append(_render_flow("\n".join(buf)))
             else:
                 out.append(f"<pre><code>{body}</code></pre>")
             continue

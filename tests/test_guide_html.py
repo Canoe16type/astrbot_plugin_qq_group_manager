@@ -10,6 +10,14 @@ class GuideHtmlTest(unittest.TestCase):
         self.assertIn("第一行", html)
         self.assertNotIn("[!TIP]", html)
 
+    def test_flow_fence_renders_as_responsive_nodes(self):
+        html, _ = _render_markdown("```flow\n开始\n│\n▼\n处理\n├── 通过 → 记录\n└── 拒绝 → 记录\n```")
+        self.assertIn('class="flow"', html)
+        self.assertIn('flow-arrow', html)
+        self.assertIn('flow-branch', html)
+        self.assertNotIn("▼", html)
+        self.assertNotIn("│", html)
+
     def test_mindmap_fence_renders_as_tree(self):
         html, _ = _render_markdown("```mindmap\nQQ群管\n├─ 入门\n```")
         self.assertIn('class="mindmap"', html)
