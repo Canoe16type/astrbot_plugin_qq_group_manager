@@ -8,7 +8,7 @@ body:
       value: |
         先看 README 的 [常见问题](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager#常见问题) 与 [CHANGELOG](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/CHANGELOG.md)。
 
-        **dev 候选 1.19.0 / 正式 1.18.0**：指令统一为 `/群管 <子指令>`（如 `/群管 禁言 名单`、`/群管 审批 通过 1`、`/群管 记录`）。
+        **当前版本 1.19.0**：指令统一为 `/群管 <子指令>`（如 `/群管 禁言 名单`、`/群管 审批 通过 1`、`/群管 记录`）。
         旧版命令别名已移除，请以 `/群管 帮助` 为准。
 
         ⚠️ 提交前删除日志中的 **AppID / AppSecret / openid / 群号 / 成员昵称**。
