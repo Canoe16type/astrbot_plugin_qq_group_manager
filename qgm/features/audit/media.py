@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import urllib.parse
 import json
 import time
 from urllib.parse import urlparse
@@ -42,10 +43,20 @@ def _extract_images(host, event):
            `_nearby_images()` 从相邻缓存补齐（这里只负责单条消息）。
         """
         urls: list[str] = []
+        rejected: list[str] = []
 
         def add(u: str) -> None:
-            u = _norm_media_url(u)
-            if u.startswith("http") and is_safe_media_url(u) and u not in urls:
+            raw_u = str(u or "")
+            u = _norm_media_url(raw_u)
+            if not u.startswith("http"):
+                return
+            if not is_safe_media_url(u):
+                try:
+                    rejected.append(urllib.parse.urlsplit(u).hostname or "invalid")
+                except Exception:
+                    rejected.append("invalid")
+                return
+            if u not in urls:
                 urls.append(u)
 
         try:
@@ -72,6 +83,17 @@ def _extract_images(host, event):
         except Exception:
             # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
             pass
+        if rejected:
+            try:
+                g = str(event.get_group_id() or "")
+                s = str(event.get_sender_id() or "")
+                host.logger.info(
+                    f"[媒体][拒绝] group={host._group_label(g)} "
+                    f"sender={host._member_label(g, s)} count={len(rejected)} "
+                    f"hosts={','.join(sorted(set(rejected)))[:160]}"
+                )
+            except Exception:  # noqa: BLE001  # silent-cleanup（日志失败不影响审核）
+                pass
         return urls[:4]
 
 def _find_recent_msg(host, group, text='', ts=0.0, max_age=3600.0):
