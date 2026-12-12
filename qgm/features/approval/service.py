@@ -136,7 +136,19 @@ async def _refresh_requests(host, group_openid, platform_id):
             api = host._get_api(platform_id)
             data = await api.get_join_request_list(group_openid, limit=20)
             items = data.get("list") or []
-            host._pending[group_openid] = items[-50:]
+            # 事件入口和轮询可能并发：不能整体覆盖，按申请键合并。
+            # API 结果覆盖已知申请，但保留事件刚写入、API 列表尚未带上的项。
+            def _key(x):
+                fn = getattr(host, "_req_key", None)
+                return fn(x) if callable(fn) else (
+                    str(x.get("member_openid") or "") + ":" + str(x.get("apply_at") or "")
+                )
+            merged = {}
+            for old in (host._pending.get(group_openid) or []):
+                merged[_key(old)] = old
+            for item in items:
+                merged[_key(item)] = item
+            host._pending[group_openid] = list(merged.values())[-50:]
             host._join_error_code[group_openid] = None
             return items
         except QQApiError as e:

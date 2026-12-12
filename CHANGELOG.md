@@ -32,6 +32,7 @@
 
 - 审批欢迎语主动发送失败时明确补发/告警，不再拼进 no-op 文本丢弃
 - 审批按 `group + member + join_request_id` 加锁，锁内重查 pending，并回收空闲锁
+- 轮询申请列表改为按申请键合并，避免覆盖事件刚入队的 pending
 - mute_history 增加 `verdict_id/source`，撤销只解禁同一处罚的禁言
 - 存在其它新禁言时不自动解禁，只标记 verdict 撤销
 - 前端切群增加请求序号，旧响应不再覆盖新群
