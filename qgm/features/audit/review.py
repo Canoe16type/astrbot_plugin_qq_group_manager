@@ -192,7 +192,7 @@ async def review_llm(host, event, group: str, rep: dict, context_lines: list[str
                 f"{ctx}[{scene}][模型] 调用完成 provider={pid_used} 耗时 "
                 f"{(time.perf_counter() - t0) * 1000:.0f}ms{_usage_text(r)} 返回 {len(text)} 字"
             )
-            host.logger.debug(f"{ctx}[{scene}][模型] 原始返回: {text[:800]!r}")
+            host.logger.debug(f"{ctx}[{scene}][模型] 原始返回: len={len(text)}")
             host._mod_last_llm = {"ts": int(time.time()), "ok": True,
                                   "ms": round((time.perf_counter() - t0) * 1000),
                                   "scene": scene, "provider": pid_used}
@@ -237,7 +237,8 @@ async def review_llm(host, event, group: str, rep: dict, context_lines: list[str
         raw = getattr(resp, "completion_text", "") or ""
         verdict = moderation.parse_json_loose(raw)
         if not verdict:
-            host.logger.warning(f"{ctx}[{scene}][模型] 模型未返回合法 JSON（{len(raw)} 字）: {raw[:200]!r}")
+            import hashlib as _hashlib
+            host.logger.warning(f"{ctx}[{scene}][模型] 模型未返回合法 JSON（{len(raw)} 字 sha256={_hashlib.sha256(raw.encode('utf-8', 'ignore')).hexdigest()[:12]}）")
             return None
 
         # 归一化 + 回填模型信息（时长由代码决定，模型无权指定）

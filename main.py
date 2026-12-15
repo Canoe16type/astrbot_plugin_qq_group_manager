@@ -1591,7 +1591,7 @@ class QQGroupManager(Star):
             self._intro_pending.pop(g, None)
             self._save_intro_state()
             return
-        self.logger.info(f"向新群发送欢迎: {text[:80]}")
+        self.logger.info(f"向新群发送欢迎: len={len(text)}")
         await self._reply(event, text)
         self._mark_intro_done(g, "message")
 

@@ -97,7 +97,8 @@ function renderQQMarkdown(src) {
       const ww = w ? parseInt(w, 10) : 208;
       const hh = h ? parseInt(h, 10) : Math.round(ww * 1.54);
       const box = `width:${ww}px;height:${hh}px;border:1px dashed var(--line);border-radius:8px;display:none;align-items:center;justify-content:center;color:var(--dim);font-size:12px;margin:6px 0`;
-      const img = `<img src="${escAttr(url)}" alt="${escAttr(alt)}" style="width:${ww}px;height:${hh}px;object-fit:cover;border-radius:8px;display:block;margin:6px 0" onerror="this.style.display='none';var p=this.nextElementSibling;if(p){p.style.display='flex'}">`;
+      const safeUrl = /^(https?:\/\/|\/|data:image\/(?:png|jpe?g|gif|webp);base64,)/i.test(url) ? url : "";
+      const img = safeUrl ? `<img src="${escAttr(safeUrl)}" alt="${escAttr(alt)}" style="width:${ww}px;height:${hh}px;object-fit:cover;border-radius:8px;display:block;margin:6px 0" onerror="this.style.display='none';var p=this.nextElementSibling;if(p){p.style.display='flex'}">` : "";
       return `${img}<span style="${box}">${escAttr(alt) || "图片预览"}</span>`;
     });
     x = x.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
