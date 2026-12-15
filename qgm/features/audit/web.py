@@ -56,7 +56,9 @@ async def web_mod_group_rename(host):
         host._bind_log_group(str(g or ""))
         if not g:
             return json_response({"error": "missing group"})
-        host.mod.set_group_alias(g, str(payload.get("alias") or ""))
+        _alias = str(payload.get("alias") or "")
+        host.mod.set_group_alias(g, _alias)
+        host.logger.info(f"{host._ctx('', g, '')}[Web][群备注] 保存 alias_len={len(_alias)}")
         return json_response({"ok": True, **host._mod_group_entry(g)})
 
 async def web_mod_group_names_refresh(host):
@@ -330,6 +332,52 @@ async def web_mod_verdicts(host):
             "total_summary": verdict_stats(host, str(g or ""), 0),
         })
 
+async def web_mod_verdict_evidence(host):
+    """GET /mod/verdict/evidence?group=&id=&idx=：只按记录引用的相对文件读取。"""
+    from pathlib import Path
+    import base64
+    import mimetypes
+    try:
+        try:
+            vid = int(request.query.get("id") or 0)
+            idx = int(request.query.get("idx") or 0)
+        except (TypeError, ValueError):
+            return json_response({"error": "invalid id"}, status_code=400)
+        rec = host.mod.get_verdict(vid)
+        if rec is None:
+            return json_response({"error": "not found"}, status_code=404)
+        if not host._web_group_allowed(str(rec.get("group") or "")):
+            return json_response({"error": "group not allowed"}, status_code=403)
+        ev = list(rec.get("evidence") or [])
+        if idx < 0 or idx >= len(ev):
+            return json_response({"error": "evidence not found"}, status_code=404)
+        rel = str(ev[idx].get("file") or "")
+        root = (Path(host._plugin_data_dir()) / "image_evidence").resolve()
+        path = (root / rel).resolve()
+        try:
+            path.relative_to(root)
+        except ValueError:
+            return json_response({"error": "invalid path"}, status_code=400)
+        if not path.is_file():
+            return json_response({"error": "evidence expired"}, status_code=404)
+        data = path.read_bytes()
+        mime = mimetypes.guess_type(path.name)[0] or "image/jpeg"
+        if str(request.query.get("thumb") or "") == "1" or len(data) > 400_000:
+            try:
+                from PIL import Image
+                import io
+                im = Image.open(io.BytesIO(data)); im.thumbnail((220, 160) if str(request.query.get("thumb") or "") == "1" else (1600, 1600))
+                buf = io.BytesIO(); im.convert("RGB").save(buf, format="JPEG", quality=72)
+                data = buf.getvalue(); mime = "image/jpeg"
+            except Exception:  # noqa: BLE001  # silent-cleanup
+                pass
+        return json_response({"data": "data:%s;base64,%s" % (mime, base64.b64encode(data).decode()),
+                              "size": len(data), "mime": mime})
+    except Exception as e:  # noqa: BLE001
+        host.logger.warning(f"[图片证据][读取] 失败 id={request.query.get('id')} idx={request.query.get('idx')}: {e}")
+        return json_response({"error": str(e)[:120]}, status_code=500)
+
+
 async def web_mod_feedback(host):
         payload = await request.json(default={})
         try:
@@ -346,6 +394,7 @@ async def web_mod_feedback(host):
         # 人工标注回灌到提示词示例（只做提示，不自动改判定规则）。
         # 以前是往内存里 += 一行，重启就丢；现在从判定记录重建，持久化生效。
         host._rebuild_mod_few_shot()
+        host.logger.info(f"{host._ctx('', str(rec.get('group') or payload.get('group') or ''), '')}[Web][人工反馈] id={vid} label={label}")
         return json_response({"saved": True, "label": label,
                               "samples": len(host.mod.feedback_samples(limit=20).get(label) or [])})
 
@@ -372,6 +421,8 @@ async def web_mod_admins_remove(host):
         if not g or not openid:
             return json_response({"error": "invalid payload"})
         removed = host.mod.unregister_admin(g, openid)
+        if removed:
+            host.logger.info(f"{host._ctx('', g, '')}[Web][管理员] 移除 openid_tail={openid[-6:]}")
         items = host.mod.get_admins(g)
         return json_response({"removed": removed, "items": items, "count": len(items)})
 
@@ -679,3 +730,14 @@ async def web_tpl_formats_save(host):
             f"errors={len(errors)} keys={','.join(saved[:10])}"
         )
         return json_response({"ok": bool(saved) and not errors, "saved": saved, "errors": errors})
+
+
+async def web_mod_evidence_stats(host):
+    from .evidence import stats
+    return json_response(stats(host))
+
+
+async def web_mod_evidence_cleanup(host):
+    from .evidence import cleanup, stats
+    cleanup(host)
+    return json_response({"ok": True, **stats(host)})

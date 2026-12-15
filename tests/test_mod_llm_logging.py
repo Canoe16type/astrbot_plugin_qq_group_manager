@@ -162,6 +162,23 @@ class ModLlmLogTest(unittest.TestCase):
         self.assertIn("调用异常 provider=deepseek-chat", logs)
         self.assertIn("耗时", logs)
 
+    def test_fallback_provider_used_after_primary_failure(self):
+        class _Flaky(_Ctx):
+            async def llm_generate(self, **kw):
+                if not self.calls:
+                    self.calls.append(kw)
+                    raise RuntimeError("primary down")
+                return await super().llm_generate(**kw)
+
+        p = _plugin()
+        p.context = _Flaky('{"violation": false, "basis": "semantic", "confidence": 0.6}')
+        p._mod_fallback_provider_id = lambda: "backup-chat"
+        v = _run(p)
+        self.assertFalse(v["violation"])
+        self.assertEqual(v["model"], "backup-chat")
+        self.assertEqual(len(p.context.calls), 2)
+        self.assertEqual(p.context.calls[1]["chat_provider_id"], "backup-chat")
+
     def test_bad_json_is_logged(self):
         p = _plugin(reply_text="我觉得没问题")
         self.assertIsNone(_run(p))

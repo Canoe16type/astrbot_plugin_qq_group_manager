@@ -6,6 +6,7 @@ import time
 
 from ...kernel.text import _recall_hint
 from ..lexicon import variant_stats
+from . import evidence
 
 try:
     from .... import lexicon as lexicon_lib, moderation, variant as variant_lib
@@ -28,11 +29,14 @@ def _mod_context_lines(host, group, rep, settings):
                 return []
             lst = host._recent_group_msgs.get(group) or []
             anchor = float(rep.get("ts") or 0)
-            idx = len(lst) - 1
+            idx = -1
             for i, r in enumerate(lst):
                 if abs(float(r.get("ts") or 0) - anchor) < 0.5:
                     idx = i
                     break
+            if idx < 0:
+                # 锚点不在最近缓存里：返回空上下文，避免把易变的“最后几条”写入缓存 key
+                return []
             start = max(0, idx - n)
             out = []
             for r in lst[start:idx]:
@@ -80,6 +84,14 @@ async def _mod_provider_info(host, event=None, vision=False, group=''):
             return {"id": str(opt.get("id") or ""), "source": "fallback",
                     "display": str(opt.get("display") or "")}
         return {"id": "", "source": "none", "display": ""}
+
+def _mod_fallback_provider_id(host) -> str:
+    try:
+        return str(host._read_config_value(("moderation", "moderation_fallback_provider_id"),
+                                           default="", legacy_keys=("moderation_fallback_provider_id",)) or "").strip()
+    except Exception:  # noqa: BLE001  # silent-cleanup
+        return ""
+
 
 async def _mod_provider_id(host, event=None, vision=False, group=''):
         return str((await host._mod_provider_info(event=event, vision=vision, group=group)).get("id") or "")
@@ -289,6 +301,7 @@ async def _mod_auto_variant_only(host, event, group, rep, settings, variant):
             "group": group,
             "msg_id": str(rep.get("id") or ""),
             "reporter": "auto_scan",
+            "evidence": await evidence.save_images(host, group, list(rep.get("images") or [])),
             "target": rep.get("sender") or "",
             "target_name": rep.get("sender_name") or "",
             **host._verdict_text(rep),

@@ -78,7 +78,7 @@ async def _handle_command(host, event, text, forced_cmd=None, skip=0):
         return cmd
 
 async def _run_command(host, event, forced_cmd=None, skip=0):
-        """指令执行入口：提取原始文本 -> 权限校验 -> 分发执行。
+        """指令执行入口：适配器校验 -> 提取原始文本 -> 权限校验 -> 分发执行。
 
         Args:
             forced_cmd: 由 @filter.command 注册的 handler 传入的规范指令名

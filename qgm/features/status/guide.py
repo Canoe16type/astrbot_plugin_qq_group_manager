@@ -59,6 +59,11 @@ _CSS = """
 
 
 
+from .doc_style import DOC_CSS
+
+# 单一来源：从整页 CSS 中去掉 .doc 组件规则，再追加共享规则。
+_CSS = re.sub(r"(?m)\.doc(?:\.[\w-]+)?(?:\s+[^{]+)?\{[^}]*\}", "", _CSS).strip() + "\n" + DOC_CSS
+
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
 _OL_RE = re.compile(r"^\s*\d+\.\s+(.*)$")
 _UL_RE = re.compile(r"^\s*[-*+]\s+(.*)$")

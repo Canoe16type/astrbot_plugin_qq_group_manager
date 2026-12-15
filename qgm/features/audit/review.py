@@ -8,6 +8,8 @@ from __future__ import annotations
 import asyncio
 import re
 import time
+from .content import has_report_content, cache_signature
+from .media import image_key
 
 try:
     from .... import moderation
@@ -58,10 +60,11 @@ def review_fast(host, group: str, rep: dict, respect_switches: bool = True,
             }
         version = (host._mod_cache_version(group) if hasattr(host, "_mod_cache_version")
                    else host.mod.rules_version(group)) if hasattr(host.mod, "rules_version") else ""
-        cached = host.mod.cache_get(text, group=group, version=version) if use_cache else None
-        if cached and cached.get("violation"):
+        _sig = cache_signature(rep.get("images"), rep.get("context_lines"))
+        cached = host.mod.cache_get(text, group=group, version=version, signature=_sig) if use_cache else None
+        if cached is not None:
             cached["from_cache"] = True
-            host.logger.info(f"{ctx}[{scene}][零成本层] 判定缓存命中，未调用模型")
+            host.logger.info(f"{ctx}[{scene}][零成本层] 判定缓存命中，未调用模型 violation={bool(cached.get('violation'))}")
             return cached
         return None
 
@@ -196,7 +199,10 @@ async def review_llm(host, event, group: str, rep: dict, context_lines: list[str
             return r
 
         pid = pid_override or await host._mod_provider_id(event, vision=bool(images), group=group)
-        if not pid:
+        fallback = host._mod_fallback_provider_id()
+        if fallback == pid:
+            fallback = ""
+        if not pid and not fallback:
             host.logger.warning(
                 f"{ctx}[{scene}][模型] 找不到可用的对话模型"
                 f"（未指定「审核模型」且取不到默认 Provider），跳过模型调用"
@@ -217,8 +223,16 @@ async def review_llm(host, event, group: str, rep: dict, context_lines: list[str
             try:
                 resp = await _call(pid, [])
             except Exception as e:
-                host.logger.error(f"{ctx}[{scene}][模型] 模型调用失败: {e}")
-                return None
+                host.logger.error(f"{ctx}[{scene}][模型] 主模型调用失败: {e}")
+                if not fallback:
+                    return None
+                try:
+                    host.logger.warning(f"{ctx}[{scene}][模型] 切换兜底模型 provider={fallback}")
+                    resp = await _call(fallback, [])
+                    pid = fallback
+                except Exception as fe:
+                    host.logger.error(f"{ctx}[{scene}][模型] 兜底模型调用失败: {fe}")
+                    return None
 
         raw = getattr(resp, "completion_text", "") or ""
         verdict = moderation.parse_json_loose(raw)

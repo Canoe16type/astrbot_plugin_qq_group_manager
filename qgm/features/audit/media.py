@@ -240,3 +240,23 @@ def _quote_attachments_from_raw(host, raw):
             # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
             pass
         return out[:4]
+
+
+def extract_aux_media(host, event) -> dict:
+    """识别当前消息的 File/Record；只取元数据，不下载。"""
+    files, voices = [], []
+    try:
+        comps = getattr(getattr(event, "message_obj", None), "message", []) or []
+        for c in comps:
+            name = type(c).__name__
+            if name == "File":
+                u = str(getattr(c, "path", "") or getattr(c, "url", "") or getattr(c, "file_", "") or getattr(c, "file", "") or "")
+                if u:
+                    files.append({"url": u, "name": str(getattr(c, "name", "") or "file"), "size": int(getattr(c, "size", 0) or 0)})
+            elif name in ("Record", "Voice"):
+                u = str(getattr(c, "path", "") or getattr(c, "url", "") or getattr(c, "file_", "") or getattr(c, "file", "") or "")
+                if u:
+                    voices.append({"url": u, "duration": int(getattr(c, "duration", 0) or 0), "size": int(getattr(c, "size", 0) or 0)})
+    except Exception as e:  # noqa: BLE001  # silent-cleanup
+        host.logger.warning(f"[审核][附件] 抽取失败：{e}")
+    return {"files": files, "voices": voices}

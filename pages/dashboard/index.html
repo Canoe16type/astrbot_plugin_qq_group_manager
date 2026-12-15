@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>QQ官机群管理 · 控制台</title>
-<link rel="stylesheet" href="app.css?v=1.19.0">
+<link rel="stylesheet" href="app.css?v=1.20.89">
 </head>
 <body>
 <div id="docUrls" hidden
@@ -62,7 +62,6 @@
       <button class="tab" data-tab="logs"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></svg><span class="lbl">日志</span></button>
     </nav>
     <div class="railfoot">
-      <div class="side-status"><span class="dot"></span>机器人在线<br><span class="side-sub">qq_official · 群管模式</span></div>
 
     </div>
   </aside>
@@ -108,8 +107,9 @@
  </div>
 
  <div class="card onboarding-card" id="onboardingCard">
-  <div class="section-line"><h3>开始使用群管 <span class="badge ice">新手引导</span></h3><button class="btn ghost small" id="btnOnboardingRefresh">↻ 重新检查</button></div>
+  <div class="section-line"><h3>开始使用群管 <span class="badge ice">新手引导</span></h3><span><button class="btn ghost small" id="btnOnboardingClose">关闭</button><button class="btn ghost small" id="btnOnboardingRefresh">↻ 重新检查</button></span></div>
   <p class="desc">按步骤完成配置。全部就绪后本卡会自动隐藏，不再自动出现。</p>
+  <div class="onboarding-perf"><b>性能与空间提醒</b><br>图片证据会持续占磁盘，建议按“配额 × 1.5”预留；文件/语音不落盘原始文件，但日志、判定记录、配置、备份仍占磁盘，整体建议额外预留 512MB～2GB。详见：帮助中心 → 使用指南 →「性能影响与空间预留建议」。</div>
   <div class="onboarding-progress"><span id="onboardingProgressText">检查中…</span><div class="onboarding-bar"><i id="onboardingBar"></i></div></div>
   <div id="onboardingList" class="onboarding-list"><div class="empty" style="margin:8px"><span>检查中…</span></div></div>
  </div>
@@ -314,10 +314,12 @@
  </section>
 
  <section id="tab-members" class="panel">
- <div class="page-head">
- <div class="eyebrow">MEMBER ARCHIVE</div>
- <h2> 成员档案</h2>
- <p>官方事件只有 <code>member_openid</code>，档案负责保存昵称/备注，并统计入群、退群次数；退群通知和多次退群文案从这里取名字与次数。</p>
+ <div class="page-head member-page-head">
+ <div class="member-title-row">
+  <div><div class="eyebrow">MEMBER ARCHIVE</div><h2>成员档案</h2><p>官方事件只有 <code>member_openid</code>，档案负责保存昵称/备注，并统计入群、退群次数；退群通知和多次退群文案从这里取名字与次数。</p></div>
+  <button class="btn btn-group-picker" id="btnMemGroupPicker" type="button">☰ 切换群</button>
+ </div>
+ <div class="member-head-group"><span>当前群</span><b id="memHeadGroup">请选择群</b></div>
  </div>
 
  <div class="stat-strip mem-kpis">
@@ -384,7 +386,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <section id="tab-moderation" class="panel mod-scope">
  <div class="page-head">
  <h2> 群规审核</h2>
- <p>左侧选群，右侧按「群规 / 举报设置 / 判定与试跑」分栏配置，所有设置按群独立保存；审核话术统一在「设置 → 消息模板」。</p>
+ <p>左侧选群，右侧按「判定记录 / 试跑 / 群规提示词 / 举报设置」分栏；所有设置按群独立保存。</p>
  </div>
  <div class="mod-app">
  <aside class="mod-sidebar">
@@ -402,6 +404,10 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="mod-backdrop" id="mod-group-backdrop" hidden></div>
 
  <div class="mod-main">
+ <div class="mod-page-title">
+  <div><div class="eyebrow" id="modPageEyebrow">MODERATION LOG</div><h2 id="modPageTitle">判定记录</h2><p class="sub" id="modPageDesc">每一次判断，都有依据可查。</p></div>
+  <span class="hint" id="verdictScopeHint">当前群：未选择</span>
+ </div>
  <div class="mod-head">
  <button class="btn btn-group-picker" id="btn-group-picker" type="button" title="打开群列表">☰ 切换群</button>
  <div class="head-left">
@@ -423,13 +429,26 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <div class="name-hint" id="name-hint"></div>
 
  <nav class="mod-tabs">
- <button class="mod-tab active" data-mod-tab="rules">群规提示词</button>
+ <button class="mod-tab active" data-mod-tab="verdicts">判定记录</button>
+ <button class="mod-tab" data-mod-tab="trial">试跑</button>
+ <button class="mod-tab" data-mod-tab="rules">群规提示词</button>
  <button class="mod-tab" data-mod-tab="settings">举报设置</button>
- <button class="mod-tab" data-mod-tab="verdicts">判定与试跑</button>
  </nav>
 
+ <section class="mod-pane" id="mod-pane-trial">
+  <p class="desc">只走判定链路，不执行禁言/撤回，不写判定记录。结果用于调规则和提示词。</p>
+  <div class="verdict-card">
+   <div class="section-line"><h3>审核试跑</h3><span class="hint">不执行动作，不写数据</span></div>
+   <div class="test-box">
+    <textarea id="test-text" rows="3" placeholder="粘贴一条消息内容试试判定结果…"></textarea>
+    <div class="test-row"><span class="hint">假设前科</span><input type="number" id="test-prior" min="0" max="99" step="1" value="0" style="width:64px" /><span class="hint">次</span><button class="btn btn-primary" id="btn-test">试跑</button></div>
+   </div>
+   <pre id="test-result" class="test-result"></pre>
+  </div>
+ </section>
+
  <!-- ① 群规 -->
- <section class="mod-pane active" id="mod-pane-rules">
+ <section class="mod-pane" id="mod-pane-rules">
  <p class="desc">
  这里的规则会写进该群的审核提示词。<b>判定依据</b>取“维度和规则”：命中关键词说“根据关键词”，
  命中群规则说“根据群规”，纯语义判断说“根据语义分析”，看图判断说“根据图片识别”。
@@ -453,13 +472,22 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <label class="field check"><input type="checkbox" id="s-dry_run" /><span><b>试运行</b>（只判定、不撤回不禁言，建议新群先开着）</span></label>
  <label class="field check"><input type="checkbox" id="s-report_ack_enabled" /><span><b>举报受理回执</b>：收到举报先回一句「已收到，正在核对」，再给结果（关闭后仅在走模型时回执）</span></label>
  </div>
- <h4 class="settings-title">审核维度</h4>
- <p class="desc">按实现分层：语义与群规共用一次模型调用，不能只关其中一个。</p>
+ <h4 class="settings-title">审核层</h4>
+ <p class="desc">关键词层和模型层独立开关；模型层关闭时，下面的模型输入全部不生效。</p>
  <div class="grid switch-zone">
  <label class="field check"><input type="checkbox" id="s-enable_keyword" /><span>维度：<b>关键词层</b>（词库 + 本群自定义词，零 API 成本）</span></label>
  <label class="field check"><input type="checkbox" id="s-enable_model" /><span>维度：<b>模型层</b>（语义 + 群规；关闭＝不调用模型，判定只剩关键词层）</span></label>
- <label class="field check"><input type="checkbox" id="s-enable_vision" /><span>维度：<b>图片</b>参与判定（关闭＝只看文字，图片不进提示词）</span></label>
- <label class="field check"><input type="checkbox" id="s-keep_context" /><span>静默留存最近消息（仅供审核取上下文，仅存本地）</span></label>
+ </div>
+ <h4 class="settings-title">模型层输入</h4>
+ <p class="desc" id="modelInputSummary">当前模型输入：文本 + 图片</p>
+ <div class="grid switch-zone" id="modelInputs">
+ <label class="field check"><input type="checkbox" id="s-enable_vision" /><span><b>图片</b>（视觉模型）</span></label>
+ <label class="field check"><input type="checkbox" id="s-enable_file_text" /><span><b>文件文本</b>（TXT/MD/JSON/CSV/LOG/DOCX/XLSX 提取后送审）</span></label>
+ <label class="field check"><input type="checkbox" id="s-enable_voice_text" /><span><b>语音转写</b>（AstrBot STT 后送审）</span></label>
+ </div>
+ <h4 class="settings-title">上下文与回复</h4>
+ <div class="grid switch-zone">
+ <label class="field check"><input type="checkbox" id="s-keep_context" /><span><b>审核时附带最近上下文</b>（缓存仍本地保留 10 分钟；关闭只影响模型读取，不影响引用定位）</span></label>
  <label class="field check"><input type="checkbox" id="s-reply_when_clean" /><span>未违规时也在群里回复一句</span></label>
  </div>
  <h4 class="settings-title">判定参数</h4>
@@ -469,6 +497,8 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  <label class="field"><span>警告置信度下限（低于主阈值时仅警告）</span><input type="number" id="s-warn_confidence_threshold" step="0.05" min="0" max="1" title="警告不改变成员状态，风险低：置信度落在 [警告下限, 主阈值) 时只发警告；默认 0.6" /></label>
  <label class="field"><span>单次禁言上限（秒）</span><input type="number" id="s-max_mute_seconds" min="60" /></label>
  <label class="field"><span>撤回尝试时限（秒，官方硬限 120；0=不限，总是尝试）</span><input type="number" id="s-recall_max_age_seconds" min="0" /></label>
+ <label class="field"><span>文件最大 MB</span><input type="number" id="s-file_max_mb" min="1" max="50" /></label>
+ <label class="field"><span>语音最大秒数</span><input type="number" id="s-voice_max_seconds" min="1" max="300" /></label>
  </div>
  <h4 class="settings-title">处罚策略</h4>
  <div class="grid switch-zone">
@@ -540,20 +570,12 @@ A1B2C3D4E5F6...  , 小红"></textarea>
  </section>
 
 
-<section class="mod-pane" id="mod-pane-verdicts">
+<section class="mod-pane active" id="mod-pane-verdicts">
  <div class="scope-bar" hidden style="display:none">
   <span>当前作用群：<b id="recScopeGroup">未选择</b><span class="hint" id="recScopeHint">判定记录与试跑都作用于这个群</span></span>
   <button class="btn" id="btnRecScopeGo">切换群 →</button>
  </div>
 
- <div class="verdict-head">
-  <div>
-   <div class="eyebrow">MODERATION LOG</div>
-   <h2>判定记录</h2>
-   <p class="sub">每一次判断，都有依据可查。</p>
-  </div>
-  <span class="hint" id="verdictScopeHint">当前群：未选择</span>
- </div>
 
  <div class="verdict-stats-grid" id="verdictUsage">
   <div class="stat-strip today">
@@ -595,12 +617,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
 
  <div class="verdict-card">
   <div class="section-line"><h3>最近判定记录</h3><span class="hint">仅显示本插件执行的操作</span></div>
-  <div class="table-wrap">
-   <table class="tbl">
-    <thead><tr><th>ID</th><th>时间</th><th>对象</th><th>原文</th><th>维度</th><th>类型</th><th>置信度</th><th>动作</th><th>缓存</th><th>申诉</th><th>操作</th></tr></thead>
-    <tbody id="verdict-rows"></tbody>
-   </table>
-  </div>
+  <div id="verdict-rows" class="verdict-cards"></div>
  </div>
 
  <div class="verdict-lower">
@@ -629,14 +646,6 @@ A1B2C3D4E5F6...  , 小红"></textarea>
    <div class="table-wrap">
     <table class="tbl"><thead><tr><th>昵称</th><th>openid</th><th>身份来源</th><th>登记时间</th><th>操作</th></tr></thead><tbody id="admin-rows"></tbody></table>
    </div>
-  </div>
-  <div class="verdict-card">
-   <div class="section-line"><h3>试跑</h3><span class="hint">不执行动作，不写数据</span></div>
-   <div class="test-box">
-    <textarea id="test-text" rows="2" placeholder="粘贴一条消息内容试试判定结果…"></textarea>
-    <div class="test-row"><span class="hint">假设前科</span><input type="number" id="test-prior" min="0" max="99" step="1" value="0" style="width:64px" title="模拟该成员已有多少次前科，用于验证升档/加刑；只影响这次试跑，不写任何数据" /><span class="hint">次</span><button class="btn btn-primary" id="btn-test">试跑</button></div>
-   </div>
-   <pre id="test-result" class="test-result"></pre>
   </div>
  </div>
  </section>
@@ -965,7 +974,7 @@ A1B2C3D4E5F6...  , 小红"></textarea>
   </div>
   <div class="dbody">
     <div class="seg" id="seg">
-      <button class="on" data-tab="guide">使用指南</button>
+      <button class="on" data-tab="docs">文档</button>
       <button data-tab="md">Markdown</button>
       <button data-tab="tplvars">模板变量</button>
     </div>
@@ -973,9 +982,8 @@ A1B2C3D4E5F6...  , 小红"></textarea>
       <input id="dq" placeholder="搜索 Markdown 写法 / 模板变量…"></label>
     <div id="dlist"></div>
     <div class="help-feedback">
-      <span>问题反馈</span>
-      <a href="https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues" target="_blank" rel="noopener">GitHub Issues</a>
-      <a href="mailto:oc16games@outlook.com?subject=QQ%E5%AE%98%E6%9C%BA%E7%BE%A4%E7%AE%A1%E5%8F%8D%E9%A6%88">邮件反馈</a>
+      <button id="onboardingBtn" class="btn ghost small" type="button">新手引导</button>
+      <button id="aboutBtn" class="btn ghost small" type="button">关于插件</button>
     </div>
   </div>
 </aside>
@@ -1023,12 +1031,12 @@ A1B2C3D4E5F6...  , 小红"></textarea>
     </div>
   </div>
 </dialog>
-<script src="js/util.js?v=1.19.0" defer></script>
-<script src="js/app01.js?v=1.19.0" defer></script>
-<script src="js/app02.js?v=1.19.0" defer></script>
-<script src="js/app03.js?v=1.19.0" defer></script>
-<script src="js/app04.js?v=1.19.0" defer></script>
-<script src="js/app05.js?v=1.19.0" defer></script>
-<script src="js/app06.js?v=1.19.0" defer></script>
+<script src="js/util.js?v=1.20.89" defer></script>
+<script src="js/app01.js?v=1.20.89" defer></script>
+<script src="js/app02.js?v=1.20.89" defer></script>
+<script src="js/app03.js?v=1.20.89" defer></script>
+<script src="js/app04.js?v=1.20.89" defer></script>
+<script src="js/app05.js?v=1.20.89" defer></script>
+<script src="js/app06.js?v=1.20.89" defer></script>
 </body>
 </html>

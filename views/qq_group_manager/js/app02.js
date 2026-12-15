@@ -126,7 +126,7 @@ function fmtBytes(b) {
 
 async function loadLogHistory() {
   try {
-    const r = await bridge.apiGet("logs", { limit: 200 });
+    const r = await bridge.apiGet("logs");
     state.logs = (r.logs || []).slice().reverse(); // 后端倒序，这里转正序
     renderLogs();
     const hint = $("logFileHint");

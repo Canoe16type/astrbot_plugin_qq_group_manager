@@ -130,7 +130,9 @@ DEFAULT_CACHE_TTL = 7 * 24 * 3600
 
 def norm_text(text: str) -> str:
     """归一化文本用于哈希缓存：去空白/换行、统一小写、压缩重复字符。"""
-    t = (text or "").strip().lower()
+    import unicodedata
+    t = unicodedata.normalize("NFKC", text or "").strip().lower()
+    t = re.sub(r"[\u200b-\u200f\ufeff]", "", t)
     t = re.sub(r"\s+", "", t)
     t = re.sub(r"(.)\1{3,}", r"\1\1", t)
     return t
@@ -856,14 +858,21 @@ class ModerationStore:
         if days <= 0:
             return 0
         floor = int(time.time()) - days * 86400
-        keep, removed = [], 0
+        keep, removed, drop = [], 0, []
         for v in self._iter_verdicts(reverse=False):
             too_old = int(v.get("created_at") or 0) < floor
             if too_old and (not group or v.get("group") == group):
                 removed += 1
+                drop.append(v)
                 continue
             keep.append(v)
         if removed:
+            try:
+                from qgm.features.audit.evidence import remove_record
+                for v in drop:
+                    remove_record(self, v)
+            except Exception:  # noqa: BLE001  # silent-cleanup
+                pass
             self._rewrite_verdicts(keep)
         return removed
 
@@ -958,6 +967,10 @@ class ModerationStore:
         "enable_keyword": True,   # 零成本层：词库 + 群自定义关键词
         "enable_model": True,     # 模型层：语义 + 群规（关闭后不发起任何模型调用）
         "enable_vision": True,    # 图片层：图片是否参与模型判定（关闭＝只看文字）
+        "enable_file_text": False,  # 文件文本层：TXT/MD/JSON/CSV/LOG 提取后参与判定
+        "enable_voice_text": False, # 语音转写层：STT 后参与判定
+        "file_max_mb": 5,
+        "voice_max_seconds": 60,
         "keep_context": True,     # 静默留存最近消息，供审核取上下文（仅本地）
         "context_size": 6,        # 取多少条上下文
         "confidence_threshold": 0.75,
@@ -1109,6 +1122,11 @@ class ModerationStore:
         for v in self._iter_verdicts(reverse=False):
             if not hit and int(v.get("id") or 0) == target:
                 hit = True
+                try:
+                    from qgm.features.audit.evidence import remove_record
+                    remove_record(self, v)
+                except Exception:  # noqa: BLE001  # silent-cleanup
+                    pass
                 continue
             keep.append(v)
         if hit:
@@ -1152,6 +1170,14 @@ class ModerationStore:
         if removed["admins"]:
             self._save_admins()
 
+        drop = [v for v in self._iter_verdicts(reverse=False) if v.get("group") == group]
+        removed["evidence_files"] = 0
+        try:
+            from qgm.features.audit.evidence import remove_record
+            for v in drop:
+                removed["evidence_files"] += remove_record(self, v)
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            pass
         keep = [v for v in self._iter_verdicts(reverse=False) if v.get("group") != group]
         removed["verdicts"] = int(self._vcount) - len(keep)
         if removed["verdicts"]:
@@ -1163,12 +1189,16 @@ class ModerationStore:
     def clear_verdicts(self, group: str = "") -> int:
         """清空判定记录；传 group 则只清该群。返回删除条数。"""
         before = int(self._vcount)
-        if group:
-            keep = [v for v in self._iter_verdicts(reverse=False) if v.get("group") != group]
-        else:
-            keep = []
+        drop = [v for v in self._iter_verdicts(reverse=False) if (not group or v.get("group") == group)]
+        keep = [v for v in self._iter_verdicts(reverse=False) if (group and v.get("group") != group)]
         removed = before - len(keep)
         if removed:
+            try:
+                from qgm.features.audit.evidence import remove_record
+                for v in drop:
+                    remove_record(self, v)
+            except Exception:  # noqa: BLE001  # silent-cleanup
+                pass
             self._rewrite_verdicts(keep)
         return removed
 
@@ -1424,17 +1454,19 @@ class ModerationStore:
     # ---------------- 判定缓存（L1） ----------------
     def rules_version(self, group: str) -> str:
         """群规/设置变更时改变缓存版本。"""
-        raw = json.dumps([self.rules.get(str(group or "")), self.settings.get(str(group or ""))],
+        st = self.settings.get(str(group or "")) or {}
+        keep = {k: v for k, v in st.items() if any(x in k for x in ("enable", "provider", "prompt", "threshold", "confidence", "model", "rule"))}
+        raw = json.dumps([self.rules.get(str(group or "")), keep],
                          ensure_ascii=False, sort_keys=True, default=str)
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
     @staticmethod
-    def _cache_key(text: str, group: str = "", version: str = "") -> str:
-        return f"{str(group or '')}\0{str(version or '')}\0{text_hash(text)}"
+    def _cache_key(text: str, group: str = "", version: str = "", signature: str = "") -> str:
+        return f"{str(group or '')}\0{str(version or '')}\0{str(signature or '')}\0{text_hash(text)}"
 
     def cache_get(self, text: str, ttl: int = DEFAULT_CACHE_TTL, group: str = "",
-                  version: str = "") -> Optional[dict]:
-        key = self._cache_key(text, group, version)
+                  version: str = "", signature: str = "") -> Optional[dict]:
+        key = self._cache_key(text, group, version, signature)
         item = self._kw_cache.get(key)
         if not item:
             return None
@@ -1443,19 +1475,19 @@ class ModerationStore:
             return None
         return dict(item.get("verdict") or {})
 
-    def cache_put(self, text: str, verdict: dict, cap: int = 2000, group: str = "",
-                  version: str = "") -> None:
-        if not text or not verdict or not verdict.get("violation"):
-            return  # 只缓存"判违规"的结果，避免误放过
-        self._kw_cache[self._cache_key(text, group, version)] = {"verdict": dict(verdict), "ts": int(time.time())}
+    def cache_put(self, text: str, verdict: dict, cap: int = 5000, group: str = "",
+                  version: str = "", signature: str = "") -> None:
+        if not text or not verdict:
+            return  # 正常/违规结果都可缓存；版本 key 保证规则变化后失效
+        self._kw_cache[self._cache_key(text, group, version, signature)] = {"verdict": dict(verdict), "ts": int(time.time())}
         if len(self._kw_cache) > cap:
             oldest = sorted(self._kw_cache.items(), key=lambda kv: kv[1].get("ts", 0))
             for k, _ in oldest[: len(self._kw_cache) - cap]:
                 self._kw_cache.pop(k, None)
 
-    def cache_invalidate(self, text: str, group: str = "", version: str = "") -> None:
+    def cache_invalidate(self, text: str, group: str = "", version: str = "", signature: str = "") -> None:
         if text:
-            self._kw_cache.pop(self._cache_key(text, group, version), None)
+            self._kw_cache.pop(self._cache_key(text, group, version, signature), None)
 
     # ---------------- 举报限频 ----------------
     def report_allowed(self, group: str, member: str, limit_per_hour: int) -> bool:

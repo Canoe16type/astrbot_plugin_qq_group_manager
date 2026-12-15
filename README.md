@@ -7,7 +7,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-1.19.2-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.20.0-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.24.1%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 
@@ -36,7 +36,7 @@
 
 | 功能 | 一句话说明 |
 | --- | --- |
-| **举报审核** | 成员引用消息发 `/群管 举报`，按关键词、变体、模型、群规判断并处置 |
+| **举报审核** | 成员引用消息发 `/群管 举报`，按关键词、变体、模型、群规判断并处置；可选文件文本与语音转写输入 |
 | **禁言 / 撤回 / 踢人** | 多时长禁言、解除、名单；引用撤回或按 ID 撤回；踢人成功失败留档 |
 | **处罚申诉** | AI 禁言/撤回消息带「申请复核」按钮，同一标准复核，误判撤销并排除前科 |
 | **群规模板** | 基础/严格广告/宽松闲聊三套模板，面板或命令预览后追加 |
@@ -155,7 +155,7 @@ flowchart TD
 | 概览 | 运行状态、机器人平台、今日数据 | 首屏 |
 | 群管 | 群列表、当前禁言、入群申请 | 群列表 → 选群 |
 | 成员档案 | 昵称/备注、入群/退群次数 | 成员列表 |
-| 群规审核 | 群规、举报设置、判定与试跑 | 审核维度 / 待办 |
+| 群规审核 | 判定记录、试跑、群规提示词、举报设置 | 审核维度 / 待办 |
 | 词典 | 内置/自定义词库、白名单、命中测试 | 词库列表 |
 | 记录 | 判定/禁言/撤回/踢人统一记录 | 插件处理记录 |
 | 日志 | 插件运行日志 | 日志列表 |

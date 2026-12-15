@@ -170,7 +170,7 @@ TEMPLATE_DEFAULTS: dict[str, str] = {'msg_not_admin': '抱歉，你没有权限�
                  '- **后续**：再次出现将禁言 {next}\n'
                  '\n'
                  '有异议请联系群管理。',
- 'msg_mod_todo': '### 需要人工复核\n\n这条内容疑似严重违规，但模型置信度不足，**暂不处罚**。\n\n- 已记入待办\n- 请到插件面板「群规审核 → 判定与试跑」复核',
+ 'msg_mod_todo': '### 需要人工复核\n\n这条内容疑似严重违规，但模型置信度不足，**暂不处罚**。\n\n- 已记入待办\n- 请到插件面板「群规审核 → 判定记录 → 待办筛选」复核',
  'msg_mod_revoke': '### 处罚撤销\n'
                    '\n'
                    '已撤销处罚记录 `#{vid}`。\n'
@@ -221,4 +221,4 @@ TEMPLATE_DEFAULTS.update({'msg_appeal_prompt': '如认为本次处罚有误，�
 TEMPLATE_DEFAULTS['msg_appeal_limit']='今日申诉次数已达上限。'
 
 
-TEMPLATE_DEFAULTS.update({'mod_unsupported_msg_type': '暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。', 'mod_quote_image_lost': '引用图片已过期或无法定位，请重新引用原图后再举报。'})
+TEMPLATE_DEFAULTS.update({'mod_unsupported_msg_type': '暂不支持视频/转发媒体审核；语音和文件需在群规审核→审核设置开启对应输入后再举报。', 'mod_quote_image_lost': '引用图片已过期或无法定位，请重新引用原图后再举报。'})

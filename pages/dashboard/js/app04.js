@@ -13,6 +13,7 @@ const setState = {
   tplFormats: {}, // 模板 key -> {format, url, width, height}
   groups: [],     // 后端返回的 schema
   providers: [],
+  stt_providers: [],
   reload: {},     // 需要重载插件才生效的项 {"group": ["key"]}
   fields: [],     // 表单字段注册表
   original: {},   // "group.key" -> 已保存的值
@@ -48,11 +49,15 @@ function buildWidget(item, value) {
       <span class="stext">${on ? "已开启" : "已关闭"}</span>
     </label>`;
   }
-  if (item.special === "select_provider") {
+  if (item.special === "select_stt_provider") {
+    const opts = (setState.stt_providers || []).map((pr) => `<option value="${esc(pr.id)}" ${String(value) === pr.id ? "selected" : ""}>${esc(pr.display)}</option>`).join("");
+    return `<select data-kind="str"><option value="" ${!value ? "selected" : ""}>（使用 AstrBot 默认 STT）</option>${opts}</select>`;
+  }
+  if (item.special === "select_provider" || item.special === "select_provider_optional") {
     const opts = setState.providers.map((pr) =>
       `<option value="${esc(pr.id)}" ${String(value) === pr.id ? "selected" : ""}>${esc(pr.display)}</option>`).join("");
     return `<select data-kind="str">
-      <option value="" ${!value ? "selected" : ""}>（留空＝跟随当前会话模型）</option>
+      <option value="" ${!value ? "selected" : ""}>${item.special === "select_provider_optional" ? "（不启用兜底）" : "（留空＝跟随当前会话模型）"}</option>
       ${opts}
     </select>`;
   }
@@ -91,7 +96,7 @@ function renderQQMarkdown(src) {
     x = x.replace(/!\[([^\]]*?)\s*(?:#(\d+)px)?\s*(?:#(\d+)px)?\]\(([^)\s]+)\)/g, (m, alt, w, h, url) => {
       const ww = w ? parseInt(w, 10) : 208;
       const hh = h ? parseInt(h, 10) : Math.round(ww * 1.54);
-      const box = `width:${ww}px;height:${hh}px;border:1px dashed #d7dbe3;border-radius:8px;display:none;align-items:center;justify-content:center;color:#98a2b3;font-size:12px;margin:6px 0`;
+      const box = `width:${ww}px;height:${hh}px;border:1px dashed var(--line);border-radius:8px;display:none;align-items:center;justify-content:center;color:var(--dim);font-size:12px;margin:6px 0`;
       const img = `<img src="${escAttr(url)}" alt="${escAttr(alt)}" style="width:${ww}px;height:${hh}px;object-fit:cover;border-radius:8px;display:block;margin:6px 0" onerror="this.style.display='none';var p=this.nextElementSibling;if(p){p.style.display='flex'}">`;
       return `${img}<span style="${box}">${escAttr(alt) || "图片预览"}</span>`;
     });
@@ -562,19 +567,28 @@ function applyVisibility() {
   const noMatch = $("setNoMatch");
   if (noMatch) noMatch.style.display = totalVisible ? "none" : "";
 }
-async function loadOnboarding() {
+let onboardingReview = false;
+let onboardingSeq = 0;
+let onboardingItems = [];
+async function loadOnboarding(review = onboardingReview) {
+  onboardingReview = !!review;
   const box = $("onboardingList");
   const card = $("onboardingCard");
   if (!box || !card) return;
+  const seq = ++onboardingSeq;
+  box.innerHTML = emptyBox("search", "正在检查…");
   try {
     const r = await bridge.apiGet("mod/onboarding");
+    if (seq !== onboardingSeq) return;
     const items = r.items || [];
-    const done = items.length > 0 && items.every((x) => x.ok);
-    if (r.dismissed || done) {
+    onboardingItems = items;
+    const done = items.length > 0 && items.every((x) => x.ok || x.required === false);
+    if ($("btnOnboardingClose")) $("btnOnboardingClose").disabled = !done;
+    if (!onboardingReview && (r.dismissed || done)) {
       card.hidden = true;
       if (done && !r.dismissed) {
-        bridge.apiPost("mod/onboarding/dismiss", {}).then(() => {
-          showTextModal("新手引导完成", "全部检查已通过，新手引导已关闭。\n感谢使用群管插件；如果之后遇到问题，欢迎通过帮助中心或 GitHub Issues 反馈。");
+        bridge.apiPost("mod/onboarding/complete", {}).then(() => {
+          showTextModal("新手引导完成", "全部必需检查已通过，新手引导已关闭。\n之后可从帮助中心 →「新手引导」重新打开。");
         }).catch(() => {});
       }
       return;
@@ -589,13 +603,37 @@ async function loadOnboarding() {
       <div class="onboarding-row ${x.ok ? "ok" : "warn"}">
         <span class="onboarding-step">${x.step || ""}</span>
         <span class="onboarding-main"><b>${esc(x.label)}</b><small>${esc(x.detail || "")}</small></span>
-        <small class="onboarding-action">${x.ok ? "已完成" : esc(x.action || "")}</small>
+        <small class="onboarding-action">${x.ok ? (x.required === false ? "建议项 · 已完成" : "已完成") : (x.required === false ? "建议：" : "") + esc(x.action || "")}${!x.ok && x.tab ? `<button class="btn small" data-onboard-go="${esc(x.tab)}">去处理</button>` : ""}</small>
       </div>`).join("") : emptyBox("warn", "检查未返回结果");
   } catch (e) {
     box.innerHTML = emptyBox("warn", "新手检查失败：" + esc(e.message));
   }
 }
-if ($("btnOnboardingRefresh")) $("btnOnboardingRefresh").addEventListener("click", loadOnboarding);
+if ($("btnOnboardingRefresh")) $("btnOnboardingRefresh").addEventListener("click", () => loadOnboarding(true));
+if ($("btnOnboardingClose")) $("btnOnboardingClose").addEventListener("click", async () => {
+  const bad = onboardingItems.filter((x) => x.required !== false && !x.ok);
+  if (bad.length) {
+    showTextModal("还不能关闭", `还有 ${bad.length} 项必需检查未完成，请先处理。`);
+    return;
+  }
+  onboardingReview = false;
+  try { await bridge.apiPost("mod/onboarding/complete", {}); } catch (e) {}
+  $("onboardingCard").hidden = true;
+});
+$("onboardingList").addEventListener("click", (e) => {
+  const go = e.target.closest("[data-onboard-go]");
+  if (!go) return;
+  if (typeof switchTab === "function") switchTab(go.dataset.onboardGo);
+});
+const obBtn = $("onboardingBtn");
+if (obBtn) obBtn.addEventListener("click", async () => {
+  try { await bridge.apiPost("mod/onboarding/reset", {}); } catch (e) {}
+  const close = document.querySelector("#closeBtn");
+  if (close) close.click();
+  if (typeof switchTab === "function") switchTab("overview");
+  onboardingReview = true;
+  loadOnboarding(true);
+});
 loadOnboarding();
 
 function backupReasonLabel(reason) {
@@ -683,15 +721,32 @@ if ($("btnBackupNow")) $("btnBackupNow").addEventListener("click", async () => {
   else showToast("备份失败：" + (res.error || "未知错误"));
 });
 if ($("btnBackupRefresh")) $("btnBackupRefresh").addEventListener("click", loadBackups);
-if ($("btnMigrationCheck")) $("btnMigrationCheck").addEventListener("click", async () => {
+async function runMigrationCheck() {
   try {
     const r = await bridge.apiGet("mod/data/migration");
-    const text = [`状态：${r.status}`, `schema：${r.schema}`, `插件版本：${r.plugin_version || "-"}`, "", ...(r.issues || ["数据文件结构正常"])].join("\n");
-    showTextModal("数据迁移检查（只读，不会修改文件）", text);
+    const issues = r.issues || [];
+    const hasMissing = r.status === "warn";
+    const text = [`状态：${r.status}`, `schema：${r.schema}`, `插件版本：${r.plugin_version || "-"}`, "", ...(issues.length ? issues : ["数据文件结构正常"])].join("\n");
+    showTextModal("数据迁移检查（只读，不会修改文件）", text, hasMissing ? {
+      label: "一键修复",
+      onClick: async (mask) => {
+        try {
+          const res = await bridge.apiPost("mod/data/repair", {});
+          if (res.ok) {
+            const n = (res.repaired || []).length;
+            mask.remove();
+            showToast(n ? `已修复 ${n} 个安全状态文件` : "没有可自动修复项，请从备份恢复业务数据");
+            await runMigrationCheck();
+          }
+          else showToast("修复失败：" + (res.error || "未知错误"));
+        } catch (e) { showToast("修复失败：" + (e.message || "请求异常")); }
+      }
+    } : null);
   } catch (e) {
     showToast("迁移检查失败：" + (e.message || "请求异常"));
   }
-});
+}
+if ($("btnMigrationCheck")) $("btnMigrationCheck").addEventListener("click", runMigrationCheck);
 if ($("btnBackupImport")) $("btnBackupImport").addEventListener("click", () => $("backupFile")?.click());
 if ($("backupFile")) $("backupFile").addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
@@ -732,6 +787,7 @@ async function loadSettings(force) {
       return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
     });
     setState.providers = r.providers || [];
+    setState.stt_providers = r.stt_providers || [];
     setState.reload = r.reload_required || {};
     setState.tplFormats = {};
     (tpl.templates || []).forEach((t) => { setState.tplFormats[t.key] = t; });

@@ -57,7 +57,7 @@ def _install_gateway_sniffer(logger) -> None:
             if isinstance(message, (str, bytes, bytearray)):
                 msg = _json.loads(message)
                 t = str(msg.get("t") or "")
-                if t and t not in ("READY", "RESUMED"):
+                if t and t not in ("READY", "RESUMED", "GROUP_MESSAGE_CREATE"):
                     low = t.lower()
                     if "member" in low or "robot" in low or "join" in low:
                         logger.info(f"[成员事件][网关] 收到事件 {t}")

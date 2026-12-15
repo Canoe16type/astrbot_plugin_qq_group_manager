@@ -14,6 +14,9 @@ from ...kernel import data_health, data_migration
 from . import onboarding
 from . import guide as guide_html
 from ...kernel.timefmt import fmt_ts
+from ...kernel.storage import DATA_LOCK
+from pathlib import Path
+from . import docs
 
 LOG_SSE_HEARTBEAT_SEC = 15  # 日志 SSE 空闲保活间隔（秒）
 
@@ -21,7 +24,7 @@ LOG_SSE_HEARTBEAT_SEC = 15  # 日志 SSE 空闲保活间隔（秒）
 async def web_logs(host):
         level = request.query.get("level", type=str) or "ALL"
         keyword = request.query.get("keyword", type=str) or ""
-        limit = request.query.get("limit", 200, type=int)
+        limit = request.query.get("limit", getattr(host.log_buffer, "max_entries", 300), type=int)
         return json_response({"logs": host.log_buffer.search(level, keyword, limit),
                               **host.log_buffer.log_status()})
 
@@ -246,18 +249,109 @@ async def web_mod_guide(host):
 
 
 async def web_mod_onboarding(host):
-        try:
-            return json_response({"items": await onboarding.checks(host), "dismissed": onboarding.is_dismissed(host)})
-        except Exception as e:
-            host.logger.warning(f"[新手检查] 执行失败：{e}")
-            return json_response({"items": [], "error": str(e)}, status_code=500)
+    try:
+        st = onboarding.state(host)
+        return json_response({"items": await onboarding.checks(host), "dismissed": onboarding.is_dismissed(host), "completed": bool(st.get("completed"))})
+    except Exception as e:
+        host.logger.warning(f"[新手引导][检查] 执行失败：{e}")
+        return json_response({"items": [], "error": str(e)}, status_code=500)
+
+
+async def web_mod_onboarding_complete(host):
+    items = await onboarding.checks(host)
+    bad = [x for x in items if x.get("required") is not False and not x.get("ok")]
+    if bad:
+        return json_response({"ok": False, "error": "required checks incomplete", "items": bad}, status_code=409)
+    onboarding.dismiss(host, completed=True)
+    return json_response({"ok": True, "completed": True})
+
+
+async def web_mod_onboarding_reset(host):
+    onboarding.reset(host)
+    return json_response({"ok": True, "dismissed": False})
 
 
 async def web_mod_onboarding_dismiss(host):
         try:
             onboarding.dismiss(host)
-            host.logger.info("[新手检查][完成] 全部检查通过，已关闭首页新手引导")
+            host.logger.info("[新手引导][完成] 全部检查通过，已关闭首页新手引导")
             return json_response({"ok": True})
         except Exception as e:
-            host.logger.warning(f"[新手检查] 保存状态失败：{e}")
+            host.logger.warning(f"[新手引导][检查] 保存状态失败：{e}")
             return json_response({"ok": False, "error": str(e)}, status_code=500)
+
+
+def _about_state_path(host) -> Path:
+    return Path(host._plugin_data_dir()) / "about_seen.json"
+
+
+async def web_about(host):
+    """关于弹窗状态 + 版本；首次打开自动显示。"""
+    try:
+        data = json.loads(_about_state_path(host).read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001  # silent-cleanup（缺失按未看过）
+        data = {}
+    return json_response({"seen": bool(data.get("seen")), "version": PLUGIN_VERSION})
+
+
+async def web_about_seen(host):
+    try:
+        p = _about_state_path(host)
+        with DATA_LOCK:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps({"seen": True}, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(p)
+        return json_response({"ok": True, "seen": True})
+    except Exception as e:  # noqa: BLE001  # silent-cleanup（写失败返回错误）
+        return json_response({"ok": False, "error": str(e)[:160]}, status_code=500)
+
+
+async def web_docs_nav(host):
+    return json_response({"items": docs.nav()})
+
+
+async def web_doc(host, key: str):
+    data = docs.render_doc(key)
+    if data is None:
+        return json_response({"ok": False, "error": "document not found"}, status_code=404)
+    return json_response(data)
+
+
+async def web_mod_data_repair(host):
+    try:
+        import json as _json
+        from pathlib import Path as _Path
+        root = _Path(host._plugin_data_dir())
+        repaired = data_health.repair_missing(root)
+        _defaults = {
+            "known_groups.json": {},
+            "members.json": {"groups": {}},
+            "member_stats.json": {"version": 1, "groups": {}},
+            "member_daily_stats.json": {"version": 1, "groups": {}},
+            "mute_history.json": {"seq": 0, "records": {}},
+            "recall_history.json": {"seq": 0, "records": {}},
+            "appeals.json": {"items": []},
+            "group_intro_state.json": {"done": {}, "pending": {}},
+            "variant_stats.json": {"version": 1, "groups": {}},
+            "lexicon_state.json": {},
+            "mod_settings.json": {}, "mod_templates.json": {}, "mod_rules.json": {},
+            "mod_admins.json": {"groups": {}}, "mod_group_meta.json": {"groups": {}},
+            "member_group_prefs.json": {}, "msg_formats.json": {},
+        }
+        with data_health.DATA_LOCK:
+            for name in data_health.FILES:
+                p = root / name
+                if p.exists():
+                    continue
+                p.parent.mkdir(parents=True, exist_ok=True)
+                if name.endswith(".jsonl"):
+                    p.write_text("", encoding="utf-8")
+                else:
+                    p.write_text(_json.dumps(_defaults.get(name, {}), ensure_ascii=False, indent=2), encoding="utf-8")
+                repaired.append(name)
+        host.logger.info(f"[数据][修复] files={repaired}")
+        return json_response({"ok": True, "repaired": repaired})
+    except Exception as e:  # noqa: BLE001  # silent-cleanup
+        host.logger.warning(f"[数据][修复] 失败：{e}")
+        return json_response({"ok": False, "error": str(e)[:160]}, status_code=500)

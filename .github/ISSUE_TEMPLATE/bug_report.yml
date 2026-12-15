@@ -8,8 +8,8 @@ body:
       value: |
         先看 README 的 [常见问题](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager#常见问题) 与 [CHANGELOG](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/CHANGELOG.md)。
 
-        **当前版本 1.19.2**：指令统一为 `/群管 <子指令>`（如 `/群管 禁言 名单`、`/群管 审批 通过 1`、`/群管 记录`）。
-        旧版命令别名已移除，请以 `/群管 帮助` 为准。
+        **当前版本 1.20.0**：指令统一为 `/群管 <子指令>`（如 `/群管 禁言 名单`、`/群管 审批 通过 1`、`/群管 记录`）。
+        旧版命令别名已移除，请以 `/群管 帮助` 为准。新版支持文件文本解析、语音转写、图片证据、独立兜底模型、迁移检查与一键修复、文档中心搜索。
 
         ⚠️ 提交前删除日志中的 **AppID / AppSecret / openid / 群号 / 成员昵称**。
 
@@ -19,7 +19,8 @@ body:
       label: 插件版本
       description: 插件管理页或 Release 页可见
       options:
-        - 1.19.x（最新）
+        - 1.20.x（最新）
+        - 1.19.x
         - 1.18.x
         - 1.17.x
         - 1.16.x
@@ -39,7 +40,7 @@ body:
     id: astrbot-version
     attributes:
       label: AstrBot 版本
-      placeholder: "4.30.0"
+      placeholder: "4.29.4 / 4.30.x（Windows 启动器请写启动器版本）"
     validations:
       required: true
 
@@ -47,7 +48,7 @@ body:
     id: deploy
     attributes:
       label: 部署方式
-      options: [Docker, 源码 / 虚拟环境, 其他]
+      options: [Docker, 源码 / 虚拟环境, Windows 桌面启动器, 其他]
     validations:
       required: true
 
@@ -70,6 +71,8 @@ body:
         - 消息撤回
         - 入群审批 / 欢迎
         - 群规审核（举报 / 巡检 / 模型）
+        - 文件 / 语音审核
+        - 图片证据
         - 处罚申诉 / 复核
         - 处罚撤销与判定记录
         - 群规模板
@@ -79,6 +82,7 @@ body:
         - 管理面板
         - 数据备份 / 恢复 / 迁移检查
         - 帮助中心 / GUIDE
+        - 文档中心 / 文档搜索
         - 配置项
         - 兼容层 / 宿主升级
         - 其他

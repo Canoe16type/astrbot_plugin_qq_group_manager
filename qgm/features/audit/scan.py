@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import evidence
 from . import basis as audit_basis
 
 import time
@@ -59,6 +60,7 @@ async def _maybe_auto_scan(host, event):
                 await host._mod_variant_action(event, g, rep, st, variant, result)
             rec = host.mod.add_verdict({
                 "group": g, "msg_id": rep["id"], "reporter": "auto_scan",
+                "evidence": await evidence.save_images(host, g, list(rep.get("images") or [])),
                 "target": rep["sender"], "target_name": rep["sender_name"],
                 **host._verdict_text(rep), "violation": result["violation"],
                 "basis": result["basis"], "category": result["category"],

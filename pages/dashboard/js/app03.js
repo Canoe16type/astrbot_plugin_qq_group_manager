@@ -92,11 +92,9 @@ function dateStamp() {
   const p = (x) => String(x).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
-
 /* ---------------- 群列表 ---------------- */
 // 群名不再自动静默拉取：打开面板只读本地已存的名字，
 // 需要刷新时手动点「↻ 补群名」或在群里发 /群管 群名（管理员）。
-
 async function loadGroups() {
   const res = await bridge.apiGet("mod/groups");
   bots = res.bots || [];
@@ -113,12 +111,10 @@ async function loadGroups() {
     if (pick) await selectGroup(pick);
   }
 }
-
 function findGroup(g) {
   for (const b of bots) for (const x of (b.groups || [])) if (x.group === g) return x;
   return null;
 }
-
 function botTitle(b) {
   const parts = [];
   if (b.name && b.platform_id && b.name !== b.platform_id) parts.push(`${b.name}（${b.platform_id}）`);
@@ -127,13 +123,11 @@ function botTitle(b) {
   if (b.enable === false) parts.push("未启用");
   return parts.join(" · ");
 }
-
 function groupLabel(g) {
   const tail = String(g.group || "").slice(-6);
   // 后端一般会给 display(=备注名或群名)，这里再兜一层 alias/name，避免只拿到原始字段时显示成「未命名群」
   return g.display || g.alias || g.name || `未命名群 ${tail}`;
 }
-
 function renderGroups() {
   const kw = ($("search").value || "").trim().toUpperCase();
   const ul = $("group-list");
@@ -170,7 +164,6 @@ function renderGroups() {
     ul.innerHTML = `<li class="empty-li">${kw ? "没匹配到群" : "暂无群记录（机器人在过的群会自动出现在这里）"}</li>`;
   }
 }
-
 /* 手动刷新群名（默认只补还没名字的群；force=true 才重拉已有的） */
 async function refreshNames(opts) {
   const body = Object.assign({}, opts || {});
@@ -184,7 +177,6 @@ async function refreshNames(opts) {
     toast("拉取失败：" + e.message, true);
   }
 }
-
 function renderNameHint(item) {
   const el = $("name-hint");
   item = item || {};
@@ -208,7 +200,6 @@ function renderNameHint(item) {
   el.className = cls;
   el.innerHTML = esc(text);
 }
-
 function openNameEdit() {
   if (!detail) return toast("先选一个群", true);
   const item = findGroup(current) || {};
@@ -216,7 +207,6 @@ function openNameEdit() {
   $("name-edit").hidden = false;
   $("name-input").focus();
 }
-
 async function saveName(alias) {
   if (!current) return toast("先选一个群", true);
   try {
@@ -229,7 +219,6 @@ async function saveName(alias) {
     toast("保存失败：" + e.message, true);
   }
 }
-
 /* ---------------- 单群详情 ---------------- */
 function closeGroupPicker() {
   const side = document.querySelector(".mod-sidebar");
@@ -237,7 +226,6 @@ function closeGroupPicker() {
   if (side) side.classList.remove("open");
   if (mask) mask.hidden = true;
 }
-
 async function selectGroup(g) {
   closeGroupPicker();
   const seq = ++loadSeq;
@@ -266,11 +254,11 @@ async function selectGroup(g) {
   renderNameHint(item);
   renderRules();
   renderSettings();
+  updateModelInputState();
   await loadRecords();
   await loadTodo();
   await loadAdmins();
 }
-
 /* ---------------- 群规 ---------------- */
 function renderRules() {
   const box = $("rules-list");
@@ -302,7 +290,6 @@ function renderRules() {
     box.appendChild(el);
   });
 }
-
 function collectRules() {
   const out = [];
   document.querySelectorAll("#rules-list .rule").forEach((el, i) => {
@@ -319,17 +306,22 @@ function collectRules() {
   });
   return out;
 }
-
 /* ---------------- 举报设置 ---------------- */
 const S_KEYS = ["enabled", "dry_run", "auto_scan", "auto_scan_llm", "enable_keyword", "enable_model",
-  "enable_vision", "keep_context", "reply_when_clean",
+  "enable_vision", "enable_file_text", "enable_voice_text", "file_max_mb", "voice_max_seconds", "keep_context", "reply_when_clean",
   "context_size", "confidence_threshold", "max_mute_seconds", "report_limit_per_hour", "daily_budget",
   "llm_queue_limit", "llm_timeout",
   "recall_max_age_seconds",
   "variant_mode", "variant_confusable", "variant_abbr", "variant_fuzzy", "variant_min_chars",
   "todo_enabled", "report_ack_enabled", "smart_penalty", "rule_floor_high", "smart_tier_bump_at", "warn_confidence_threshold", "smart_force_mute_priors", "smart_max_multiplier",
   "escalate_enabled", "escalate_window_days", "escalate_step", "escalate_max_multiplier"];
-
+function updateModelInputState(){
+  const names = ["文本"];
+  if ($("s-enable_vision") && $("s-enable_vision").checked) names.push("图片");
+  if ($("s-enable_file_text") && $("s-enable_file_text").checked) names.push("文件文本");
+  if ($("s-enable_voice_text") && $("s-enable_voice_text").checked) names.push("语音转写");
+  const sum = $("modelInputSummary"); if (sum) sum.textContent = "当前模型输入：" + names.join(" + ");
+}
 function renderSettings() {
   const st = (detail && detail.settings) || {};
   S_KEYS.forEach((k) => {
@@ -350,7 +342,6 @@ function renderSettings() {
     .filter(Boolean)
     .join("\n");
 }
-
 function updateVariantEff() {
   const el = $("s-variant_mode");
   const out = $("variantEff");
@@ -362,7 +353,6 @@ function updateVariantEff() {
   const label = { off: "关闭（不扫描变体）", shadow: "仅记录（shadow，不撤回）", recall: "撤回 + 记录" }[eff] || eff;
   out.textContent = `当前生效：${label}${mode === "auto" ? `（模型${model ? "已开启" : "已关闭"}）` : ""}；变体不会禁言`;
 }
-
 function collectSettings() {
   const out = {};
   S_KEYS.forEach((k) => {
@@ -396,7 +386,6 @@ function collectSettings() {
   out.smart_max_multiplier = Math.max(1, Math.min(parseFloat(out.smart_max_multiplier || 3), 10));
   return out;
 }
-
 /* ---------------- 统计 / 记录 / 试跑 ---------------- */
 const btnVerdictRefresh = $("btnVerdictRefresh");
 if (btnVerdictRefresh) btnVerdictRefresh.addEventListener("click", () => { loadRecords(); loadTodo(); });
@@ -408,8 +397,6 @@ const btnVerdictClearOne = $("btnVerdictClearOne");
 if (btnVerdictClearOne) btnVerdictClearOne.addEventListener("click", () => clearVerdicts("group"));
 const btnVerdictClearAll = $("btnVerdictClearAll");
 if (btnVerdictClearAll) btnVerdictClearAll.addEventListener("click", () => clearVerdicts("all"));
-
-
 function renderVariantStats(vs) {
   const rowsEl = $("variantStatsRows");
   const sumEl = $("variantStatsSummary");
@@ -436,12 +423,32 @@ function renderVariantStats(vs) {
     rowsEl.appendChild(tr);
   });
 }
-
+function evidenceSrc(r){
+  if(!r) return "";
+  if(typeof r==="string" && r.startsWith("data:")) return r;
+  if(typeof r.data==="string" && r.data.startsWith("data:")) return r.data;
+  if(r.data && typeof r.data.data==="string" && r.data.data.startsWith("data:")) return r.data.data;
+  return "";
+}
+async function loadEvidenceStats() {
+  if (!current) return;
+  try {
+    const r = await bridge.apiGet("mod/evidence/stats");
+    const bar = document.getElementById("evidenceBar");
+    if (!bar) return;
+    bar.hidden = !r.enabled;
+    if (!r.enabled) return;
+    const used = (r.bytes || 0) / 1048576, quota = (r.quota_bytes || 1) / 1048576;
+    document.getElementById("evidenceText").textContent = `${used.toFixed(1)} / ${quota.toFixed(0)} MB · ${r.files || 0} 张 · 保留 ${r.keep_days || 7} 天`;
+    document.getElementById("evidenceMeter").style.width = Math.min(100, used / quota * 100) + "%";
+  } catch (e) {}
+}
 async function loadRecords() {
+  loadEvidenceStats();
   const seq = loadSeq;
   const rows = $("verdict-rows");
   if (!current) {
-    rows.innerHTML = `<tr><td colspan="11">${emptyBox("groups", "先在左侧选择一个群。选中后，这里会显示该群的判定记录。")}</td></tr>`;
+    rows.innerHTML = `<div class="verdict-empty">${emptyBox("groups", "先在左侧选择一个群。选中后，这里会显示该群的判定记录。")}</div>`;
     const vr = $("variantStatsRows");
     if (vr) vr.innerHTML = '<tr><td colspan="5" style="color:var(--sub)">暂无统计</td></tr>';
     return;
@@ -475,51 +482,50 @@ async function loadRecords() {
   lastStats = { group: current, day: ds, total, usage: res.usage_summary || {}, variant: vstats || {} };
   rows.innerHTML = "";
   (res.items || []).forEach((v) => {
-    const tr = document.createElement("tr");
-    tr.style.cursor = "pointer";
-    tr.title = "点击查看完整判定详情";
-    tr.onclick = () => showVerdictDetail(v);
+    const card = document.createElement("div");
+    card.className = "vcard";
+    card.title = "点击查看完整判定详情";
+    card.onclick = () => showVerdictDetail(v);
     const dim = (detail && detail.dim_names) || DIM_LABELS;
     const cats = (detail && detail.cat_names) || CAT_LABELS;
-    tr.innerHTML =
-      `<td>#${v.id == null ? "-" : v.id}</td>` +
-      `<td>${(v.created_at_text || ts2str(v.created_at))}</td>` +
-      `<td>${esc((v.target_name || v.target || "-").slice(0, 12))}</td>` +
-      `<td class="vtext" title="${esc(v.text || "")}">${esc((v.text || "—").slice(0, 24))}${(v.text || "").length > 24 ? "…" : ""}` +
-      (v.images ? ` <span class="hint">🖼${v.images}</span>` : "") + `</td>` +
-      `<td>${esc(dim[v.basis] || v.basis || "-")}</td>` +
-      `<td><span class="tag ${v.violation ? "hit" : "clean"}">${v.violation ? esc(cats[v.category] || v.category || "违规") : "未违规"}</span>` +
-      (v.variant_hit ? ` <span class="tag" title="疑似变体写法（${esc((v.variant || {}).method || "")}）${v.variant_recalled ? "，已按变体撤回" : ""}">变体</span>` : "") + `</td>` +
-      `<td>${v.confidence == null ? "-" : Number(v.confidence).toFixed(2)}</td>` +
-      `<td>${(() => {
-        if (v.revoked) return '<span class="tag" title="' + esc(v.revoked.reason || "已撤销") + '">已撤销</span>';
-        const act = v.action || (v.executed ? "mute" : "none");
-        if (act === "warn") return "警告";
-        if (act === "recall") return "已撤回";
-        if (act === "mute") return "已禁言 " + fmtDur(v.ban_seconds);
-        if (act === "todo") return "转人工待办";
-        return esc(v.skipped_reason || (v.violation ? "未执行" : "-"));
-      })()}</td>` +
-      `<td>${v.from_cache ? "是" : "否"}</td>` +
-      `<td>${(() => { const ap = ({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[v.appeal_status]; return ap ? `<span class="tag" title="${esc(v.appeal_result || "")}">${ap}</span>` : "未申诉"; })()}</td>` +
-      `<td style="white-space:nowrap"><button class="btn" data-fb="${v.id}">误判</button> ` +
-      `<button class="btn" data-ok="${v.id}" title="判定正确，加入提示词正例">正确</button> ` +
-      (v.executed && !v.revoked ? `<button class="btn" data-rv="${v.id}" title="撤销这条处罚并致歉">撤销</button> ` : "") +
-      `<button class="btn danger" data-dv="${v.id}" title="删除这条本地记录">✕</button></td>`;
-    tr.querySelector("[data-fb]").onclick = (e) => { e.stopPropagation(); markFeedback(v.id, "false_positive"); };
-    tr.querySelector("[data-ok]").onclick = (e) => { e.stopPropagation(); markFeedback(v.id, "true_positive"); };
-    tr.querySelector("[data-dv]").onclick = (e) => { e.stopPropagation(); delVerdict(v.id); };
-    const rv = tr.querySelector("[data-rv]");
+    const act = (() => {
+      if (v.revoked) return '<span class="tag" title="' + esc(v.revoked.reason || "已撤销") + '">已撤销</span>';
+      const a = v.action || (v.executed ? "mute" : "none");
+      if (a === "warn") return "警告";
+      if (a === "recall") return "已撤回";
+      if (a === "mute") return "已禁言 " + fmtDur(v.ban_seconds);
+      if (a === "todo") return "转人工待办";
+      return esc(v.skipped_reason || (v.violation ? "未执行" : "-"));
+    })();
+    const appeal = (() => { const ap = ({pending:"复核中",accepted:"通过·已撤销",rejected:"维持",failed:"不可用"})[v.appeal_status]; return ap ? `<span class="tag" title="${esc(v.appeal_result || "")}">${ap}</span>` : "未申诉"; })();
+    card.innerHTML =
+      `<div class="vcard-top">${(v.evidence || []).length ? '<span class="vthumb"></span>' : ''}<b>#${v.id == null ? "-" : v.id}</b><span>${esc(v.created_at_text || ts2str(v.created_at))}</span>` +
+      `<span class="tag ${v.violation ? "hit" : "clean"}">${v.violation ? esc(cats[v.category] || v.category || "违规") : "未违规"}</span></div>` +
+      `<p class="vcard-text" title="${esc(v.text || "")}">${esc((v.text || "—").slice(0, 120))}${(v.text || "").length > 120 ? "…" : ""}` +
+      (v.images ? ` <span class="hint">🖼${v.images}${(v.evidence || []).length ? " · 已存档" : ""}</span>` : "") + `</p>` +
+      `<div class="vcard-meta"><span>对象：${esc((v.target_name || v.target || "-").slice(0, 16))}</span><span>维度：${esc(dim[v.basis] || v.basis || "-")}</span>` +
+      `<span>置信度：${v.confidence == null ? "-" : Number(v.confidence).toFixed(2)}</span><span>动作：${act}</span><span>缓存：${v.from_cache ? "是" : "否"}</span><span>申诉：${appeal}</span></div>` +
+      `<div class="vcard-actions"><button class="btn" data-fb="${v.id}">误判</button><button class="btn" data-ok="${v.id}" title="判定正确，加入提示词正例">正确</button>` +
+      (v.executed && !v.revoked ? `<button class="btn" data-rv="${v.id}" title="撤销这条处罚并致歉">撤销</button>` : "") +
+      `<button class="btn danger" data-dv="${v.id}" title="删除这条本地记录">✕</button></div>`;
+    card.querySelector("[data-fb]").onclick = (e) => { e.stopPropagation(); markFeedback(v.id, "false_positive"); };
+    card.querySelector("[data-ok]").onclick = (e) => { e.stopPropagation(); markFeedback(v.id, "true_positive"); };
+    card.querySelector("[data-dv]").onclick = (e) => { e.stopPropagation(); delVerdict(v.id); };
+    const rv = card.querySelector("[data-rv]");
     if (rv) rv.onclick = (e) => { e.stopPropagation(); revokeVerdict(v); };
-    rows.appendChild(tr);
+    rows.appendChild(card);
+    const th = card.querySelector(".vthumb");
+    if (th) {
+      bridge.apiGet("mod/verdict/evidence", {group: current, id: v.id, idx: 0, thumb: 1})
+        .then(r => { const src = evidenceSrc(r); if (src) { const im = document.createElement("img"); im.src = src; im.alt = "图片证据缩略图"; th.appendChild(im); } })
+        .catch(() => {});
+    }
   });
-  if (!(res.items || []).length) rows.innerHTML = `<tr><td colspan="11">${emptyBox("search", "还没有判定记录。成员引用消息发 /群管 举报 后，记录会出现在这里。")}</td></tr>`;
+  if (!(res.items || []).length) rows.innerHTML = `<div class="verdict-empty">${emptyBox("search", "还没有判定记录。成员引用消息发 /群管 举报 后，记录会出现在这里。")}</div>`;
 }
-
 /* ---------------- 待办（半自动：机器筛、人确认） ---------------- */
 const TODO_KIND_LABEL = { low_confidence: "低置信未处理", variant: "变体疑似",
   variant_strike: "变体累计（达阈值）", variant_strike_mute: "变体累计（已禁言）" };
-
 async function loadTodo() {
   const seq = loadSeq;
   const rows = $("todo-rows");
@@ -564,10 +570,8 @@ async function loadTodo() {
     rows.innerHTML = `<tr><td colspan="6" style="color:var(--sub)">读取失败：${esc(e.message)}</td></tr>`;
   }
 }
-
 /* ---------------- 变体提醒名单（管理员自助登记 + 面板移出） ---------------- */
 const ROLE_LABEL = { qq_admin: "QQ 群管理员", astrbot_admin: "AstrBot 管理员", owner: "群主", admin: "群管理员" };
-
 async function loadAdmins() {
   const seq = loadSeq;
   const rows = $("admin-rows");
@@ -611,7 +615,6 @@ async function loadAdmins() {
     rows.innerHTML = `<tr><td colspan="5" style="color:var(--sub)">读取失败：${esc(e.message)}</td></tr>`;
   }
 }
-
 async function handleTodo(id, action, seconds) {
   const label = { recall: "撤回这条消息", mute: "禁言该成员", ignore: "标记为不处理" }[action] || action;
   if (action !== "ignore" && !(await showConfirm(`确认${label}？（记录 #${id}）`))) return;
@@ -626,7 +629,6 @@ async function handleTodo(id, action, seconds) {
     toast("处理失败：" + e.message, true);
   }
 }
-
 async function markFeedback(id, label = "false_positive") {
   try {
     const r = await bridge.apiPost("mod/feedback", { id, label, note: "Page 标记" });
@@ -639,7 +641,6 @@ async function markFeedback(id, label = "false_positive") {
     toast("标记失败：" + e.message, true);
   }
 }
-
 /* 撤销处罚：面板侧（AstrBot 管理员）——会尝试解禁，并留下审计 */
 async function revokeVerdict(v) {
   const reason = "面板管理员人工复核撤销";
@@ -655,7 +656,6 @@ async function revokeVerdict(v) {
     toast("撤销失败：" + e.message, true);
   }
 }
-
 /* 按天清理判定记录：仅手动，不自动 */
 async function pruneVerdicts() {
   const el = $("prune-days");
@@ -671,7 +671,6 @@ async function pruneVerdicts() {
     toast("清理失败：" + e.message, true);
   }
 }
-
 /* 判定详情：原文 + 完整字段，用来人工二次确认（旧记录只有 200 字，会标注） */
 function showVerdictDetail(v) {
   const old = document.getElementById("vd-modal");
@@ -706,7 +705,7 @@ function showVerdictDetail(v) {
     ], [
       "模型耗时", v.latency_ms ? `${v.latency_ms} ms` : "-"
     ]] : []),
-    ["人工标注", v.feedback === "false_positive" ? "误判" : (v.feedback === "true_positive" ? "正确" : "-")],
+    ...(v.feedback ? [["人工反馈", v.feedback === "false_positive" ? "误判" : "正确"]] : []),
     ["判定依据", (v.policy_trace && v.policy_trace.source)
       ? `${v.policy_trace.source === "rule" ? "群规" : v.policy_trace.source === "smart" ? "智能分级" : "通用阶梯"}`
         + (v.policy_trace.rule_name ? `「${v.policy_trace.rule_name}」` : "")
@@ -726,18 +725,28 @@ function showVerdictDetail(v) {
     `<div class="rec-detail-item${wide ? " wide" : ""}"><span>${esc(k)}</span><b>${esc(val)}</b></div>`;
   const head = `<div class="rec-detail-head"><div><div class="rec-detail-kicker">JUDGEMENT DETAIL</div><h3>判定详情 <span>#${esc(v.id)}</span></h3></div><button class="rec-detail-close" id="vd-close" aria-label="关闭">×</button></div>`;
   const grid = `<div class="rec-detail-grid">${shortRows.map((x) => field(x)).join("")}${longRows.map((x) => field(x, true)).join("")}</div>`;
-  const text = `<div class="rec-detail-section"><div class="rec-detail-label"><span>原文（${textLen} 字${v.text_truncated ? "，已截断" : ""}${v.images ? ` · 含 ${v.images} 张图片，未存档` : ""}）</span><button class="btn small" id="vd-copy">复制原文</button></div><pre class="rec-detail-content">${esc(v.text || "（这条是旧版记录，当时只留了 200 字以内，且可能为空）")}</pre></div>`;
-  wrap.innerHTML = `<div class="rec-detail-box"><div class="rec-detail-body">${head}${grid}${text}</div></div>`;
+  const evCount = (v.evidence || []).length;
+  const hasText = !!String(v.text || "").length;
+  const textInfo = v.images ? ` · 含 ${v.images} 张图片${evCount ? `，已存档 ${evCount} 张` : "，未存档"}` : "";
+  const text = hasText
+    ? `<div class="rec-detail-section"><div class="rec-detail-label"><span>原文（${textLen} 字${v.text_truncated ? "，已截断" : ""}${textInfo}）</span></div><pre class="rec-detail-content">${esc(v.text)}</pre></div>`
+    : `<div class="rec-detail-section"><div class="rec-detail-label"><span>原文${textInfo}</span></div><div class="rec-detail-empty">${v.images ? "本条为纯图片消息，无文字内容。" : "本条没有文字内容。"}</div></div>`;
+  const images = evCount ? `<div class="rec-detail-section"><div class="rec-detail-label"><span>图片证据</span></div><div class="vd-images" id="vd-images"></div></div>` : "";
+  wrap.innerHTML = `<div class="rec-detail-box"><div class="rec-detail-body">${head}${grid}${images}${text}</div></div>`;
   wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
   document.body.appendChild(wrap);
   document.getElementById("vd-close").onclick = () => wrap.remove();
-  const copy = document.getElementById("vd-copy");
-  if (copy) copy.onclick = async () => {
-    try { await navigator.clipboard.writeText(v.text || ""); showToast("原文已复制"); }
-    catch (e) { showToast("复制失败，请手动选择"); }
-  };
+  if (evCount) {
+    const box = document.getElementById("vd-images");
+    (v.evidence || []).forEach((e, i) => {
+      const holder = document.createElement("div"); holder.className = "vd-image";
+      const img = document.createElement("img"); img.alt = "图片证据 " + (i + 1); img.loading = "lazy";
+      const meta = document.createElement("small"); meta.textContent = `${Math.round((e.size || 0) / 1024)} KB`;
+      holder.append(img, meta); box.appendChild(holder);
+      bridge.apiGet("mod/verdict/evidence", {group: current, id: v.id, idx: i}).then(r => { const src = evidenceSrc(r); if (src) img.src = src; else holder.textContent = "图片读取失败"; }).catch((e) => { holder.textContent = "图片读取失败：" + ((e && e.message) || "未知错误"); });
+    });
+  }
 }
-
 /* 导出判定记录：服务端筛选，前端拼 CSV（带 BOM，Excel 打开不乱码） */
 function csvCell(v) {
   let s = v == null ? "" : String(v);
@@ -817,13 +826,10 @@ function exportVerdictStats() {
 }
 const btnVerdictStatsExport = document.getElementById("btnVerdictStatsExport");
 if (btnVerdictStatsExport) btnVerdictStatsExport.addEventListener("click", exportVerdictStats);
-
 const btnVerdictExport = document.getElementById("btnVerdictExport");
 if (btnVerdictExport) btnVerdictExport.addEventListener("click", exportVerdicts);
-
 const _btnPrune = document.getElementById("btnPruneVerdicts");
 if (_btnPrune) _btnPrune.addEventListener("click", pruneVerdicts);
-
 async function delVerdict(id) {
   if (!(await showConfirm(`删除判定记录 #${id}？只删本地这条留痕，不影响已生效的禁言。`))) return;
   try {
@@ -834,7 +840,6 @@ async function delVerdict(id) {
     showToast("删除失败：" + e.message, true);
   }
 }
-
 async function clearVerdicts(scope) {
   const g = scope === "group" ? current : "";
   if (scope === "group" && !g) return showToast("先在下方选择要操作的群", true);
@@ -848,7 +853,6 @@ async function clearVerdicts(scope) {
     showToast("清空失败：" + e.message, true);
   }
 }
-
 async function runTest() {
   const text = $("test-text").value.trim();
   if (!text) return toast("先输入一条消息内容", true);
@@ -902,7 +906,6 @@ async function runTest() {
     $("test-result").textContent = "❌ " + e.message;
   }
 }
-
 /* ---------------- 保存 ---------------- */
 async function saveRules() {
   if (!current) return toast("先选一个群", true);
@@ -914,7 +917,6 @@ async function saveRules() {
     toast("保存失败：" + e.message, true);
   }
 }
-
 /* ---------------- 群规模板 ---------------- */
 async function openRuleTemplates() {
   let data;
@@ -923,6 +925,7 @@ async function openRuleTemplates() {
   const items = (data && data.items) || [];
   const body = items.map((t) => '<article class="rule-tpl-card"><div class="rule-tpl-head"><span class="rule-tpl-name">' + esc(t.name) + '</span><span class="rule-tpl-count">' + (t.rules || []).length + ' 条</span></div><p class="rule-tpl-desc">' + esc(t.desc || '') + '</p><div class="rule-tpl-rules">' + (t.rules || []).map((r) => '<div class="rule-tpl-rule"><b>' + esc(r.name) + '</b><span>' + esc(r.desc || '') + '</span><em>' + Math.round((r.seconds || 0) / 60) + ' 分钟</em></div>').join('') + '</div><button class="rule-tpl-btn" data-tpl="' + esc(t.name) + '">追加到当前群规</button></article>').join('');
   const wrap = openOverlay("rule-templates", '<div class="overlay-head"><b>套用群规模板</b></div><p class="rule-tpl-lead">选择一套模板追加到当前编辑列表；仍需点「保存本群群规」才生效。不覆盖现有规则，不启用词库或正则。</p><div class="rule-tpl-grid">' + body + '</div><div class="rule-tpl-foot"><button class="btn" data-x="close">关闭</button></div>');
+  wrap.querySelector('[data-x="close"]').onclick = () => wrap.remove();
   wrap.querySelectorAll('[data-tpl]').forEach((btn) => {
     btn.onclick = () => {
       const t = items.find((x) => x.name === btn.dataset.tpl); if (!t) return;
@@ -933,13 +936,11 @@ async function openRuleTemplates() {
     };
   });
 }
-
 /* ---------------- 群规导出 / 转移到其他群 ---------------- */
 function _ruleTypeLabel(cat) {
   const all = Object.assign({}, CAT_LABELS, (detail && detail.cat_names) || {});
   return all[cat] || cat || "其他";
 }
-
 /* 生成给群公告用的文本：只收「启用」的规则，别把停用的也贴出去 */
 function buildRulesAnnouncement() {
   const rules = collectRules().filter((r) => r.enabled !== false);
@@ -954,7 +955,6 @@ function buildRulesAnnouncement() {
   lines.push("", "共 " + rules.length + " 条 · 生成于 " + new Date().toLocaleString("zh-CN"));
   return lines.join("\n");
 }
-
 /* 通用弹层：面板里几个小对话框共用，省得每处写一遍 overlay */
 function openOverlay(id, innerHtml) {
   const old = document.getElementById(id);
@@ -970,7 +970,6 @@ function openOverlay(id, innerHtml) {
   document.body.appendChild(wrap);
   return wrap;
 }
-
 function exportRules() {
   if (!current) return toast("先选一个群", true);
   const text = buildRulesAnnouncement();
@@ -1008,7 +1007,6 @@ function exportRules() {
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   };
 }
-
 async function transferRules() {
   if (!current) return toast("先选一个群", true);
   // 取「已保存」的群规：转移是动数据，不能把页面上没保存的半成品推过去
@@ -1023,7 +1021,6 @@ async function transferRules() {
   const all = (state.status && state.status.known_groups) || [];
   const targets = all.filter((g) => g.group_openid !== current);
   if (!targets.length) return toast("没有其他群可选", true);
-
   const opts = targets.map((g) =>
     '<option value="' + esc(g.group_openid) + '">' + esc(groupLabelOf(g)) + '</option>').join("");
   const rows = saved.map((r, i) => {
@@ -1034,7 +1031,6 @@ async function transferRules() {
       + '<input type="checkbox" data-rid="' + esc(rid) + '"' + (rid ? " checked" : " disabled") + ' />'
       + '<span>' + esc(label) + '</span></label>';
   }).join("");
-
   const wrap = openOverlay("rules-transfer",
     '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'
     + '<b>转移群规到其他群</b><button class="btn small" data-x="close">关闭</button></div>'
@@ -1054,7 +1050,6 @@ async function transferRules() {
     + '<div style="display:flex;gap:8px;margin-top:12px">'
     + '<button class="btn btn-primary small" data-x="ok">确认转移</button>'
     + '<button class="btn small" data-x="close2">取消</button></div>');
-
   const boxes = () => Array.from(wrap.querySelectorAll("input[data-rid]"));
   const pickedIds = () => boxes().filter((b) => b.checked).map((b) => b.dataset.rid).filter(Boolean);
   const syncCount = () => {
@@ -1069,7 +1064,6 @@ async function transferRules() {
   };
   boxes().forEach((b) => b.addEventListener("change", syncCount));
   syncCount();
-
   const close = () => wrap.remove();
   wrap.querySelector('[data-x="close"]').onclick = close;
   wrap.querySelector('[data-x="close2"]').onclick = close;
@@ -1090,7 +1084,6 @@ async function transferRules() {
     }
   };
 }
-
 async function saveSettings() {
   if (!current) return toast("先选一个群", true);
   try {
@@ -1101,10 +1094,8 @@ async function saveSettings() {
     toast("保存失败：" + e.message, true);
   }
 }
-
 /* ---------------- 初始化（并入 dashboard 页：点 tab 才拉数据，懒加载） ---------------- */
 let modInited = false;
-
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("#btn-group-picker");
   if (btn) {
@@ -1142,8 +1133,16 @@ async function initModeration() {
   }
   try { await bridge.ready(); } catch (e) { console.warn("bridge 未就绪", e); }
 
+  const MOD_PAGE = {
+    verdicts: ["MODERATION LOG", "判定记录", "每一次判断，都有依据可查。"],
+    trial: ["MODERATION TRIAL", "试跑", "只走判定链路，不执行动作，不写记录。"],
+    rules: ["MODERATION PROMPT", "群规提示词", "告诉模型这个群允许什么、禁止什么。"],
+    settings: ["MODERATION SETTINGS", "举报设置", "举报、复核与模型输入开关。"],
+  };
+  const setModPage = (tab) => { const m = MOD_PAGE[tab] || MOD_PAGE.verdicts; $("modPageEyebrow").textContent = m[0]; $("modPageTitle").textContent = m[1]; $("modPageDesc").textContent = m[2]; };
   document.querySelectorAll("#tab-moderation .mod-tab").forEach((btn) => {
     btn.onclick = () => {
+      setModPage(btn.dataset.modTab);
       document.querySelectorAll("#tab-moderation .mod-tab").forEach((x) => x.classList.remove("active"));
       document.querySelectorAll("#tab-moderation .mod-pane").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
@@ -1195,6 +1194,5 @@ window.__qqgmSelectGroup = (g) => initModeration().then(() => selectGroup(g)).ca
 window.__qqgmRecordsLoad = () => { if (typeof loadRecords === "function") loadRecords(); };
 
 })();
-
 
 // ---------------- ⚙️ 设置页：schema 驱动表单（与 AstrBot 配置双向同步） ----------------

@@ -248,7 +248,7 @@ function showConfirm(msg) {
 }
 /* 文本输入弹窗：原生 prompt() 在沙箱 iframe 里被浏览器直接拦掉（点了像没反应），
    所以一切「让用户输一行字」都必须走这个。返回 string；取消返回 null。 */
-function showTextModal(title, text) {
+function showTextModal(title, text, action) {
   const mask = document.createElement("div");
   mask.className = "modal-mask show";
   const box = document.createElement("div");
@@ -261,6 +261,12 @@ function showTextModal(title, text) {
   pre.textContent = text || "";
   const btns = document.createElement("div");
   btns.className = "modal-btns";
+  if (action && action.label) {
+    const act = document.createElement("button");
+    act.className = "btn primary"; act.textContent = action.label;
+    act.onclick = async () => { if (action.onClick) await action.onClick(mask); };
+    btns.appendChild(act);
+  }
   const ok = document.createElement("button");
   ok.className = "btn"; ok.textContent = "关闭";
   ok.onclick = () => mask.remove();
@@ -333,7 +339,7 @@ const TAB_HEAD = {
   status: ["概览", "机器人平台、功能开关与全局设置一览"],
   settings: ["插件设置", "表单由 _conf_schema.json 自动生成，与 AstrBot 配置面板读写同一份配置"],
   ops: ["群管", "入群申请与当前禁言状态一览；同意 / 拒绝请在群内用管理员指令处理"],
-  moderation: ["群规审核", "左侧选群，右侧按「群规 / 举报设置 / 判定与试跑」分栏配置，按群独立保存；话术统一在设置 → 消息模板"],
+  moderation: ["群规审核", "左侧选群，右侧按「判定记录 / 试跑 / 群规提示词 / 举报设置」分栏；按群独立保存；话术统一在设置 → 消息模板"],
   members: ["成员档案", "openid ↔ 昵称/备注 对照表；官方事件只给 openid，名字靠这里维护，退群通知也从这里取名"],
   lexicons: ["词典", "关键词维度用的词库：内置开源词库 + 本地自传词库，改动立即生效"],
   records: ["记录", "禁言历史、撤回历史与模型判定记录；试跑用当前选中群的提示词"],
@@ -623,6 +629,7 @@ async function loadRequests() {
     rememberGroups(r.groups);
     fillGroupSelect("opsGroup", "全部群（汇总）");
     const list = r.requests || [];
+    const errors = r.errors || [];
     const pc = $("ops-kpi-pending"); if (pc) pc.textContent = String(list.length);
     const pl = $("ops-pending-label"); if (pl) pl.textContent = list.length ? `${list.length} 条` : "";
     const all = (r.scope || (g && g !== "all" ? "group" : "all")) === "all";
@@ -633,7 +640,7 @@ async function loadRequests() {
       else { badge.classList.add("hidden"); }
     }
     box.innerHTML = (
-      (r.errors || []).map((er) => `<div class="row-item"><div class="left"><span class="hint">⚠️ ${esc(er.group_display || "")}（${esc(er.bot || "")}）查询失败，已跳过：${esc(er.error || "")}</span></div></div>`).join("")
+      (errors).map((er) => `<div class="row-item"><div class="left"><span class="hint">⚠️ ${esc(er.group_display || "")}（${esc(er.bot || "")}）查询失败，已跳过：${esc(er.error || "")}</span></div></div>`).join("")
       + (list.length
         ? list.map((it) => `
         <div class="row-item">
@@ -646,7 +653,11 @@ async function loadRequests() {
           </div>
           <div class="sub">${esc(it.apply_at)}</div>
         </div>`).join("")
-        : emptyBox("ok", all ? "当前没有待处理的入群申请 ✅" : "这个群当前没有待处理的入群申请 ✅"))
+        : (errors.length
+          ? emptyBox("warn", all ? "部分群无法查询入群申请，请检查机器人管理员权限后刷新" : "该群无法查询入群申请，请检查机器人管理员权限")
+          : (errors.length
+          ? emptyBox("warn", all ? "部分群无法查询入群申请，请检查机器人管理员权限后刷新" : "该群无法查询入群申请，请检查机器人管理员权限")
+          : emptyBox("ok", all ? "当前没有待处理的入群申请 ✅" : "这个群当前没有待处理的入群申请 ✅"))))
     );
   } catch (e) {
     box.innerHTML = emptyBox("warn", `加载失败: ${esc(e.message)}`);

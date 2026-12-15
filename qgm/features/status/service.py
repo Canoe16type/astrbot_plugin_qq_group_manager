@@ -34,6 +34,12 @@ async def _track_group_activity(host, event):
         if g:
             sid = event.get_sender_id()
             sname = event.get_sender_name()
+            _aux = host._extract_aux_media(event)
+            host.logger.debug(
+                f"{host._ctx(event.get_platform_id(), g, sid)}[群消息][入站] "
+                f"text={len(host._extract_text(event) or '')} images={len(host._extract_images(event) or [])} "
+                f"files={len(_aux.get('files') or [])} voices={len(_aux.get('voices') or [])}"
+            )
             if sid and sname:
                 host._nick_cache.setdefault(g, {})[sid] = sname
             host._record_member_seen(event)

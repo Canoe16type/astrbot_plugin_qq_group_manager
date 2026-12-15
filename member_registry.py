@@ -298,6 +298,12 @@ class MemberRegistry:
     def get(self, group_openid: str, openid: str) -> Optional[dict]:
         return self._group(group_openid).get(str(openid or ""))
 
+    def role(self, group_openid: str, openid: str) -> str:
+        try:
+            return str((self._group(str(group_openid), create=False) or {}).get(str(openid), {}).get("role") or "")
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            return ""
+
     def seen(
         self,
         group_openid: str,
@@ -308,6 +314,7 @@ class MemberRegistry:
         user_openid: str = "",
         union_openid: str = "",
         group_nickname: str = "",
+        role: str = "",
         count_msg: bool = True,
     ) -> dict:
         """记录一次「露面」：首次出现 / 最后露面 / 发言数。
@@ -370,10 +377,10 @@ class MemberRegistry:
         if gnick and rec.get("group_nickname") != gnick:
             rec["group_nickname"] = gnick
             self._dirty = True
-        # 群内昵称优先于 QQ 昵称展示，但人工改名（manual）永远最高
-        display = gnick or str(name or "").strip()
-        if display and rec.get("name_source") in ("none", "msg", "", "api"):
-            rec["nickname"] = display[:40]
+        # 用户昵称和群昵称是两个字段，不能互相覆盖
+        uname = str(name or "").strip()[:40]
+        if uname and rec.get("name_source") in ("none", "msg", "", "api"):
+            rec["nickname"] = uname
             rec["name_source"] = "msg"
         self.maybe_save()
         return rec

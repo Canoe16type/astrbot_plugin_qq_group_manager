@@ -126,6 +126,12 @@ class VerdictStoreTest(unittest.TestCase):
         self.assertFalse((self.dir / "mod_verdicts.json.migrated").exists())
 
 
+    def test_clean_verdict_is_cached_with_signature(self):
+        verdict = {"violation": False, "reason": "clean"}
+        self.store.cache_put("hello", verdict, group="A", signature="img1")
+        self.assertEqual(self.store.cache_get("hello", group="A", signature="img1")["violation"], False)
+        self.assertIsNone(self.store.cache_get("hello", group="A", signature="img2"))
+
     def test_cache_is_group_scoped(self):
         verdict = {"violation": True, "reason": "test"}
         self.store.cache_put("hello", verdict, group="A")

@@ -230,18 +230,18 @@ class ReportInputBranchTest(unittest.TestCase):
         rep = p._mod_resolve_reported(_Event(message=[reply]))
         self.assertEqual(rep.get("member_role"), "admin")
 
-    def test_record_quote_is_unsupported(self):
+    def test_record_quote_is_extracted(self):
         p = _plugin()
         rep = p._mod_resolve_reported(self._quote_event(Record(file="x")))
-        self.assertEqual(rep.get("unsupported"), "record")
+        self.assertEqual(len(rep.get("voices") or []), 1)
 
     def test_video_quote_is_unsupported(self):
         p = _plugin()
         rep = p._mod_resolve_reported(self._quote_event(Video(file="x")))
         self.assertEqual(rep.get("unsupported"), "video")
 
-    def test_file_quote_is_unsupported(self):
+    def test_file_quote_is_extracted(self):
         p = _plugin()
         rep = p._mod_resolve_reported(self._quote_event(File(name="x", file="x")))
-        self.assertEqual(rep.get("unsupported"), "file")
+        self.assertEqual(len(rep.get("files") or []), 1)
 

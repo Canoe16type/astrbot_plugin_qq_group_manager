@@ -6,6 +6,11 @@
 from __future__ import annotations
 
 from . import actions as audit_actions
+from . import evidence
+from . import attachments
+from .content import has_report_content, cache_signature
+from .media import image_key
+from .pipeline import enrich_media
 from . import basis as audit_basis
 from . import categories
 from . import appeal
@@ -15,6 +20,8 @@ try:
     from .... import moderation
 except ImportError:  # 测试把插件目录直接加入 sys.path 时
     import moderation  # type: ignore
+
+
 
 
 async def report_violation(host, event, parts):
@@ -39,14 +46,22 @@ async def report_violation(host, event, parts):
         await host._reply(event, host._mod_tpl(g, "mod_no_quote"))
         return
     kind = str(rep.get("unsupported") or "")
-    if kind in ("voice", "record", "video", "file", "node"):
+    if kind in ("video", "node"):
         await host._reply(event, host._mod_tpl(g, "mod_unsupported_msg_type") or
-                          "暂不支持语音/视频/文件/转发媒体审核，请引用文字或图片后再举报。")
+                          "暂不支持视频/转发媒体审核；语音和文件需在群规审核→审核设置开启对应输入后再举报。")
         return
     if kind == "image_unresolved":
         await host._reply(event, host._mod_tpl(g, "mod_quote_image_lost"))
         return
-    has_content = bool((rep.get("text") or "").strip() or rep.get("images"))
+    try:
+        _aux = host._extract_aux_media(event)
+        if not rep.get("files"):
+            rep["files"] = list(_aux.get("files") or [])
+        if not rep.get("voices"):
+            rep["voices"] = list(_aux.get("voices") or [])
+    except Exception:  # noqa: BLE001  # silent-cleanup
+        pass
+    has_content = has_report_content(rep)
     if not has_content or (not rep.get("resolved") and not rep.get("unattributed")):
         # 引用了但既没内容、也无法定位目标：绝不猜人，直接如实提示重新引用
         await host._reply(event, host._mod_tpl(g, "mod_quote_lost"))
@@ -57,12 +72,14 @@ async def report_violation(host, event, parts):
             "skipped_reason": "引用消息过旧或无法定位",
         })
         return
+
     if rep.get("unattributed"):
         # 引用的是 10 分钟以前的消息：正文/图片拿得到，但发送者定位不到。
         # 仍然走一遍判定让人看到结果，但强制不处罚，也不做变体升级。
         host.logger.info(
             "[审核] 未定位到被举报消息的发送者（超出消息缓存窗口），"
-            f"本次只判定不处罚: text_len={len(rep.get('text') or '')} images={len(rep.get('images') or [])}"
+            f"本次只判定不处罚: text_len={len(rep.get('text') or '')} images={len(rep.get('images') or [])} "
+            f"files={len(rep.get('files') or [])} voices={len(rep.get('voices') or [])}"
         )
     mid = str(rep.get("id") or "")
     if mid:
@@ -78,11 +95,14 @@ async def report_violation(host, event, parts):
         return  # 同一条消息正在审核，忽略重复举报
     if mid:
         host._mod_pending.add(mid)
+    _kw_hit = bool(settings.get("enable_keyword", True) and host._mod_keyword_hit(rep.get("text") or "", settings))
+    if settings.get("enable_model", True) and not _kw_hit:
+        await enrich_media(host, rep, event, settings, g)
     note = " ".join(parts[1:])[:200].strip() if len(parts) > 1 else ""
     try:
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g)}[审核] 收到举报 reporter={host._lb(reporter)} "
-            f"text={rep.get('text', '')[:60]!r} images={len(rep.get('images') or [])} "
+            f"text_len={len(rep.get('text') or '')} images={len(rep.get('images') or [])} "
             f"resolved={bool(rep.get('resolved'))}"
         )
         if settings.get("report_ack_enabled", True):
@@ -97,6 +117,8 @@ async def report_violation(host, event, parts):
                 f"hits={variant['count']} group={g}"
             )
         # 先跑零成本层：命中就一条消息直接出结果，不打扰群
+        _ctx_lines = host._mod_context_lines(g, rep, settings)
+        rep["context_lines"] = _ctx_lines
         verdict = host._mod_review_fast(g, rep)
         if verdict is None and not settings.get("enable_model", True):
             # 模型层已关闭：不能只回「受理回执」然后没下文，如实说明只跑了关键词层
@@ -111,7 +133,7 @@ async def report_violation(host, event, parts):
             })
             return
         if verdict is None:
-            verdict = await host._mod_review_llm(event, g, rep, host._mod_context_lines(g, rep, settings), note)
+            verdict = await host._mod_review_llm(event, g, rep, _ctx_lines, note)
         if verdict is None:
             await host._reply(event, host._mod_tpl(g, "mod_failed", error="模型未返回结果"))
             host.mod.add_verdict({
@@ -144,6 +166,7 @@ async def report_violation(host, event, parts):
                 "group": g, "rep": rep, "verdict": verdict, "result": result, "settings": settings})
             if extra:
                 result["extra_actions"] = extra
+        evidence_items = await evidence.save_images(host, g, list(rep.get("images") or []))
         rec = host.mod.add_verdict({
             "group": g,
             "msg_id": mid,
@@ -187,6 +210,7 @@ async def report_violation(host, event, parts):
             "model": verdict.get("model") or "keyword",
             "usage": verdict.get("usage") or {},
             "latency_ms": int(verdict.get("latency_ms") or 0),
+            "evidence": evidence_items,
         })
         host.logger.info(
             f"{host._ctx(event.get_platform_id(), g, rep.get('sender'), rec.get('id'))}"
@@ -196,8 +220,9 @@ async def report_violation(host, event, parts):
         )
         # 只缓存「过了置信度阈值」或试运行下的违规判定：
         # 置信度不足被放过的判定绝不能进缓存，否则它会在 TTL 内绕过阈值直接执行
-        if result["violation"] and "置信度" not in str(result["skipped_reason"]):
-            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=(host._mod_cache_version(g) if hasattr(host, "_mod_cache_version") else host.mod.rules_version(g)))
+        if "置信度" not in str(result["skipped_reason"]):
+            _sig = cache_signature(rep.get("images"), _ctx_lines)
+            host.mod.cache_put(rep.get("text") or "", verdict, group=g, version=(host._mod_cache_version(g) if hasattr(host, "_mod_cache_version") else host.mod.rules_version(g)), signature=_sig)
         # 回复话术（被动消息）
         if not result["violation"]:
             if variant:

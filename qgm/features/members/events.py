@@ -301,10 +301,10 @@ async def _on_group_join_request(host, data, platform_id=None):
         group_openid = str(data.get("group_openid") or "")
         member_openid = str(data.get("member_openid") or "")
         if not group_openid or not member_openid:
-            host.logger.debug(f"[入群申请] 事件字段不完整，忽略: {list(data)[:6]}")
+            host.logger.debug(f"[入群审批][申请] 事件字段不完整，忽略: {list(data)[:6]}")
             return
         if not host._group_in_scope(group_openid, platform_id):
-            host.logger.debug(f"[入群申请] 群 {group_openid[-6:]} 不在管理范围，忽略")
+            host.logger.debug(f"[入群审批][申请] 群 {group_openid[-6:]} 不在管理范围，忽略")
             return
 
         now = time.time()
@@ -338,7 +338,7 @@ async def _on_group_join_request(host, data, platform_id=None):
         if isinstance(auto, dict) and auto.get("strategy_id"):
             strategy = str(auto.get("strategy_id"))
             host.logger.info(
-                f"[入群申请] 群 {group_openid[-6:]} 成员 {member_openid[-6:]} 已被策略 {strategy} 自动通过"
+                f"[入群审批][申请] 群 {group_openid[-6:]} 成员 {member_openid[-6:]} 已被策略 {strategy} 自动通过"
             )
             # 自动通过 = 不需要人工处理，从待审批缓存里摘掉
             host._pending[group_openid] = [
@@ -358,11 +358,11 @@ async def _on_group_join_request(host, data, platform_id=None):
                 if await host._send_group_proactive(
                     group_openid, text, platform_id or host._known_groups.get(group_openid, "")
                 ):
-                    host.logger.info(f"[入群申请] 已推送自动通过提示到群 {group_openid[-6:]}")
+                    host.logger.info(f"[入群审批][申请] 已推送自动通过提示到群 {group_openid[-6:]}")
             return
 
         host.logger.info(
-            f"[入群申请] 群 {group_openid[-6:]} 收到申请"
+            f"[入群审批][申请] 群 {group_openid[-6:]} 收到申请"
             f"（{'新申请' if is_new else '刷新已有申请'}）"
             f" member={member_openid[-6:]} source={req['apply_source'] or '?'}"
         )
@@ -392,7 +392,7 @@ async def _notify_join_requests(host, group_openid, platform_id, reqs, *, source
         api = host._api_for_group_or_default(group_openid, platform_id or "")
         if api is None:
             host.logger.warning(
-                f"[入群申请] 群 {group_openid[-6:]} 找不到可用 API 客户端，通知跳过"
+                f"[入群审批][申请] 群 {group_openid[-6:]} 找不到可用 API 客户端，通知跳过"
             )
             return 0
 
@@ -404,7 +404,7 @@ async def _notify_join_requests(host, group_openid, platform_id, reqs, *, source
             if now - notified.get(host._req_key(r), 0) >= dedupe_sec
         ]
         if not fresh:
-            host.logger.debug(f"[入群申请] {source}通知：{len(reqs)} 条申请近期已通知过，跳过")
+            host.logger.debug(f"[入群审批][申请] {source}通知：{len(reqs)} 条申请近期已通知过，跳过")
             return 0
 
         pending = host._pending.get(group_openid) or []
@@ -427,25 +427,25 @@ async def _notify_join_requests(host, group_openid, platform_id, reqs, *, source
             )
             if len(fresh) > limit:
                 host.logger.info(
-                    f"[入群申请] {len(fresh)} 条新申请，按钮只带前 {limit} 条"
+                    f"[入群审批][申请] {len(fresh)} 条新申请，按钮只带前 {limit} 条"
                     f"（行数上限 {button_kit.MAX_ROWS}），其余请用 /群管 审批 处理"
                 )
         elif buttons_on:
-            host.logger.info("[入群申请] 当前 AstrBot 版本不支持按钮回调，转为纯文本通知")
+            host.logger.info("[入群审批][申请] 当前 AstrBot 版本不支持按钮回调，转为纯文本通知")
 
         ok = await host._send_group_proactive(
             group_openid, text, platform_id or "", keyboard=keyboard
         )
         if not ok:
             host.logger.warning(
-                f"[入群申请] 群 {group_openid[-6:]} 推送申请通知失败"
+                f"[入群审批][申请] 群 {group_openid[-6:]} 推送申请通知失败"
                 f"（QQ 主动消息可能受权限/频控限制，可用 /群管 审批 手动查看）"
             )
             return 0
         for r in fresh:
             notified[host._req_key(r)] = now
         host.logger.info(
-            f"[入群申请] 已推送 {len(fresh)} 条申请通知到群 {group_openid[-6:]}"
+            f"[入群审批][申请] 已推送 {len(fresh)} 条申请通知到群 {group_openid[-6:]}"
             f"（来源={source}，按钮={button_kit.describe_keyboard(keyboard) if keyboard else '无'}）"
         )
         return len(fresh)

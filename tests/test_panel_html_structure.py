@@ -46,8 +46,9 @@ class PanelJsBehaviorTest(unittest.TestCase):
     _js_dir = Path(__file__).resolve().parent.parent / "pages" / "dashboard" / "js"
     JS = "\n".join(p.read_text(encoding="utf-8") for p in sorted(_js_dir.glob("app*.js")))
 
-    def test_verdict_row_is_fully_clickable(self):
-        self.assertIn("tr.onclick = () => showVerdictDetail(v);", self.JS)
+    def test_verdict_card_is_fully_clickable(self):
+        self.assertIn("card.onclick = () => showVerdictDetail(v);", self.JS)
+        self.assertIn('card.className = "vcard"', self.JS)
         self.assertNotIn('data-vd="${v.id}"', self.JS)
 
     def test_row_buttons_stop_propagation(self):

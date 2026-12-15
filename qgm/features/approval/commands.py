@@ -41,7 +41,7 @@ async def _cmd_review(host, event, parts):
         op = "approve" if cmd == "/通过" else "decline"
 
         host.logger.info(
-            f"[审批][指令] start group={host._group_label(g)} "
+            f"[入群审批][指令] start group={host._group_label(g)} "
             f"member={host._member_label(g, member_openid)} op={op} by={host._member_label(g, event.get_sender_id())}"
         )
         ok, err = await host._apply_join_decision(
@@ -49,7 +49,7 @@ async def _cmd_review(host, event, parts):
         )
         if not ok:
             host.logger.warning(
-                f"[审批][指令] failed group={host._group_label(g)} "
+                f"[入群审批][指令] failed group={host._group_label(g)} "
                 f"member={host._member_label(g, member_openid)} op={op} error={err}")
             await host._reply(event, host._render("msg_approve_failed", error=err))
             return

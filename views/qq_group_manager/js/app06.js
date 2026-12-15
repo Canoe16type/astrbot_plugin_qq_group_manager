@@ -1,6 +1,6 @@
 const drawer=document.getElementById('drawer'), scrim=document.getElementById('scrim'),
       dlist=document.getElementById('dlist'), dq=document.getElementById('dq');
-let curTab='guide';
+let curTab='docs';
 
 const openKeys=new Set();                 /* 已展开的卡片（key = 页签:条目id） */
 /* 「去这里」按钮文案：设置类写「去设置：xxx」，其余写「去这里：xxx」 */
@@ -27,7 +27,13 @@ function card(t){
       </div>
     </div></div>`;
 }
-dlist.onclick=e=>{                        /* 复制 Markdown 写法 / 点问题条展开收起 */
+dlist.onclick=e=>{                        /* 文档导航 / 返回 / 复制 Markdown / 展开问题条 */
+  const dk=e.target.closest("[data-doc-key]");
+  if(dk){docKey=dk.dataset.docKey;renderDocs();return;}
+  const db=e.target.closest("[data-doc-back]");
+  if(db){docKey='';renderDocs();return;}
+  const dt=e.target.closest("[data-doc-toc]");
+  if(dt){const t=dlist.querySelector('.doc-toc');if(t)t.classList.toggle('open');return;}
   const cp=e.target.closest("[data-mdcopy]");
   if(cp){
     const it=HELP.md[Number(cp.dataset.mdcopy)];
@@ -43,6 +49,26 @@ const TABMETA={
   guide:['使用指南','完整 docs/GUIDE.md，自包含 HTML 阅读器'],
   md:['Markdown 大全','按 QQ 官方「Markdown 消息」核对：每条给可复制的写法，并演示渲染效果'],
   tplvars:['模板变量','每个模板变量的含义、纯文本 / Markdown 差异与空值行为'],
+  docs:['文档','帮助中心文档：手册、操作、支持、安全与许可'],
+};
+const DOC_NAV=[
+  ['使用',[['guide','完整手册'],['operations','操作入口']]],
+  ['排障',[['support','支持与反馈'],['security','安全策略']]],
+  ['开发',[['contributing','参与贡献'],['conduct','行为准则']]],
+  ['许可',[['mit','MIT 许可证'],['sources','词库来源'],['disclaimer','词库免责声明'],['notices','第三方许可证']]],
+];
+let docKey='', docLoading=false; const docCache={};
+const DOC_DESC={
+  guide:'安装、配置、审核、成员、备份与排障',
+  operations:'指令、面板、查看操作对照',
+  support:'版本、自检、复现信息与反馈',
+  security:'漏洞报告与安全边界',
+  contributing:'测试、提交与发布流程',
+  conduct:'社区交流规范',
+  mit:'能做什么、不能做什么、中英对照',
+  sources:'词库出处与用途',
+  disclaimer:'使用风险与责任边界',
+  notices:'上游许可证全文',
 };
 /* 搜索排序：搜索串命中「标题/指令名」的排在只有正文提到关键词的前面。
    否则搜「禁言」会先冒出正文里捎带提到它的置信度说明，要滑半天才找到指令本身。 */
@@ -91,8 +117,87 @@ function mdCard(t, i){
     ${grid}
   </div>`;
 }
-
-let guideHtml = "", guideLoading = false;
+function docNavFrom(groups){
+  return `<div class="doc-nav">`+groups.map(([g,items])=>`<div class="doc-nav-group"><div class="doc-nav-head"><span>${g.slice(0,1)}</span><b>${g}</b></div><div class="doc-nav-list">${items.map(([k,t])=>`<button class="doc-nav-item" data-doc-key="${k}"><span class="doc-nav-copy"><b>${t}</b><small>${DOC_DESC[k]||''}</small></span><span class="doc-nav-arrow">→</span></button>`).join('')}</div></div>`).join('')+`</div>`;
+}
+function docNavHtml(){
+  return `<div class="doc-hero"><div><span class="doc-kicker">DOCUMENTATION</span><h3>文档中心</h3><p>安装、排障、开发与许可，按任务查找。内容按需加载。</p></div><div class="doc-hero-meta"><b>${DOC_NAV.reduce((n,x)=>n+x[1].length,0)}</b> 篇文档<br><span>帮助中心 · 1.20.0</span></div></div>`+
+    `<div class="doc-nav">`+DOC_NAV.map(([g,items])=>`<div class="doc-nav-group"><div class="doc-nav-head"><span>${g.slice(0,1)}</span><b>${g}</b></div><div class="doc-nav-list">${items.map(([k,t])=>`<button class="doc-nav-item" data-doc-key="${k}"><span class="doc-nav-copy"><b>${t}</b><small>${DOC_DESC[k]||''}</small></span><span class="doc-nav-arrow">→</span></button>`).join('')}</div></div>`).join('')+`</div>`;
+}
+function renderDocShell(data){
+  return `<div class="doc-reader"><div class="doc-reader-head"><button class="mini ghost" data-doc-back="1">← 文档</button><div class="doc-reader-title"><h3>${esc(data.title||'')}</h3><p>来源：<code>${esc(data.source||'')}</code> · 版本 ${esc(data.version||'')}</p></div></div><details class="doc-toc-mobile"><summary>本页目录</summary><div class="doc-toc-mobile-body">${data.toc||''}</div></details><div class="doc-layout"><aside class="doc-toc"><div class="doc-toc-title">目录</div>${data.toc||''}</aside><article class="doc doc-body">${data.html||''}</article></div></div>`;
+}
+async function loadDoc(key){
+  if(docCache[key]) return docCache[key];
+  docLoading=true;
+  try { const r=await helpBridge.apiGet('doc/'+key); docCache[key]=r; return r; }
+  finally { docLoading=false; }
+}
+function decorateDocTables(root){
+  root.querySelectorAll('table').forEach(table=>{
+    if(table.classList.contains('md-table')) return;
+    const heads=[...table.querySelectorAll('thead th')].map(x=>x.textContent.trim());
+    if(!heads.length) return;
+    table.classList.add('md-table');
+    table.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{td.dataset.label=heads[i]||'';}));
+  });
+}
+function scrollDocTo(id){
+  const el=dlist.querySelector('#'+CSS.escape(id)); if(!el) return false;
+  const top=el.getBoundingClientRect().top-dlist.getBoundingClientRect().top+dlist.scrollTop-14;
+  dlist.scrollTo({top:Math.max(0,top),behavior:"smooth"}); return true;
+}
+function markDocText(root,q){
+  root.querySelectorAll("mark.doc-hit").forEach(m=>m.replaceWith(document.createTextNode(m.textContent)));
+  root.normalize();
+  if(!q) return 0;
+  const body=root.querySelector(".doc-body"); if(!body) return 0;
+  const walker=document.createTreeWalker(body,NodeFilter.SHOW_TEXT,{acceptNode(n){
+    if(!n.nodeValue||!n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+    const p=n.parentElement; if(!p||p.closest("pre,code,script,style,.doc-toc,.doc-toc-mobile")) return NodeFilter.FILTER_REJECT;
+    return n.nodeValue.toLowerCase().includes(q)?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;
+  }});
+  const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  let first=null, count=0;
+  for(const n of nodes){
+    const text=n.nodeValue, low=text.toLowerCase(); let pos=0, frag=document.createDocumentFragment();
+    while(true){const i=low.indexOf(q,pos); if(i<0){frag.appendChild(document.createTextNode(text.slice(pos)));break;} frag.appendChild(document.createTextNode(text.slice(pos,i))); const m=document.createElement("mark"); m.className="doc-hit"; m.textContent=text.slice(i,i+q.length); frag.appendChild(m); if(!first)first=m; count++; pos=i+q.length;}
+    n.parentNode.replaceChild(frag,n);
+  }
+  const _tid=first && first.closest("[id]")?.id; if(_tid) scrollDocTo(_tid);
+  return count;
+}
+function renderDocs(){
+  dlist.classList.add('doc-scroll');
+  const q=(dq.value||'').trim().toLowerCase();
+  if(dq) dq.placeholder=docKey?'搜索当前文档目录…':'搜索文档标题或说明…';
+  if(!docKey){
+    dlist.style.overflow='';
+    if(q){
+      const hit=DOC_NAV.map(([g,items])=>[g,items.filter(([k,t])=>((t+' '+(DOC_DESC[k]||'')).toLowerCase().includes(q)))]).filter(x=>x[1].length);
+      dlist.innerHTML=`<div class="dgroup">搜索结果：${esc(q)}</div>`+(hit.length?docNavFrom(hit):emptyBox('search','没有匹配的文档'));
+    } else dlist.innerHTML=`<div class="dgroup">文档中心 · 按任务查找，点击进入</div>`+docNavHtml();
+    return;
+  }
+  const data=docCache[docKey];
+  if(!data){ dlist.innerHTML=emptyBox('search','正在加载文档…'); loadDoc(docKey).then(()=>{if(curTab==='docs')renderDocs();}).catch(()=>{dlist.innerHTML=emptyBox('search','文档加载失败');}); return; }
+  if(data.css && !document.getElementById('qgm-doc-css')){
+    const st=document.createElement('style');st.id='qgm-doc-css';st.textContent=data.css;document.head.appendChild(st);
+  }
+  dlist.style.overflow=''; dlist.innerHTML=renderDocShell(data);
+  decorateDocTables(dlist);
+  const tocBtn=dlist.querySelector('[data-doc-toc]');
+  if(tocBtn) tocBtn.onclick=()=>{const t=dlist.querySelector('.doc-toc');if(t)t.classList.toggle('open');};
+  dlist.querySelectorAll('.doc-toc a,.doc-toc-mobile a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const id=(a.getAttribute('href')||'').slice(1);scrollDocTo(id);const t=dlist.querySelector('.doc-toc');if(t)t.classList.remove('open');}));
+  if(q){
+    const links=[...dlist.querySelectorAll('.doc-toc a,.doc-toc-mobile a')]; let count=0;
+    links.forEach(a=>{const hit=(a.textContent||'').toLowerCase().includes(q);a.style.display=hit?'':'none';if(hit)count++;});
+    const info=document.createElement('div'); info.className='doc-search-hint';
+    info.textContent=count?`当前文档目录匹配 ${count} 项，点击目录跳转`:'当前文档目录没有匹配项';
+    dlist.querySelector('.doc-body')?.prepend(info);
+  }
+}
+let guideHtml = "", guideLoading = false, guideHost = null, guideTheme = "";
 const helpBridge = bridge;
 async function loadGuideHtml(){
   if(guideLoading) return;
@@ -108,14 +213,19 @@ async function loadGuideHtml(){
 }
 function render(){
   const q=dq.value.trim().toLowerCase();
+  if(curTab==='docs'){ renderDocs(); return; }
+  dlist.classList.remove('doc-scroll');
   if(curTab!=='guide') dlist.style.overflow='';
   if(curTab==='guide'){
+    const _theme = document.documentElement.dataset.theme || "light";
+    if(guideHost && guideTheme === _theme){ dlist.replaceChildren(guideHost); return; }
     if(!guideHtml){ if(!guideLoading) loadGuideHtml(); dlist.innerHTML = emptyBox("search", "正在加载完整使用指南…"); return; }
     const parsed = new DOMParser().parseFromString(guideHtml, "text/html");
     parsed.querySelectorAll("script").forEach((x) => x.remove());
     const host = document.createElement("div");
     host.className = "guide-shadow-host";
-    host.dataset.theme = document.documentElement.dataset.theme || "light";
+    host.dataset.theme = _theme;
+    guideHost = host; guideTheme = _theme;
     host.style.cssText = "display:block;width:100%;height:calc(100vh - 178px);overflow:auto";
     const sr = host.attachShadow({ mode: "open" });
     const style = document.createElement("style");
@@ -150,7 +260,6 @@ function render(){
       : emptyBox("search", "没有匹配项，试试「标题」「图片」「链接」「列表」「@」")) + tabHint(q);
     return;
   }
-
     dlist.innerHTML = (list.length
       ? `<div class="dgroup">${TABMETA[curTab][0]} · ${TABMETA[curTab][1]}</div>`+list.map(card).join('')
       : emptyBox("search", "本分类没有匹配项，试试错误码数字（如 11251）或指令名（如 禁言）")) + tabHint(q);
@@ -158,9 +267,8 @@ function render(){
 function openHelp(tab,id){
   if(tab){curTab=tab;[...document.querySelectorAll('#seg button')].forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));}
   const drawerEl=document.getElementById('drawer');
-  if(drawerEl){const doc=curTab==='guide';drawerEl.classList.toggle('docmode',doc);drawerEl.style.width=doc?'100vw':'';drawerEl.style.maxWidth=doc?'100vw':'';}
+  if(drawerEl){const doc=curTab==='guide'||curTab==='docs';drawerEl.classList.toggle('docmode',doc);drawerEl.classList.toggle('docs-mode',curTab==='docs');drawerEl.style.width=doc?'100vw':'';drawerEl.style.maxWidth=doc?'100vw':'';}
   const ds=document.querySelector('.dsearch'); if(ds) ds.style.display=(curTab==='guide')?'none':'';
-  if(curTab==='guide') guideHtml='';
   if(id){dq.value='';openKeys.add(curTab+':'+id);}
   render(); drawer.classList.add('on'); scrim.classList.add('on'); setTimeout(()=>dq.focus(),180);
   if(id){const el=dlist.querySelector(`[data-k="${curTab}:${id}"]`);
@@ -169,15 +277,14 @@ function openHelp(tab,id){
                 el.scrollIntoView({block:'center'}); flash(el);}}
 }
 function closeHelp(){drawer.classList.remove('on');scrim.classList.remove('on');}
-document.getElementById('helpBtn').onclick=()=>openHelp('guide');
+document.getElementById('helpBtn').onclick=()=>openHelp('docs');
 document.getElementById('closeBtn').onclick=closeHelp;
 scrim.onclick=closeHelp;
 document.getElementById('seg').onclick=e=>{if(e.target.dataset.tab){openHelp(e.target.dataset.tab);}};
 dq.oninput=render;
 document.addEventListener('keydown',e=>{
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openHelp('guide');}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openHelp('docs');}
   if(e.key==='Escape')closeHelp();});
-
 /* ================= 成员档案（openid <-> 昵称/备注） ================= */
 (function () {
   // 官方只给 member_openid，没有昵称；名字、备注都在这里维护。
@@ -185,13 +292,11 @@ document.addEventListener('keydown',e=>{
   const bridge = window.AstrBotPluginPage;
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
   let groupsLoaded = false;
   let current = "";
   let rejoinEnabled = true;
   let page = 1;
   let total = 0;
-
   function toast(msg, isErr) {
     const el = $("modToast");
     if (!el) { console.log(msg); return; }
@@ -202,7 +307,6 @@ document.addEventListener('keydown',e=>{
     // 出错信息（含接口返回的长句）留久一点，别还没看清就没了
     toast._t = setTimeout(() => el.classList.remove("show"), isErr ? 6000 : 2600);
   }
-
   async function ensureGroups() {
     if (groupsLoaded) return;
     try {
@@ -231,14 +335,12 @@ document.addEventListener('keydown',e=>{
       toast("群列表加载失败：" + e, true);
     }
   }
-
   function fmtTs(ts) {
     if (!ts) return "-";
     const d = new Date(Number(ts) * 1000);
     const p = (x) => String(x).padStart(2, "0");
     return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
   }
-
   function renderStats(st) {
     if (!st) { $("memStats").textContent = ""; return; }
     $("memStats").innerHTML =
@@ -247,7 +349,6 @@ document.addEventListener('keydown',e=>{
     set("mem-kpi-total", st.total); set("mem-kpi-active", st.active);
     set("mem-kpi-left", st.left); set("mem-kpi-named", st.named);
   }
-
   async function loadRejoin() {
     const want = current;
     const btn = $("btnMemRejoin");
@@ -264,7 +365,6 @@ document.addEventListener('keydown',e=>{
       btn.textContent = "多次文案：?";
     }
   }
-
   async function load() {
     await ensureGroups();
     await loadRejoin();
@@ -297,7 +397,6 @@ document.addEventListener('keydown',e=>{
     $("memPageInfo").textContent = total ? `第 ${res.page}/${pages} 页 · 共 ${total} 条` : "";
     $("memPrev").disabled = page <= 1;
     $("memNext").disabled = page >= pages;
-
     const items = res.items || [];
     if (!items.length) {
       $("memList").innerHTML =
@@ -337,7 +436,6 @@ document.addEventListener('keydown',e=>{
       <thead><tr><th>#</th><th>用户名 / 群昵称 / openid</th><th>备注</th><th>发言（记录）</th><th>入群（记录）</th><th>最近发言</th><th>状态</th><th>操作</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
   }
-
   async function update(openid, patch) {
     try {
       const r = await bridge.apiPost("members/update", Object.assign({ group: current, openid }, patch));
@@ -348,7 +446,6 @@ document.addEventListener('keydown',e=>{
       toast("保存失败：" + e, true);
     }
   }
-
   $("memGroup").addEventListener("change", (e) => {
     current = e.target.value;
     page = 1;
@@ -373,7 +470,6 @@ document.addEventListener('keydown',e=>{
   });
   $("memPrev").addEventListener("click", () => { if (page > 1) { page--; load(); } });
   $("memNext").addEventListener("click", () => { page++; load(); });
-
   $("memList").addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-act]");
     if (!btn) return;
@@ -411,7 +507,6 @@ document.addEventListener('keydown',e=>{
       await load();
     }
   });
-
   // 「官方同步」必须有明确反馈：按钮进入同步中状态（禁用 + 文案变化），
   // 结束无论成败都在工具条下方留一行结果（不只是一闪而过的 toast），
   // 失败时按错误码给一句能照做的建议。
@@ -452,7 +547,6 @@ document.addEventListener('keydown',e=>{
       btn.textContent = label;
     }
   });
-
   $("btnMemClearLeft").addEventListener("click", async () => {
     if (!current) { toast("先在左上角选一个群", true); return; }
     const ok = await showConfirm("删掉这个群所有「已退群」的档案？昵称和备注会一起消失，之后这些人退群只能显示短标识。");
@@ -462,7 +556,6 @@ document.addEventListener('keydown',e=>{
     toast(`已清理 ${r.removed} 条`);
     await load();
   });
-
   $("btnMemImport").addEventListener("click", () => {
     $("memImportBox").hidden = !$("memImportBox").hidden;
   });
@@ -478,51 +571,42 @@ document.addEventListener('keydown',e=>{
     $("memImportBox").hidden = true;
     await load();
   });
-
   window.__qqgmMembersLoad = () => {
     if (!$("memGroup").value) groupsLoaded = false; // 群列表可能在别处新增了群
     load();
   };
 })();
-
 /* ---------------- 入群自动审批（QQ 官方 /v2/groups/join_approval_strategy） ---------------- */
 (function () {
   const S = { list: [], platforms: [], platformId: "", editing: "", wlTarget: "", busy: false, pendingCreate: null, pendingCreateTimer: 0 };
-
   const box = () => $("appr-rows");
   const apiGet = (p, q) => bridge.apiGet(p, q || {});
   const apiPost = (p, b) => bridge.apiPost(p, b || {});
-
   function rowsMsg(msg, icon) {
     const tb = box();
     if (tb) tb.innerHTML = '<tr><td colspan="7">' + emptyBox(icon || "warn", msg) + "</td></tr>";
   }
-
   function fmtLeft(d) {
     if (d === null || d === undefined) return { txt: "—", warn: false };
     if (d < 0) return { txt: "已过期", warn: true };
     if (d === 0) return { txt: "今天到期", warn: true };
     return { txt: "剩 " + d + " 天", warn: d <= 7 };
   }
-
   function toRFC(v) {
     if (!v) return "";
     const d = new Date(v);
     return isNaN(d.getTime()) ? "" : d.toISOString();
   }
-
   /* 官方策略接口是"写完过一会儿列表才变"，只 reload 一次会像没生效。
      做法：本地状态先重绘（乐观更新），再延迟两次拉官方列表对账。 */
   let syncTimers = [];
   const SYNC_DELAYS = [800, 2000, 4500];
-
   /* 官方列表有 1~3s 延迟：写完先用 pending 兜住"我刚改过"的视觉状态，
      等官方数据跟上了再自动交还，避免刚点完又弹回旧值的鬼畜现象 */
   const PENDING_MS = 6000;
   let pendingDel = new Set();
   let pendingState = Object.create(null);
   let pendingTimer = 0;
-
   function holdPending(fn) {
     fn();
     clearTimeout(pendingTimer);
@@ -532,7 +616,6 @@ document.addEventListener('keydown',e=>{
       syncLater();               // 兜底时间到，以官方为准再对一次账
     }, PENDING_MS);
   }
-
   function applyPending(list) {
     const out = [];
     list.forEach((s) => {
@@ -554,7 +637,6 @@ document.addEventListener('keydown',e=>{
     syncTimers = SYNC_DELAYS.map((ms) =>
       setTimeout(() => loadApprovalStrategies(true), ms));
   }
-
   /* 所有按钮统一：点下去立刻有"处理中"反馈，异常也一定会弹提示（不再静默失败） */
   async function runAct(btn, fn) {
     if (S.busy) return;                     // 乐观重绘会换掉按钮节点，靠按钮 disabled 拦不住连点
@@ -581,7 +663,6 @@ document.addEventListener('keydown',e=>{
       btn.innerHTML = orig;
     }
   }
-
   async function loadApprovalStrategies(silent) {
     const q = { _t: Date.now() };            // 顺手破掉可能存在的 GET 缓存
     if (S.platformId) q.platform_id = S.platformId;
@@ -607,7 +688,6 @@ document.addEventListener('keydown',e=>{
     renderStrategies();
   }
   window.loadApprovalStrategies = loadApprovalStrategies;
-
   function updateApprovalKpis() {
     const list = S.list || [];
     let groups = 0;
@@ -622,7 +702,6 @@ document.addEventListener('keydown',e=>{
     set("appr-kpi-groups", groups);
     set("appr-kpi-users", users);
   }
-
   function renderPlatforms() {
     const sel = $("appr-platform");
     if (!sel) return;
@@ -649,7 +728,6 @@ document.addEventListener('keydown',e=>{
     sel.value = keep;
     S.platformId = keep;
   }
-
   /* 官方列表还没同步出来的新策略，先在表里占一行，别让人以为没创建成功 */
   function pendingRowHtml() {
     const p = S.pendingCreate;
@@ -663,7 +741,6 @@ document.addEventListener('keydown',e=>{
       <td><div class="appr-ops"><span class="sub">等 1~3s 或点「刷新」</span></div></td>
     </tr>`;
   }
-
   function renderStrategies() {
     const tb = box();
     if (!tb) return;

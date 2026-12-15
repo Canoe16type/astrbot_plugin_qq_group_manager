@@ -58,6 +58,7 @@ async def web_config_schema(host):
             "plugin": PLUGIN_NAME,
             "groups": groups,
             "providers": host._provider_options(),
+            "stt_providers": host._stt_provider_options(),
             # 这些配置在插件加载时读取，改完需要重载插件才生效，页面会提示
             "reload_required": {"member_event": ["enable_member_remove_notify", "member_remove_try_fetch_name"]},
         })

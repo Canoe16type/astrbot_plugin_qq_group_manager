@@ -33,7 +33,7 @@ async def _apply_join_decision(host, event, group_openid, platform_id, req, op, 
                 pending = host._pending.get(group_openid) or []
                 if not any(host._req_key(x) == host._req_key(req) for x in pending):
                     host.logger.info(
-                        f"[审批] 跳过重复处理（{via}）group={host._group_label(str(group_openid))} "
+                        f"[入群审批] 跳过重复处理（{via}）group={host._group_label(str(group_openid))} "
                         f"member={host._member_label(str(group_openid), member)}"
                     )
                     return False, "already_processed"
@@ -72,7 +72,7 @@ async def _apply_join_decision_locked(host, event, group_openid, platform_id, re
                 op=op, reject_reason=reason,
             )
         except QQApiError as e:
-            host.logger.error(f"[审批] 失败（{via}）: {e} group={host._group_label(str(group_openid))}")
+            host.logger.error(f"[入群审批] 失败（{via}）: {e} group={host._group_label(str(group_openid))}")
             return False, str(e)
         # 从待审批缓存移除，并清掉通知去重键——否则这条申请被处理掉之后，
         # 轮询仍可能因为去重表还没过期而反复提示。
@@ -82,7 +82,7 @@ async def _apply_join_decision_locked(host, event, group_openid, platform_id, re
         ]
         host._notified.get(group_openid, {}).pop(host._req_key(req), None)
         host.logger.info(
-            f"[审批] 完成（{via}）: group={host._group_label(str(group_openid))} op={op} "
+            f"[入群审批] 完成（{via}）: group={host._group_label(str(group_openid))} op={op} "
             f"member={host._member_label(str(group_openid), member_openid)} reason={reason or '-'}"
         )
         return True, ""
@@ -103,7 +103,7 @@ async def _list_requests_all_groups(host, event, page):
             try:
                 items = await host._refresh_requests(gid, pid)
             except Exception as e:  # noqa: BLE001
-                host.logger.debug(f"[审批] 汇总时拉取群 {gid} 失败: {e}")
+                host.logger.debug(f"[入群审批] 汇总时拉取群 {gid} 失败: {e}")
                 items = host._pending_list(gid)
             if not items:
                 continue
@@ -207,16 +207,16 @@ async def _flush_join_notify(host, group_openid, platform_id):
             if not batch:
                 return
             if not host._join_notify_enabled():
-                host.logger.debug("[入群申请] 通知已关闭，合并批次丢弃")
+                host.logger.debug("[入群审批][申请] 通知已关闭，合并批次丢弃")
                 return
-            host.logger.debug(f"[入群申请] 合并推送 {len(batch)} 条申请")
+            host.logger.debug(f"[入群审批][申请] 合并推送 {len(batch)} 条申请")
             await host._notify_join_requests(
                 group_openid, platform_id, batch, source="事件"
             )
         except asyncio.CancelledError:
             raise
         except Exception as e:
-            host.logger.error(f"[入群申请] 合并推送失败: {e}")
+            host.logger.error(f"[入群审批][申请] 合并推送失败: {e}")
         finally:
             host._join_notify_tasks.pop(group_openid, None)
 
@@ -232,7 +232,7 @@ def _schedule_join_notify(host, group_openid, platform_id):
         except RuntimeError as e:
             # 没有事件循环（理论上不会发生，事件回调本身就在循环里）。
             # 批次会留在 _join_fresh 里，下一条事件到达时会再次触发合并推送。
-            host.logger.warning(f"[入群申请] 无法创建合并任务（{e}），等下次事件重试")
+            host.logger.warning(f"[入群审批][申请] 无法创建合并任务（{e}），等下次事件重试")
 
 def _claim_join_welcome(host, group_openid, member_openid):
         """抢占该成员本次入群的欢迎发送权（先写表、后发送）。

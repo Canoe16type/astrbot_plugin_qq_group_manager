@@ -398,6 +398,67 @@ $("btn-lex-test").addEventListener("click", async () => {
     ${r.blocked_count ? `<div class="lex-hint">另有 ${r.blocked_count} 条命中被白名单拦下。</div>` : ""}`;
 });
 
+
+/* ---------------- 关于插件：首次自动显示，之后帮助中心可重看 ---------------- */
+const ABOUT_HTML = (version) => `
+<div class="about-wrap">
+  <div class="about-kicker">ABOUT · QQ GROUP MANAGER</div>
+  <h2 class="about-title">关于 QQ 群管插件</h2>
+  <p class="about-sub">把群规、审核、处罚、申诉、入群审批、成员档案和运维能力收进一套配置、一个面板。<span class="about-critical">它不是 QQ 官方产品，也不代表 QQ 官方立场。</span></p>
+  <div class="about-pills"><span>版本 ${esc(version || "-")}</span><span>AstrBot · qq_official</span><span>首次打开自动显示</span></div>
+  <div class="about-alert"><b>先记住一句：</b><span class="about-critical">AI 审核不是最终裁决。</span> 重要处罚先备份、先测试群验证；误判请撤销或申诉，不要让模型替管理员背锅。</div>
+  <div class="about-grid">
+    <section><h3>能做什么</h3><ul><li>举报审核、关键词/模型/图片判定</li><li>禁言、解除、撤回、踢人</li><li>入群审批、成员档案、多次文案</li><li>群规、词库、模板、备份恢复</li></ul></section>
+    <section><h3 class="about-bad">不能做什么</h3><ul><li>不能绕过 QQ 官方接口限制</li><li>不能保证 AI 判定 100% 正确</li><li>不能替代群主/管理员最终判断</li><li>不能防封号、解封、恢复被踢用户</li></ul></section>
+  </div>
+  <section class="about-wide"><h3>维护者不承诺什么</h3><p>本项目按“现状”提供，不承诺所有场景零误判、所有版本永久兼容、数据一定不会损坏、第三方服务不变更。项目规模较大，也无法承诺完全没有任何 bug，或使用过程中不会出现任何问题。</p><p>请自行备份，并在测试群验证后再用于生产群。</p></section>
+  <section class="about-wide"><h3>使用时注意</h3><ul><li class="about-warn">升级、恢复前先备份；恢复后先看自检。</li><li class="about-warn">AI 处罚可能误判，重要处罚建议人工复核。</li><li>手动禁言/撤回是管理员判断，插件不自动复核。</li><li class="about-warn">日志可能包含消息文本，注意日志目录权限。</li><li>正则词库默认关闭，不需要就不要开。</li></ul></section>
+  <section class="about-wide"><h3>性能与空间</h3><p class="about-warn">图片证据会持续占用磁盘，建议按“配额 × 1.5”预留；文件/语音不保存原始文件，但日志、判定记录、配置、备份仍占磁盘，整体建议额外预留 512MB～2GB。</p><p>详细估算与推荐档位：帮助中心 → 使用指南 →「性能影响与空间预留建议」。</p></section>
+  <section class="about-wide"><h3>二次分发与 MIT</h3><p>MIT License，Copyright (c) 2026 Canoe16type。允许使用、修改、分发；请保留 <code>LICENSE</code> 和版权声明，标注修改，不要暗示原作者为修改版背书，也不要用原作者或插件名义做误导宣传。完整文本见项目根目录 <code>LICENSE</code>。</p></section>
+  <section class="about-wide"><h3>反馈与联系</h3><p class="about-critical">不要发送 token、完整 openid 或完整消息原文。</p><p>GitHub Issues：github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues<br>邮箱：oc16games@outlook.com<br>项目主页：github.com/Canoe16type/astrbot_plugin_qq_group_manager</p><p class="hint">沙箱内不支持跳转外链，请复制地址到浏览器打开。</p></section>
+  <p class="about-where">完整说明：帮助中心 → 使用指南；操作入口：docs/OPERATIONS.md；许可证：LICENSE；版本：CHANGELOG.md。</p>
+</div>`;
+
+function showAboutOverlay(html) {
+  if (typeof openOverlay === "function") return openOverlay("about", html);
+  console.warn("[about] openOverlay 不可用，使用内置弹层");
+  const old = document.getElementById("about"); if (old) old.remove();
+  const wrap = document.createElement("div");
+  wrap.id = "about";
+  wrap.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px";
+  wrap.innerHTML = '<div style="background:var(--panel,#161d1f);color:var(--tx,#e8eef0);width:min(780px,96vw);max-height:88vh;overflow:auto;border:1px solid var(--line,#243033);border-radius:16px;padding:20px">' + html + '</div>';
+  wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+  document.body.appendChild(wrap);
+  return wrap;
+}
+function openAbout() {
+  console.log("[about] open");
+  const wrap = showAboutOverlay(ABOUT_HTML(""));
+  const know = document.createElement("button");
+  know.className = "btn"; know.textContent = "知道了";
+  know.onclick = async () => {
+    try { await bridge.apiPost("about/seen", {}) } catch (e) {}
+    wrap.remove();
+  };
+  const foot = document.createElement("div"); foot.className = "about-foot"; foot.appendChild(know);
+  wrap.querySelector(".about-wrap").appendChild(foot);
+  bridge.apiGet("about").then(r => {
+    const t = wrap.querySelector(".about-pills span");
+    if (t && r && r.version) t.textContent = "版本 " + r.version;
+  }).catch(e => console.warn("[about] 读取版本失败", e));
+}
+window.openAbout = openAbout;
+async function maybeAbout() {
+  try {
+    const r = await bridge.apiGet("about");
+    if (!r.seen) await openAbout();
+  } catch (e) {
+    console.warn("[about] 读取关于状态失败，先直接显示", e);
+    await openAbout();
+  }
+}
+function bindAbout() { const b = $("aboutBtn"); if (b) { b.onclick = openAbout; console.log("[about] bind ok"); } else { console.warn("[about] aboutBtn not found"); } }
+
 // ---------------- 初始化 ----------------
 (async function init() {
   initTheme();
@@ -412,6 +473,8 @@ $("btn-lex-test").addEventListener("click", async () => {
     $("platformList").innerHTML = emptyBox("warn", "bridge 初始化失败: " + esc(e.message));
     return;
   }
+  bindAbout();
+  maybeAbout();
   await loadStatus();
   applyTimeZone(state.status && state.status.timezone);
   syncTop("status");

@@ -6,6 +6,7 @@ import platform
 
 from ...kernel.constants import PLUGIN_VERSION
 from ...kernel import data_health
+from ..audit import evidence as audit_evidence
 
 
 async def _cmd_status(host, event, parts=None):
@@ -54,6 +55,11 @@ async def _cmd_selfcheck(host, event, parts=None):
             stats = host.mod.stats(g) or {}
         except Exception:
             stats = {}
+        try:
+            _es = audit_evidence.stats(host)
+            _es_text = f"{'开' if _es.get('enabled') else '关'}｜{_es.get('files', 0)} 张｜{round((_es.get('bytes') or 0)/1048576, 1)}/{round((_es.get('quota_bytes') or 0)/1048576)}MB｜保留 {_es.get('keep_days', 7)} 天"
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            _es_text = "检查失败"
         last = dict(host._mod_last_llm or {})
         budget = int(st.get("daily_budget") or 0)
         used = int(stats.get("today_llm_calls", 0) or 0)
@@ -74,6 +80,10 @@ async def _cmd_selfcheck(host, event, parts=None):
             f"／模型 {'开' if st.get('enable_model') else '关'}"
             f"／图片 {'开' if st.get('enable_vision') else '关'}",
             f"审核模型：{pid or '未配置（模型层会直接跳过，只跑关键词）'}",
+            f"兜底模型：{getattr(host, '_mod_fallback_provider_id', lambda: '')() or '未配置'}",
+            f"模型输入：图片 {'开' if st.get('enable_vision') else '关'}／文件 {'开' if st.get('enable_file_text') else '关'}／语音 {'开' if st.get('enable_voice_text') else '关'}",
+            f"文件/语音：文件 {st.get('file_max_mb', 5)}MB，语音 {st.get('voice_max_seconds', 60)}s，STT {getattr(host, '_stt_provider_id', lambda: '')() or '默认 STT'}",
+            f"图片证据：{_es_text}",
             f"今日模型调用：{used}" + (f" / 预算 {budget}" if budget > 0 else "（未设上限）"),
             f"累计判定 {stats.get('total', 0)} 条"
             f"｜本次统计以来缓存命中率 {round(float(stats.get('cache_rate') or 0) * 100)}%",

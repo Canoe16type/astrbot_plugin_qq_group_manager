@@ -142,13 +142,19 @@ def repair_missing(data_dir: str | Path) -> list[str]:
     with DATA_LOCK:
         for name, default in REPAIR_DEFAULTS.items():
             p = root / name
+            backup = None
             if p.exists():
-                continue
+                try:
+                    json.loads(p.read_text(encoding="utf-8"))
+                    continue
+                except Exception:
+                    backup = p.with_name(f"{p.name}.corrupt-{int(time.time())}.bak")
+                    p.replace(backup)
             p.parent.mkdir(parents=True, exist_ok=True)
             tmp = p.with_suffix(".tmp")
             tmp.write_text(json.dumps(default, ensure_ascii=False, indent=2), encoding="utf-8")
             tmp.replace(p)
-            repaired.append(name)
+            repaired.append(name + ("（旧文件已备份）" if backup else ""))
     return repaired
 
 

@@ -25,11 +25,11 @@ class GroupNicknameTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_group_nickname_becomes_display_name(self):
+    def test_group_nickname_kept_separate_from_username(self):
         self.reg.seen("g", "u1", name="QQ昵称", group_nickname="群昵称")
         rec = self.reg.get("g", "u1")
         self.assertEqual(rec["group_nickname"], "群昵称")
-        self.assertEqual(rec["nickname"], "群昵称", "群昵称应优先展示")
+        self.assertEqual(rec["nickname"], "QQ昵称", "用户昵称不能被群昵称覆盖")
 
     def test_manual_name_is_not_overwritten(self):
         self.reg.seen("g", "u1", name="QQ昵称", group_nickname="群昵称")

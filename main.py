@@ -45,6 +45,7 @@ from astrbot.api.star import Context, Star, StarTools
 from astrbot.api.web import json_response, request, stream_response
 
 from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
+from .qgm.kernel.msg_dedup import MessageDedup
 
 from .plugin_logger import LOG_CONTEXT
 from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
@@ -86,6 +87,7 @@ from .qgm.features.audit import engine as audit_engine
 from .qgm.features.audit import quotes as audit_quotes
 from .qgm.features.audit import media as audit_media
 from .qgm.features.audit import helpers as audit_helpers
+from .qgm.features.audit import evidence as audit_evidence
 from .qgm.setup import init_plugin
 from .qgm.features.lexicon import upstream as lexicon_upstream
 from .qgm.features.status import report as status_report
@@ -884,11 +886,41 @@ class QQGroupManager(Star):
             self._data_restore_lock = asyncio.Lock()
         return self._data_restore_lock
 
+    def _platform_name_for_id(self, platform_id: str) -> str:
+        try:
+            inst = self.context.get_platform_inst(str(platform_id or ""))
+            if inst is not None:
+                return str(inst.meta().name or "")
+        except Exception:  # noqa: BLE001  # silent-cleanup（平台查找失败按不支持处理）
+            pass
+        return ""
+
+    def _is_supported_platform(self, event) -> bool:
+        try:
+            name = str(event.get_platform_name() or "") if hasattr(event, "get_platform_name") else ""
+            pid = str(event.get_platform_id() or "") if hasattr(event, "get_platform_id") else ""
+            if not name:
+                name = self._platform_name_for_id(pid)
+            if name in QQ_PLATFORM_NAMES:
+                return True
+            key = (name or "unknown", pid)
+            seen = getattr(self, "_unsupported_platform_logged", set())
+            if key not in seen:
+                seen.add(key)
+                self._unsupported_platform_logged = seen
+                self.logger.warning(
+                    f"[适配器][拒绝] name={name or 'unknown'} platform={pid[-6:] or '-'}；"
+                    f"插件仅支持 {sorted(QQ_PLATFORM_NAMES)}"
+                )
+            return False
+        except Exception:  # noqa: BLE001  # silent-cleanup（无法识别适配器按不支持处理）
+            return False
+
     def _web_group_allowed(self, group: str) -> bool:
         """Web API 插件层群范围校验；不要把前端传来的 group 直接当真。"""
         allowed = bool(group) and self._target_group_allowed(str(group), "")
         if not allowed:
-            self.logger.warning(f"[Web] 拒绝未纳管群 group={self._group_label(str(group))}")
+            self.logger.warning(f"[Web][拒绝]未纳管群 group={self._group_label(str(group))}")
         return allowed
 
     def _mod_cache_version(self, group: str) -> str:
@@ -946,6 +978,34 @@ class QQGroupManager(Star):
             """按钮点击：入群审批的「通过 / 拒绝」"""
             await self._consume_button_action(event)
 
+    def _dedup_inbound(self, event) -> str:
+        try:
+            # content fingerprint：QQ 重复推送时事件 ID 可能不同，按内容去重。
+            import hashlib
+            group = str(getattr(event, "get_group_id", lambda: "")() or "")
+            sender = str(getattr(event, "get_sender_id", lambda: "")() or "")
+            text = str(self._extract_text(event) or "")
+            media = []
+            for c in (getattr(getattr(event, "message_obj", None), "message", []) or []):
+                _name = type(c).__name__
+                _attrs = []
+                for attr in ("path", "url", "file", "file_", "name", "duration", "size"):
+                    v = getattr(c, attr, None)
+                    if v:
+                        _attrs.append(str(v))
+                if _attrs:
+                    media.append(_name + ":" + "|".join(_attrs))
+            key = hashlib.sha256(("|".join([group, sender, text] + sorted(media))).encode("utf-8", "ignore")).hexdigest()
+            d = getattr(self, "_message_dedup", None)
+            if d is None:
+                d = MessageDedup(); self._message_dedup = d
+            if d.seen(key, ttl=5):
+                self.logger.info(f"{self._ctx(event.get_platform_id(), group, sender)}[入站][去重] content duplicate")
+                return key
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            return ""
+        return ""
+
     @filter.event_message_type(EventMessageType.GROUP_MESSAGE)
     @_with_log_context
     async def on_group_message(self, event: AstrMessageEvent):
@@ -953,6 +1013,8 @@ class QQGroupManager(Star):
         try:
             # 极老版本 AstrBot 可能把按钮事件漏进来，兜一次；正常不会走到这里
             if await self._consume_button_action(event):
+                return
+            if self._dedup_inbound(event):
                 return
             await self._track_group_activity(event)
         except Exception as e:
@@ -963,6 +1025,8 @@ class QQGroupManager(Star):
 
     async def _consume_button_action(self, event: AstrMessageEvent) -> bool:
         """认领按钮点击并消费事件；返回是否真的处理了。回调路径绝不把异常抛给平台。"""
+        if not self._is_supported_platform(event):
+            return False
         try:
             if not await self._handle_button_interaction(event):
                 return False
@@ -1090,6 +1154,13 @@ class QQGroupManager(Star):
     @_with_log_context
     async def _on_group_member_add(self, data: dict, platform_id: str | None = None) -> None:
         """薄壳：成员事件见 qgm.features.members.events。"""
+        name = self._platform_name_for_id(platform_id) if platform_id else ""
+        if name and name not in QQ_PLATFORM_NAMES:
+            self.logger.warning(
+                f"{self._ctx(str(platform_id or ''), str(data.get('group_openid') or ''), str(data.get('member_openid') or ''))}"
+                f"[适配器][拒绝] 成员入群 name={name}"
+            )
+            return
         return await member_events.on_member_add(self, data, platform_id)
 
     async def _welcome_member_on_join(self, group_openid, member_openid, platform_id):
@@ -1119,6 +1190,13 @@ class QQGroupManager(Star):
     @_with_log_context
     async def _on_group_member_remove(self, data: dict, platform_id: str | None = None) -> None:
         """薄壳：成员事件见 qgm.features.members.events。"""
+        name = self._platform_name_for_id(platform_id) if platform_id else ""
+        if name and name not in QQ_PLATFORM_NAMES:
+            self.logger.warning(
+                f"{self._ctx(str(platform_id or ''), str(data.get('group_openid') or ''), str(data.get('member_openid') or ''))}"
+                f"[适配器][拒绝] 成员退群 name={name}"
+            )
+            return
         return await member_events.on_member_remove(self, data, platform_id)
 
     async def _resolve_member_name(self, group_openid: str, member_openid: str):
@@ -1261,6 +1339,7 @@ class QQGroupManager(Star):
         否则群里没人发消息时轮询不启动，入群申请通知永远不会推送。
         """
         self._refresh_timezone()
+        self._evidence_task = asyncio.create_task(self._evidence_loop())
         try:
             compat_probe.run(self.logger)
         except Exception as e:
@@ -1288,19 +1367,19 @@ class QQGroupManager(Star):
         mode = self._join_event_mode()
         buttons_on, perm, limit = self._join_button_options()
         self.logger.info(
-            f"[审批] 申请获取方式={mode}"
+            f"[入群审批] 申请获取方式={mode}"
             f"（{'事件为主+兜底轮询' if mode == 'event_first' else '纯轮询' if mode == 'interval' else '仅事件'}），"
             f"兜底间隔={self._poll_interval_seconds()}s"
         )
         if buttons_on and not self._button_channel_ready():
             self.logger.warning(
-                "[审批] 已开启「申请通知带审批按钮」，但当前 AstrBot 不满足按钮通道要求"
+                "[入群审批] 已开启「申请通知带审批按钮」，但当前 AstrBot 不满足按钮通道要求"
                 "（需要 AstrMessageEvent.get_button_interaction + filter.button_action，"
                 "后者缺失时点击事件会在唤醒阶段被丢弃），按钮自动禁用，退回纯文本通知"
             )
         elif buttons_on:
             self.logger.info(
-                f"[审批] 审批按钮已启用：权限={perm}（{'仅群主/管理员' if perm == 'admin' else '所有人可点，插件复核'}），"
+                f"[入群审批] 审批按钮已启用：权限={perm}（{'仅群主/管理员' if perm == 'admin' else '所有人可点，插件复核'}），"
                 f"每条通知最多 {limit} 个申请"
             )
         # 变体索引跟着词库走：这里同步建一次（词库没变时只是签名比对，很便宜），
@@ -1327,9 +1406,27 @@ class QQGroupManager(Star):
             name = ""
         return set_active_timezone(str(name or "Asia/Shanghai"))
 
+    async def _evidence_loop(self) -> None:
+        try:
+            while True:
+                await asyncio.to_thread(audit_evidence.cleanup, self)
+                await asyncio.sleep(6 * 3600)
+        except asyncio.CancelledError:
+            return
+        except Exception as e:  # noqa: BLE001  # silent-cleanup
+            self.logger.warning(f"[图片证据][清理] 失败：{e}")
+
     async def terminate(self) -> None:
         """插件禁用/重载时取消轮询任务，避免旧实例任务残留（会与
         新实例的轮询并发，导致重复请求甚至重复通知）。"""
+        etask = getattr(self, "_evidence_task", None)
+        self._evidence_task = None
+        if etask and not etask.done():
+            etask.cancel()
+            try:
+                await etask
+            except (asyncio.CancelledError, Exception):  # noqa: BLE001  # silent-cleanup
+                pass
         task = self._poll_task
         self._poll_task = None
         if task and not task.done():
@@ -1739,6 +1836,12 @@ class QQGroupManager(Star):
         """薄壳：见 qgm/features/approval/service.py。"""
         return approval_service._join_button_options(self)
 
+    def _pending_list(self, group_openid: str) -> list:
+        try:
+            return list(self._pending.get(str(group_openid), []) or [])
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            return []
+
     def _upsert_pending(self, group_openid: str, req: dict) -> bool:
         """把一条申请并入待审批缓存，返回它是否是**新**申请。
 
@@ -1933,7 +2036,13 @@ class QQGroupManager(Star):
         if group:
             parts.append(f"群 {self._group_label(group)}")
         if member:
-            parts.append(f"成员 {self._member_label(group, member)}")
+            label = self._member_label(group, member)
+            try:
+                role = self.members.role(group, member)
+            except Exception:  # noqa: BLE001  # silent-cleanup
+                role = ""
+            role_label = {"owner": "群主", "admin": "管理员", "member": "成员"}.get(role, "")
+            parts.append(f"成员 {label}" + (f" 角色={role_label}" if role_label else ""))
         if record is not None:
             parts.append(f"记录 #{record}")
         return ("[" + "|".join(parts) + "] ") if parts else ""
@@ -2090,6 +2199,30 @@ class QQGroupManager(Star):
     async def _mod_provider_info(self, event: Optional[AstrMessageEvent]=None, vision: bool=False, group: str=''):
         """薄壳：见 qgm/features/audit/helpers.py。"""
         return await audit_helpers._mod_provider_info(self, event, vision, group)
+
+    def _extract_aux_media(self, event):
+        return audit_media.extract_aux_media(self, event)
+
+    def _stt_provider_options(self) -> list[dict]:
+        out = []
+        try:
+            for p in self.context.get_all_stt_providers():
+                m = p.meta(); cfg = getattr(p, "provider_config", {}) or {}
+                pid = str(cfg.get("id") or getattr(m, "id", "") or "")
+                out.append({"id": pid, "display": pid or str(getattr(m, "name", "") or "STT")})
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            pass
+        return out
+
+    def _stt_provider_id(self) -> str:
+        try:
+            return str(self._read_config_value(("moderation", "stt_provider_id"), default="", legacy_keys=("stt_provider_id",)) or "").strip()
+        except Exception:  # noqa: BLE001  # silent-cleanup
+            return ""
+
+    def _mod_fallback_provider_id(self) -> str:
+        """薄壳：见 qgm/features/audit/helpers.py。"""
+        return audit_helpers._mod_fallback_provider_id(self)
 
     async def _mod_provider_id(self, event: Optional[AstrMessageEvent]=None, vision: bool=False, group: str=''):
         """薄壳：见 qgm/features/audit/helpers.py。"""
@@ -2966,6 +3099,12 @@ class QQGroupManager(Star):
                     "error": str(ex),
                 })
                 continue
+            _code = (getattr(self, "_join_error_code", {}) or {}).get(g)
+            if _code == 11703:
+                self.logger.warning(f"{self._ctx(pid, g, '')}[入群审批][申请][查询] 机器人不是群管理员（11703），无法读取申请")
+                errors.append({"group_openid": g, "group_display": label, "bot": e.get("bot") or "", "error": "机器人不是群管理员（11703），请给它管理员权限后再刷新"})
+            elif _code:
+                errors.append({"group_openid": g, "group_display": label, "bot": e.get("bot") or "", "error": f"接口错误（{_code}）"})
             for r in pending:
                 rows.append({
                     "seq": len(rows) + 1,  # 汇总模式下跨群连续编号
@@ -2998,6 +3137,45 @@ class QQGroupManager(Star):
     async def web_logs_stream(self):
         """薄壳：status_web。"""
         return await status_web.web_logs_stream(self)
+
+    async def web_docs_nav(self):
+        return await status_web.web_docs_nav(self)
+
+    async def web_doc_guide(self):
+        return await status_web.web_doc(self, "guide")
+
+    async def web_doc_operations(self):
+        return await status_web.web_doc(self, "operations")
+
+    async def web_doc_support(self):
+        return await status_web.web_doc(self, "support")
+
+    async def web_doc_security(self):
+        return await status_web.web_doc(self, "security")
+
+    async def web_doc_contributing(self):
+        return await status_web.web_doc(self, "contributing")
+
+    async def web_doc_conduct(self):
+        return await status_web.web_doc(self, "conduct")
+
+    async def web_doc_mit(self):
+        return await status_web.web_doc(self, "mit")
+
+    async def web_doc_sources(self):
+        return await status_web.web_doc(self, "sources")
+
+    async def web_doc_disclaimer(self):
+        return await status_web.web_doc(self, "disclaimer")
+
+    async def web_doc_notices(self):
+        return await status_web.web_doc(self, "notices")
+
+    async def web_about(self):
+        return await status_web.web_about(self)
+
+    async def web_about_seen(self):
+        return await status_web.web_about_seen(self)
 
     async def web_logs_clear(self):
         """薄壳：status_web。"""

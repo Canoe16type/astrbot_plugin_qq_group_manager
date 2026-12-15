@@ -90,6 +90,17 @@ def _sender_member_role(event) -> str:
     return str(role or "").strip().lower()
 
 
+def _sender_username(event) -> str:
+    """QQ 官方 author.username：用户昵称；不能拿 member_nickname 兜底。"""
+    raw = getattr(getattr(event, "message_obj", None), "raw_message", None)
+    author = raw.get("author") if isinstance(raw, dict) else getattr(raw, "author", None) if raw is not None else None
+    if isinstance(author, dict):
+        v = author.get("username") or ""
+    else:
+        v = getattr(author, "username", "") if author is not None else ""
+    return str(v or "").strip()
+
+
 def _sender_display_name(event) -> str:
     """优先 QQ 1.8 事件新增的 member_nickname（群内昵称），退回 username。"""
     raw = getattr(event.message_obj, "raw_message", None)
@@ -206,12 +217,16 @@ def _record_member_seen(host, event):
             sid = str(event.get_sender_id() or "")
             if not g or not sid or not host._group_in_scope(g, event.get_platform_id()):
                 return
-            sname = str(event.get_sender_name() or "").strip()
-            name = sname if (sname and sname != sid) else ""
+            name = _sender_username(event)
+            if not name:
+                sname = str(event.get_sender_name() or "").strip()
+                gnick = _sender_group_nickname(event)
+                name = sname if (sname and sname != sid and sname != gnick) else ""
             host.members.seen(g, sid, name=name,
-                              group_nickname=_sender_group_nickname(event))
+                              group_nickname=_sender_group_nickname(event),
+                              role=_sender_member_role(event))
         except Exception as e:  # noqa: BLE001
-            host.logger.debug(f"[成员档案] 记录发言失败: {e}")
+            host.logger.debug(f"[成员] 记录发言失败: {e}")
 
 def _member_event_seen(host, event_id):
         """退群/入群事件去重：平台重投或重连补发时，同一事件只处理一次。"""

@@ -19,7 +19,7 @@ def _mod_resolve_reported(host, event):
         """
         out = {
             "quoted": False, "resolved": False, "id": "", "text": "",
-            "sender": "", "sender_name": "", "member_role": "", "images": [], "ts": time.time(),
+            "sender": "", "sender_name": "", "member_role": "", "images": [], "files": [], "voices": [], "ts": time.time(),
         }
         g = event.get_group_id()
         if not g:
@@ -27,6 +27,8 @@ def _mod_resolve_reported(host, event):
         message_id = ""
         quoted_content = ""
         quoted_images = []
+        quoted_files = []
+        quoted_voices = []
         unsupported = ""
         try:
 
@@ -41,7 +43,15 @@ def _mod_resolve_reported(host, event):
                 chain_parts = []
                 for sub in (getattr(reply, "chain", None) or []):
                     cname = type(sub).__name__
-                    if cname in ("Voice", "Record", "Video", "File", "Node"):
+                    if cname in ("Voice", "Record"):
+                        _u = str(getattr(sub, "path", "") or getattr(sub, "url", "") or getattr(sub, "file", "") or "")
+                        if _u: quoted_voices.append({"url": _u, "duration": int(getattr(sub, "duration", 0) or 0)})
+                        continue
+                    if cname == "File":
+                        _u = str(getattr(sub, "path", "") or getattr(sub, "url", "") or getattr(sub, "file_", "") or getattr(sub, "file", "") or "")
+                        if _u: quoted_files.append({"url": _u, "name": str(getattr(sub, "name", "") or "file")})
+                        continue
+                    if cname in ("Video", "Node"):
                         unsupported = cname.lower()
                         continue
                     if cname == "Image":
@@ -71,6 +81,17 @@ def _mod_resolve_reported(host, event):
                 for u in host._quote_attachments_from_raw(raw):
                     if u not in quoted_images:
                         quoted_images.append(u)
+                import re as _re
+                for _m in _re.finditer(r"(?:类型|type)[:：]\s*([^\n\r]+?)[\s\S]{0,80}?(?:URL|url)[:：]\s*(https?://[^\s\"']+)", quoted_content or ""):
+                    _kind, _url = _m.group(1), _m.group(2)
+                    if any(k in _kind for k in ("语音", "音频", "voice", "audio")):
+                        quoted_voices.append({"url": _url, "duration": 0})
+                    elif any(k in _kind for k in ("图片", "image")):
+                        if _url not in quoted_images: quoted_images.append(_url)
+                    else:
+                        quoted_files.append({"url": _url, "name": "file"})
+                if quoted_files or quoted_voices or quoted_images:
+                    host.logger.info(f"[引用][解析] images={len(quoted_images)} files={len(quoted_files)} voices={len(quoted_voices)}")
         except Exception:
             # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
             pass
@@ -94,7 +115,7 @@ def _mod_resolve_reported(host, event):
                         f"{host._ctx('', g, str(r.get('sender') or ''))}[审核] 纯图片引用按图片 URL 命中缓存"
                     )
                     break
-        if rec is None and not quoted_content.strip():
+        if rec is None and not quoted_content.strip() and not quoted_files and not quoted_voices:
             # 不再用“最近图片”猜被举报对象；命中不到就明确提示引用失效/类型不支持。
             if unsupported:
                 out["unsupported"] = unsupported
@@ -103,6 +124,8 @@ def _mod_resolve_reported(host, event):
             else:
                 out["unsupported"] = "unknown"
             out["images"] = quoted_images
+            out["files"] = quoted_files
+            out["voices"] = quoted_voices
             host.logger.info(
                 f"{host._ctx('', g)}[审核] 引用无法定位：unsupported={out['unsupported']} "
                 f"images={len(quoted_images)}"
@@ -114,9 +137,11 @@ def _mod_resolve_reported(host, event):
             items = host._quote_forward_items(quoted_content)
             out["text"] = "\n".join(items) if items else quoted_content
             out["images"] = quoted_images
+            out["files"] = quoted_files
+            out["voices"] = quoted_voices
             # 内容有、发送者没定位到（引用的是 10 分钟以前的消息）：
             # 不冒充已定位，但也不放弃审核——交给上层走「只判定不处罚」。
-            if out["text"].strip() or out["images"]:
+            if out["text"].strip() or out["images"] or out["files"] or out["voices"]:
                 out["unattributed"] = True
             host.logger.debug(
                 f"{host._ctx('', g)}[审核] 引用未命中缓存: 摘要长度={len(quoted_content)} items={items[:3]} "
@@ -147,6 +172,8 @@ def _mod_resolve_reported(host, event):
             "sender_name": str(rec.get("sender_name") or ""),
             "member_role": str(rec.get("member_role") or ""),
             "images": images[:4],
+            "files": quoted_files,
+            "voices": quoted_voices,
             "ts": float(rec.get("ts") or time.time()),
         })
         return out
@@ -169,28 +196,13 @@ def _extract_quote_from_raw(host, raw):
             scene = getattr(raw, "message_scene", None) or {}
             ref = getattr(raw, "message_reference", None) or {}
 
-            # 调试：完整 dump 引用事件的关键字段，确认真实 payload 结构
             try:
-                import json as _json
-
-                def _d(v):
-                    if isinstance(v, (dict, list)):
-                        try:
-                            return _json.dumps(v, ensure_ascii=False)
-                        except Exception:
-                            return str(v)
-                    return str(v)
-
                 host.logger.debug(
-                    "引用消息原始结构: "
-                    f"id={getattr(raw, 'id', '')!r} "
-                    f"message_type={getattr(raw, 'message_type', '')!r} "
-                    f"msg_elements={_d(elems)} "
-                    f"message_scene={_d(scene)} "
-                    f"message_reference={_d(ref)}"
+                    f"引用消息结构: msg_elements={len(elems)} "
+                    f"attachments={sum(len((e.get('attachments') if isinstance(e, dict) else getattr(e, 'attachments', None)) or []) for e in elems[:1])} "
+                    f"content_len={len(str((elems[0].get('content') if isinstance(elems[0], dict) else getattr(elems[0], 'content', '')) if elems else '') or '')}"
                 )
-            except Exception:
-                # noqa: BLE001  # silent-cleanup —— 解析/读取兜底，失败即跳过
+            except Exception:  # noqa: BLE001  # silent-cleanup
                 pass
 
             # 1) 引用元素里直接带被引用消息 ID（REFIDX 格式）与原文
