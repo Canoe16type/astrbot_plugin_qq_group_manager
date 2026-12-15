@@ -136,7 +136,7 @@
         "type": "string",
         "_special": "select_stt_provider",
         "default": "",
-        "hint": "选择 AstrBot 已配置的 STT Provider；留空使用默认 STT。"
+        "hint": "选择 AstrBot 已配置的 STT Provider；留空使用默认 STT。语音转写依赖 Provider/网络/音频质量，可能失败或误识别，不保证稳定可用。"
       },
       "vision_provider_id": {
         "description": "多模态审核模型",
