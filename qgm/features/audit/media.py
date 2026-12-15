@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import socket
 import urllib.parse
 import json
 import time
@@ -23,7 +24,29 @@ def image_key(url: str) -> str:
         return "url:" + str(url)
 
 
-def is_safe_media_url(url: str) -> bool:
+_HOST_PUBLIC_CACHE: dict[str, tuple[float, bool]] = {}
+
+
+def _host_resolves_public(host: str) -> bool:
+    """解析域名并拒绝任一内网/保留地址；解析失败不在这里误杀（请求本身会失败）。"""
+    now = time.time()
+    hit = _HOST_PUBLIC_CACHE.get(host)
+    if hit and hit[0] > now:
+        return hit[1]
+    try:
+        infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+                _HOST_PUBLIC_CACHE[host] = (now + 300, False)
+                return False
+        _HOST_PUBLIC_CACHE[host] = (now + 300, True)
+        return True
+    except Exception:  # noqa: BLE001  # DNS 不可用时交给实际请求失败
+        return True
+
+
+def is_safe_media_url(url: str, resolve_dns: bool = False) -> bool:
     """只接受公网 http(s) URL，挡住 localhost/内网/链路本地/保留地址。"""
     try:
         raw = urlparse(str(url).strip())
@@ -40,7 +63,7 @@ def is_safe_media_url(url: str) -> bool:
             return not (ip.is_private or ip.is_loopback or ip.is_link_local
                         or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
         except ValueError:
-            return True
+            return _host_resolves_public(host) if resolve_dns else True
     except Exception:  # noqa: BLE001  # silent-cleanup（非法 URL 直接拒绝）
         return False
 

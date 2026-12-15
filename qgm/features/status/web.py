@@ -217,7 +217,10 @@ async def web_mod_backups(host):
                 host.logger.info(f"[数据][备份] 恢复并重载完成：{payload.get('name')} · {len(files)} 个文件")
                 return json_response({"ok": True, "restored": files, "reloaded": True})
             if action == "import":
-                raw = base64.b64decode(str(payload.get("data") or ""), validate=True)
+                _b64 = str(payload.get("data") or "")
+                if len(_b64) > (data_health.MAX_IMPORT_BYTES * 4 // 3) + 1024:
+                    raise ValueError("备份文件过大")
+                raw = base64.b64decode(_b64, validate=True)
                 restored = data_health.import_zip(host._plugin_data_dir(), str(payload.get("name") or ""), raw)
                 host.logger.info(f"[数据][备份] 导入完成：{payload.get('name')} · {len(restored)} 个文件")
                 return json_response({"ok": True, "restored": restored})

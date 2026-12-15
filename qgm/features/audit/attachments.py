@@ -90,7 +90,7 @@ async def extract_files(host, files: list[dict], max_mb: int = 5, max_pages: int
         url, name = str(f.get("url") or ""), str(f.get("name") or "file")
         if url.startswith("file://"): url = url[7:]
         _local = bool(url) and not url.startswith(("http://", "https://", "//"))
-        if not url or (not _local and not is_safe_media_url(url)) or (_local and (not Path(url).is_file() or not _local_ok(host, url))):
+        if not url or (not _local and not is_safe_media_url(url, resolve_dns=True)) or (_local and (not Path(url).is_file() or not _local_ok(host, url))):
             host.logger.warning(f"{host._ctx('', group, '')}[审核][文件] {name} status=unsafe")
             out.append({"name": name, "status": "unsafe"}); continue
         lower = name.lower()
@@ -155,7 +155,7 @@ async def _extract_voices_locked(host, voices: list[dict], event, max_seconds: i
         if _hit and _time.time() - _hit[0] < 600:
             host.logger.info(f"{host._ctx('', group, '')}[审核][语音] status=cached_transcribed chars={len(_hit[1])}")
             out.append({"status": "transcribed", "chars": len(_hit[1]), "text": _hit[1]}); continue
-        if not url or (not local and not is_safe_media_url(url)):
+        if not url or (not local and not is_safe_media_url(url, resolve_dns=True)):
             host.logger.warning(f"{host._ctx('', group, '')}[审核][语音] status=unsafe local={local}")
             out.append({"status": "unsafe"}); continue
         if dur and dur > max(1, int(max_seconds)):
