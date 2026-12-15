@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import socket
 import urllib.parse
@@ -46,7 +47,23 @@ def _host_resolves_public(host: str) -> bool:
         return True
 
 
-def is_safe_media_url(url: str, resolve_dns: bool = False) -> bool:
+async def is_safe_media_url_async(url: str) -> bool:
+    if not is_safe_media_url(url):
+        return False
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").strip().strip("[]")
+        if not host:
+            return False
+        try:
+            ipaddress.ip_address(host)
+            return True
+        except ValueError:
+            return await asyncio.to_thread(_host_resolves_public, host)
+    except Exception:  # noqa: BLE001  # 交给实际请求兜底
+        return True
+
+
+def is_safe_media_url(url: str) -> bool:
     """只接受公网 http(s) URL，挡住 localhost/内网/链路本地/保留地址。"""
     try:
         raw = urlparse(str(url).strip())
@@ -63,7 +80,7 @@ def is_safe_media_url(url: str, resolve_dns: bool = False) -> bool:
             return not (ip.is_private or ip.is_loopback or ip.is_link_local
                         or ip.is_multicast or ip.is_reserved or ip.is_unspecified)
         except ValueError:
-            return _host_resolves_public(host) if resolve_dns else True
+            return True
     except Exception:  # noqa: BLE001  # silent-cleanup（非法 URL 直接拒绝）
         return False
 

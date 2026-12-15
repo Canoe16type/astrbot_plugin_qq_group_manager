@@ -10,7 +10,6 @@ from pathlib import Path
 from astrbot.api.star import Star
 from ..qq_api import QQApi
 from ..plugin_logger import LogBuffer
-from astrbot.api import logger
 from .. import lexicon as lexicon_lib, member_registry as member_registry_lib, moderation, variant as variant_lib
 from .kernel.constants import PLUGIN_NAME, plugin_root
 from .kernel import data_health
@@ -27,7 +26,7 @@ def init_plugin(host, context, config=None):
             log_dir=host._plugin_data_dir(),
             plugin_name=PLUGIN_NAME,
         )
-        host.logger = logger
+        host.logger = host.log_buffer
         try:
             host.log_buffer.concise = bool(host._read_config_value(
                 ("log", "log_concise"), default=False, legacy_keys=("log_concise",)))

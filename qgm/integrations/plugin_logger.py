@@ -11,7 +11,6 @@
 
 import contextvars
 import json
-from logging import Handler
 import os
 import re
 import threading
@@ -22,35 +21,6 @@ from pathlib import Path
 
 from astrbot.api import logger as astrbot_logger
 
-_ACTIVE_HANDLER = None
-
-
-class _QGMHandler(Handler):
-    """挂在 astrbot.api.logger 上，把本插件日志同步进环形缓冲/文件。
-
-    不自行创建 Logger，也不改动全局级别；只做展示层缓冲。
-    """
-
-    def __init__(self, owner):
-        super().__init__()
-        self.owner = owner
-
-    def emit(self, record) -> None:
-        try:
-            if not (getattr(record, "qgm", False) or str(record.pathname).startswith(str(self.owner.plugin_root))):
-                return
-            if record.levelno < self.owner.level:
-                return
-            if record.levelno == 20 and getattr(self.owner, "concise", False):
-                if not any(k in record.getMessage() for k in self.owner.CONCISE_KEEP):
-                    return
-        except Exception:
-            return
-        try:
-            self.owner._write(record.levelno, record.getMessage())
-        except Exception:
-            # noqa: BLE001  # silent-cleanup —— 日志缓冲自身异常不能影响主流程
-            pass
 
 
 LOG_CONTEXT = contextvars.ContextVar("qgm_log_context", default="")
@@ -92,13 +62,6 @@ class LogBuffer:
         self.level = LEVELS.get(str(level).upper(), 10)
         self.buffer: deque = deque(maxlen=self.max_entries)
         self._index = 0
-        global _ACTIVE_HANDLER
-        if _ACTIVE_HANDLER is not None:
-            astrbot_logger.removeHandler(_ACTIVE_HANDLER)
-            _ACTIVE_HANDLER.close()
-        self._handler = _QGMHandler(self)
-        astrbot_logger.addHandler(self._handler)
-        _ACTIVE_HANDLER = self._handler
         # 待落盘的行缓冲：合并写、减少小文件 IO 次数
         self._pending: list[str] = []
         self._pending_bytes = 0
@@ -322,16 +285,6 @@ class LogBuffer:
             pass
 
     def close(self) -> None:
-        global _ACTIVE_HANDLER
-        try:
-            if getattr(self, "_handler", None) is not None:
-                astrbot_logger.removeHandler(self._handler)
-                self._handler.close()
-                if _ACTIVE_HANDLER is self._handler:
-                    _ACTIVE_HANDLER = None
-        except Exception:
-            # noqa: BLE001  # silent-cleanup —— 关闭阶段失败不影响退出
-            pass
         """插件禁用/重载时调用：停掉后台线程并补最后一次落盘。"""
         self._closed = True
         self.flush()
@@ -404,8 +357,10 @@ class LogBuffer:
         return text
 
     def _emit(self, lv: int, msg: str, exc_info=False) -> None:
-        """统一出口：交给 astrbot.api.logger；缓冲/文件由挂载的 Handler 完成。"""
-        astrbot_logger.log(lv, msg, exc_info=exc_info, extra={"qgm": True}, stacklevel=3)
+        """统一出口：先写本地面板缓冲，再交给 astrbot.api.logger。"""
+        with self._lock:
+            self._write(lv, msg)
+        astrbot_logger.log(lv, msg, exc_info=exc_info, stacklevel=3)
 
     def debug(self, msg: str) -> None:
         if self.level <= 10:

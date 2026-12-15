@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-from .media import is_safe_media_url
+from .media import is_safe_media_url_async
 
 _EXT = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
         "image/gif": ".gif", "image/bmp": ".bmp"}
@@ -47,7 +47,7 @@ async def save_images(host, group: str, urls: list[str]) -> list[dict]:
     cap = _max_bytes(host)
     async with httpx.AsyncClient(timeout=httpx.Timeout(15, connect=5), follow_redirects=False) as client:
         for url in urls[:4]:
-            if not is_safe_media_url(url, resolve_dns=True):
+            if not await is_safe_media_url_async(url):
                 continue
             try:
                 async with client.stream("GET", url) as r:
