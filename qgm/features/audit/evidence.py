@@ -54,7 +54,7 @@ async def save_images(host, group: str, urls: list[str]) -> list[dict]:
                     if r.status_code != 200:
                         continue
                     mime = str(r.headers.get("content-type") or "").split(";")[0].strip().lower()
-                    if not mime.startswith("image/"):
+                    if mime not in _EXT:
                         continue
                     try:
                         length = int(r.headers.get("content-length") or 0)

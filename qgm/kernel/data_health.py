@@ -53,7 +53,7 @@ def _extra_files(root: Path) -> list[str]:
     d = root / "lexicons"
     if not d.is_dir():
         return []
-    return [f"lexicons/{p.name}" for p in sorted(d.glob("*.json")) if p.is_file()]
+    return [f"lexicons/{p.name}" for p in sorted(d.glob("*.json")) if p.is_file() and not p.is_symlink()]
 
 
 def _expand_files(root: Path, names) -> list[str]:
@@ -61,8 +61,12 @@ def _expand_files(root: Path, names) -> list[str]:
     for name in names:
         if name == "lexicons":
             out.extend(_extra_files(root))
-        elif name in FILES or str(name).startswith("lexicons/"):
+        elif str(name) in FILES:
             out.append(str(name))
+        elif str(name).startswith("lexicons/"):
+            s_name = str(name)
+            if s_name.endswith(".json") and len(Path(s_name).parts) == 2 and ".." not in Path(s_name).parts:
+                out.append(s_name)
     return list(dict.fromkeys(out))
 
 
@@ -262,10 +266,15 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
     restored = []
     try:
         for f in list(FILES) + _extra_files(src):
-            p = src / f
+            p = (src / f).resolve()
+            try: p.relative_to(src)
+            except ValueError: raise ValueError(f"非法恢复路径: {f}")
             if p.exists():
-                (root / f).parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(p, root / f)
+                dst = (root / f).resolve()
+                try: dst.relative_to(root.resolve())
+                except ValueError: raise ValueError(f"非法恢复路径: {f}")
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(p, dst)
                 restored.append(f)
         return restored
     except Exception:
@@ -273,10 +282,15 @@ def restore_backup(data_dir: str | Path, name: str, backup_dir: str | Path | Non
         rollback = Path(auto)
         if rollback.is_dir():
             for f in list(FILES) + _extra_files(rollback):
-                p = rollback / f
+                p = (rollback / f).resolve()
+                try: p.relative_to(rollback.resolve())
+                except ValueError: raise ValueError(f"非法回滚路径: {f}")
                 if p.exists():
-                    (root / f).parent.mkdir(parents=True, exist_ok=True)
-                    shutil.copy2(p, root / f)
+                    dst = (root / f).resolve()
+                    try: dst.relative_to(root.resolve())
+                    except ValueError: raise ValueError(f"非法回滚路径: {f}")
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(p, dst)
             if logger is not None:
                 logger.warning(f"[数据][备份] 恢复失败，已回滚到恢复前备份 name={Path(auto).name}")
         raise
