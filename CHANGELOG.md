@@ -2,10 +2,16 @@
 
 > ## ⚠️ 升级提醒
 >
-> 当前版本 **2.0.325.1** 是 2.0 系列比较稳定的版本，但**并非绝对稳定，仍可能存在问题**。  
+> 当前版本 **2.0.325.2** 是 2.0 系列比较稳定的版本，但**并非绝对稳定，仍可能存在问题**。  
 > 升级前请先备份 `data/plugin_data/astrbot_plugin_qq_group_manager/`（以及旧版数据目录与 AstrBot 配置）。  
 > 2.0 使用 SQLite `qgm2.sqlite3` 存储，首次启动会自动适配迁移旧版 1.x 数据（只补缺失，不覆盖已有 2.0 数据），旧 JSON 文件建议保留作备份。  
 > **如若在使用中发现问题，请及时反馈**（GitHub Issue 或 README 中的反馈渠道），并附上：插件版本、AstrBot 版本、平台类型、复现步骤与脱敏日志。
+
+## 2.0.325.2
+
+- **兼容 AstrBot 4.26.0 最低版本加载**：主类由 `QQGroupManagerV2` 重命名为 `QQGroupManagerPlugin`（AstrBot 4.26 加载器只识别类名以 `Plugin` 结尾或名为 `Main` 的类）
+- **修复插件市场静态导入图不完整（import_graph_incomplete）**：插件根目录新增 `__init__.py`，使根目录成为标准 Python 包，`main.py` 中 `from .qgm2...` 相对导入可被静态导入图分析解析
+- 功能逻辑与 2.0.325.1 一致
 
 ## 2.0.325.1
 

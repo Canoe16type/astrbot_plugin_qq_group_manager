@@ -30,7 +30,7 @@ class LexiconSqlTests(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
         self.db = self.root / "qgm2.sqlite3"
         self.store = SQLiteStore(self.db); self.store.init()
-        self.obj = object.__new__(main_mod.QQGroupManagerV2)
+        self.obj = object.__new__(main_mod.QQGroupManagerPlugin)
         self.obj.context = None; self.obj.data_dir = self.root; self.obj.config = {}
         self.obj._panel_last = {}
         self.obj.store = self.store

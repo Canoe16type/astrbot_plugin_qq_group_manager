@@ -109,8 +109,8 @@ class HookIsolationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_terminate_cancels_retry_install_and_sets_unloaded(self):
         import ast, inspect
-        from astrbot_plugin_qq_group_manager.main import QQGroupManagerV2
-        src = inspect.getsource(QQGroupManagerV2.terminate)
+        from astrbot_plugin_qq_group_manager.main import QQGroupManagerPlugin
+        src = inspect.getsource(QQGroupManagerPlugin.terminate)
         self.assertIn("_unloaded = True", src)
         self.assertIn("_task_qq_install", src)
         self.assertIn("uninstall_qq_event_support()", src)

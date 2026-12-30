@@ -55,7 +55,7 @@ class FakeEvent:
 class ParityFeatureTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
-        self.obj = object.__new__(main_mod.QQGroupManagerV2)
+        self.obj = object.__new__(main_mod.QQGroupManagerPlugin)
         self.obj.context = None
         self.obj.store = SQLiteStore(self.root / "qgm2.sqlite3"); self.obj.store.init()
         self.obj.store.ensure_group("g1", alias="测试群", platform_id="")

@@ -45,7 +45,7 @@ class FakeClient:
 class FriendlyApprovalTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
-        self.obj = object.__new__(main_mod.QQGroupManagerV2)
+        self.obj = object.__new__(main_mod.QQGroupManagerPlugin)
         self.obj.context = None; self.obj.data_dir = self.root; self.obj.config = {}
         self.obj._panel_last = {}
         from astrbot_plugin_qq_group_manager.qgm2.core.storage import SQLiteStore

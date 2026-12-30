@@ -31,7 +31,7 @@ class BackupEnhancedTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
         self.bdir = self.root / "backups"
-        self.obj = object.__new__(main_mod.QQGroupManagerV2)
+        self.obj = object.__new__(main_mod.QQGroupManagerPlugin)
         self.obj.context = None; self.obj.data_dir = self.root; self.obj.config = {}
         self.obj._panel_last = {}
         self.obj.store = SQLiteStore(self.root / "qgm2.sqlite3"); self.obj.store.init()

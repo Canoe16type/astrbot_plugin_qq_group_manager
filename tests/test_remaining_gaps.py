@@ -61,7 +61,7 @@ class FakeClient:
 class RemainingGapsTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.root = Path(self.tmp.name)
-        self.obj = object.__new__(main_mod.QQGroupManagerV2)
+        self.obj = object.__new__(main_mod.QQGroupManagerPlugin)
         self.obj.context = None; self.obj.data_dir = self.root; self.obj.config = {}
         self.obj._panel_last = {}
         self.obj.store = SQLiteStore(self.root / "qgm2.sqlite3"); self.obj.store.init()
@@ -334,13 +334,13 @@ class OfficialMentionAndAvatarTests(unittest.TestCase):
 class PlatformWhitelistTests(unittest.TestCase):
     def test_platform_plugin_set_filter(self):
         import types
-        from astrbot_plugin_qq_group_manager.main import PLUGIN_NAME, QQGroupManagerV2
+        from astrbot_plugin_qq_group_manager.main import PLUGIN_NAME, QQGroupManagerPlugin
         class Ctx:
             def __init__(self, cfg): self.cfg = cfg
             def get_config(self, umo=None): return self.cfg
         def chk(cfg):
             obj = types.SimpleNamespace(context=Ctx(cfg))
-            return QQGroupManagerV2._is_plugin_enabled_for_platform(obj, "平台实例A")
+            return QQGroupManagerPlugin._is_plugin_enabled_for_platform(obj, "平台实例A")
         self.assertFalse(chk({"plugin_set": ["other_plugin"], "disabled_plugins": []}))
         self.assertTrue(chk({"plugin_set": ["*"], "disabled_plugins": []}))
         self.assertTrue(chk({"plugin_set": [PLUGIN_NAME], "disabled_plugins": []}))
@@ -351,7 +351,7 @@ class PlatformWhitelistTests(unittest.TestCase):
 class PlatformTypeRestrictionTests(unittest.TestCase):
     def test_only_qq_official_platform_allowed(self):
         import types
-        from astrbot_plugin_qq_group_manager.main import QQGroupManagerV2
+        from astrbot_plugin_qq_group_manager.main import QQGroupManagerPlugin
         class QQP:
             def meta(self): return types.SimpleNamespace(id="qq1", name="qq_official")
         class TGP:
@@ -362,7 +362,7 @@ class PlatformTypeRestrictionTests(unittest.TestCase):
             platform_manager = PM()
             def get_config(self, umo=None): return {"plugin_set": ["*"], "disabled_plugins": []}
         obj = types.SimpleNamespace(context=Ctx())
-        obj._is_plugin_enabled_for_platform = lambda pid: QQGroupManagerV2._is_plugin_enabled_for_platform(obj, pid)
-        obj._is_qq_official_platform = lambda pid: QQGroupManagerV2._is_qq_official_platform(obj, pid)
-        self.assertTrue(QQGroupManagerV2._is_plugin_allowed_for_platform(obj, "qq1"))
-        self.assertFalse(QQGroupManagerV2._is_plugin_allowed_for_platform(obj, "tg1"))
+        obj._is_plugin_enabled_for_platform = lambda pid: QQGroupManagerPlugin._is_plugin_enabled_for_platform(obj, pid)
+        obj._is_qq_official_platform = lambda pid: QQGroupManagerPlugin._is_qq_official_platform(obj, pid)
+        self.assertTrue(QQGroupManagerPlugin._is_plugin_allowed_for_platform(obj, "qq1"))
+        self.assertFalse(QQGroupManagerPlugin._is_plugin_allowed_for_platform(obj, "tg1"))

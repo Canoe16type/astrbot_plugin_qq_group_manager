@@ -8,7 +8,7 @@ class EntryDecoratorTests(unittest.TestCase):
     def test_required_astrbot_decorators_exist(self):
         src = (ROOT / "main.py").read_text(encoding="utf-8")
         tree = ast.parse(src)
-        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "QQGroupManagerV2")
+        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "QQGroupManagerPlugin")
         methods = {m.name: m for m in cls.body if isinstance(m, (ast.FunctionDef, ast.AsyncFunctionDef))}
         self.assertIn("on_group_message", methods)
         self.assertIn("on_qgm2_button", methods)

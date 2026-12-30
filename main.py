@@ -136,7 +136,7 @@ def _query_arg(name, default=''):
 
 
 # 插件主类：自身只保留生命周期和 AstrBot 入口；具体能力由右侧 mixin 组合提供
-class QQGroupManagerV2(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMixin, CommandImpls, RuntimeMixin):
+class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMixin, CommandImpls, RuntimeMixin):
     def __init__(self, context: Context, config: AstrBotConfig | None=None):
         """初始化插件对象：准备数据目录、日志和日志缓冲，具体服务在 initialize 中延迟装配。"""
         super().__init__(context)
