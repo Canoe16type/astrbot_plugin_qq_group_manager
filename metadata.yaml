@@ -35,7 +35,7 @@ help: |
 support_platforms:
   - qq_official
   - qq_official_webhook
-version: "2.0.325.3"
+version: "2.0.335"
 astrbot_version: ">=4.26.0,<5"
 author: Canoe16type
 repo: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
