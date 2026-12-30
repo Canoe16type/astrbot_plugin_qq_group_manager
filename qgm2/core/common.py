@@ -9,7 +9,7 @@ from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 PLUGIN_NAME = PLUGIN_ROOT.name
-PLUGIN_VERSION = '2.0.325'
+PLUGIN_VERSION = '2.0.325.1'
 L_ACTION_CN = {'notice': '仅提醒', 'recall': '撤回消息', 'mute': '禁言', 'recall_mute': '撤回并禁言', 'dismiss': '忽略'}
 
 
