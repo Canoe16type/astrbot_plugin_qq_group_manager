@@ -1,0 +1,581 @@
+{
+  "msg_not_admin": {
+    "description": "通用 · 非管理员提示",
+    "type": "text",
+    "default": "抱歉，你没有权限执行群管指令哦～",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_help": {
+    "description": "通用 · 帮助信息",
+    "type": "text",
+    "default": "### QQ官机群管理 指令速查（v2.0.325）\n\n写法：`/群管 <子命令>`，例如 `/群管 禁言 <openid> 10`\n\n#### 常用\n- `/群管 帮助` — 查看本帮助\n- `/群管 状态 [群|群名|修复|日报|自检]` — 查看运行状态、群信息、数据修复或今日日报\n- `/群管 自检` — 运行插件健康自检\n- `/群管 审核` — 查看/切换自动审核状态与试跑\n- `/群管 举报` — 引用要举报的消息后发送\n- `/群管 记录 [判定|禁言|撤回|踢人|我的|详情|汇总]` — 查询审核与处罚记录\n- `/群管 申诉` / `/群管 申诉列表` — 提交/查看处罚申诉\n- `/群管 审批`（通过 `/群管 通过 <openid>`、`/群管 拒绝 <openid> [理由]`）— 处理入群申请\n\n#### 管理\n- `/群管 禁言 <openid> <分钟>` / `/群管 解除 <openid>`\n- `/群管 撤回 <消息ID>` / `/群管 踢人 <openid...>`\n- `/群管 撤销 <处罚ID> [理由]` — 撤销处罚\n- `/群管 成员 [列表|查|改名|备注|删除|退群|清理|拉取]`\n- `/群管 群规 [列表|模板|添加|设置|启用|停用|删除|清空]`\n- `/群管 词库 [列表|添加|启用|停用|重命名|应用|测试|导出]`\n- `/群管 自动审批 [列表|创建|更新|删除|启停|白名单|执行]`\n- `/群管 模板` / `/群管 模板设置` / `/群管 模板发送 <key>`\n- `/群管 设置 [键 值]` — 查看或修改全局设置\n- `/群管 备份 [创建|列表|恢复|删除]`\n- `/群管 群信息` / `/群管 审计` / `/群管 管理登记 [列表|取消]`\n\n完整功能与 17 页控制台请打开 AstrBot 插件页「QQ官机群管」→ 控制台。\n",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_api_error": {
+    "description": "通用 · 接口错误兜底",
+    "type": "text",
+    "default": "调用 QQ 接口失败：{错误信息}",
+    "hint": "变量：{错误信息}"
+  },
+  "msg_mute_success": {
+    "description": "禁言 · 成功",
+    "type": "text",
+    "default": "**已禁言** {成员昵称} · {时长文本}\n- 理由：{原因}",
+    "hint": "变量：{时长文本}、{原因}、{成员昵称}"
+  },
+  "msg_unmute_success": {
+    "description": "禁言 · 解除成功",
+    "type": "text",
+    "default": "**已解除** {成员昵称} 的禁言",
+    "hint": "变量：{成员昵称}"
+  },
+  "msg_mute_need_at": {
+    "description": "禁言 · 未 @ 用户",
+    "type": "text",
+    "default": "请 @ 要禁言的用户，例如：/群管 禁言 @某人 10分钟",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_duration_invalid": {
+    "description": "禁言 · 时长格式错误",
+    "type": "text",
+    "default": "禁言时长格式不对哦，支持：30秒 / 5分钟 / 2小时 / 1天 或纯数字（秒）",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_mute_self": {
+    "description": "禁言 · 不能禁言自己",
+    "type": "text",
+    "default": "不能禁言自己哦～",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_mute_failed": {
+    "description": "禁言 · 接口失败",
+    "type": "text",
+    "default": "禁言失败：{错误信息}",
+    "hint": "变量：{错误信息}"
+  },
+  "msg_mute_list": {
+    "description": "禁言 · 当前禁言列表",
+    "type": "text",
+    "default": "### 当前被禁言成员\n\n{列表}",
+    "hint": "变量：{列表}"
+  },
+  "msg_mute_list_empty": {
+    "description": "禁言 · 列表为空",
+    "type": "text",
+    "default": "当前群内没有成员处于禁言状态",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_ok": {
+    "description": "撤回 · 成功",
+    "type": "text",
+    "default": "✅ **已撤回该消息**",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_failed": {
+    "description": "撤回 · 接口失败",
+    "type": "text",
+    "default": "撤回失败：{错误信息}",
+    "hint": "变量：{错误信息}"
+  },
+  "msg_recall_invalid_id": {
+    "description": "撤回 · 消息 ID 无效",
+    "type": "text",
+    "default": "撤回失败：该消息的引用索引无法被撤回接口识别。若消息在 2 分钟内，请直接回复(引用)该消息后重试，机器人会按原文匹配真实消息 ID。",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_need_quote": {
+    "description": "撤回 · 未指定消息",
+    "type": "text",
+    "default": "### 没有可撤回的消息\n\n请长按目标消息 → 选择「回复」→ 发送 `/群管 撤回`。\n\n管理员如需按 ID 撤回，可在控制台「记录与申诉」查看消息 ID。",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_timeout": {
+    "description": "撤回 · 超过 2 分钟",
+    "type": "text",
+    "default": "撤回失败：该消息发送已超过 2 分钟，无法撤回",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_no_perm": {
+    "description": "撤回 · 无权限",
+    "type": "text",
+    "default": "撤回失败：机器人没有操作权限（需为群管理员才能撤回普通成员消息）",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_group_only": {
+    "description": "撤回 · 仅限群聊",
+    "type": "text",
+    "default": "撤回功能仅支持群聊场景",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_recall_disabled": {
+    "description": "撤回 · 功能已关闭",
+    "type": "text",
+    "default": "撤回功能已在配置中关闭，可在插件设置里重新开启。",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_requests_list": {
+    "description": "审批 · 待处理列表",
+    "type": "text",
+    "default": "### 待处理的入群申请\n\n{列表}",
+    "hint": "变量：{列表}"
+  },
+  "msg_requests_empty": {
+    "description": "审批 · 待处理为空",
+    "type": "text",
+    "default": "当前没有待处理的入群申请",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_request_index_invalid": {
+    "description": "审批 · 序号无效",
+    "type": "text",
+    "default": "序号无效，请用 /群管 审批 查看当前待处理列表",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_approve_success": {
+    "description": "审批 · 通过成功",
+    "type": "text",
+    "default": "已通过 {成员昵称} 的入群申请",
+    "hint": "变量：{成员昵称}"
+  },
+  "msg_reject_success": {
+    "description": "审批 · 拒绝成功",
+    "type": "text",
+    "default": "已拒绝 {成员昵称} 的入群申请",
+    "hint": "变量：{成员昵称}"
+  },
+  "msg_approve_failed": {
+    "description": "审批 · 操作失败",
+    "type": "text",
+    "default": "审批操作失败：{错误信息}",
+    "hint": "变量：{错误信息}"
+  },
+  "msg_join_request_notify": {
+    "description": "入群审批推送（含成员列表与按钮）",
+    "type": "text",
+    "default": "【新的入群申请】\n\n{列表}\n\n管理员可点下方按钮通过/拒绝，或用 `/群管 入群申请` 查看。",
+    "hint": "变量：{列表}"
+  },
+  "msg_welcome_after_approve": {
+    "description": "成员入群 · 欢迎语",
+    "type": "text",
+    "default": "🎉 欢迎 {成员昵称} 加入本群！",
+    "hint": "变量：{成员昵称}"
+  },
+  "msg_welcome_new_group": {
+    "description": "机器人入群 · 兜底话术（留空＝复用自我介绍）",
+    "type": "text",
+    "default": "",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_group_intro": {
+    "description": "机器人入群 · 自我介绍（事件路径）",
+    "type": "text",
+    "default": "### 我已就位\n\n我是 {机器人名称}，可以帮群主和管理员做群管：\n\n- **违规处理**：引用违规消息发 `/群管 举报`\n- **记录查询**：`/群管 记录`，成员可查自己的 `/群管 记录 我的`\n- **禁言/踢人**：`/群管 禁言`、`/群管 踢人`\n- **入群审批**：`/群管 审批`\n- **群规配置**：`/群管 群规`\n\n请群主为我开启「接收群全部消息」「主动发言」，并授予群管理员身份。",
+    "hint": "变量：{机器人名称}"
+  },
+  "msg_member_remove_notify": {
+    "description": "成员事件 · 退群通知",
+    "type": "text",
+    "default": "👋 {成员昵称}（{简短信息}）离开了本群{附加信息}\n\n今天第 {今日退群} 个退群成员",
+    "hint": "变量：{成员昵称}、{简短信息}、{附加信息}、{今日退群}"
+  },
+  "msg_join_request_auto_approved": {
+    "description": "审批 · 自动通过提示",
+    "type": "text",
+    "default": "✅ 新成员 {成员昵称} 的入群申请已由自动审批策略通过（策略 {策略}）",
+    "hint": "变量：{策略}、{成员昵称}"
+  },
+  "msg_join_request_button_ok": {
+    "description": "审批 · 按钮回执：已通过",
+    "type": "text",
+    "default": "✅ 已通过 {成员昵称} 的入群申请",
+    "hint": "变量：{成员昵称}"
+  },
+  "msg_join_request_button_rejected": {
+    "description": "审批 · 按钮回执：已拒绝",
+    "type": "text",
+    "default": "🚫 已拒绝 {成员昵称} 的入群申请",
+    "hint": "变量：{成员昵称}"
+  },
+  "msg_join_request_button_gone": {
+    "description": "审批 · 按钮回执：已失效",
+    "type": "text",
+    "default": "⚠️ 这条入群申请已处理或已失效（可能刚被其他人处理），无需重复操作",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_join_request_button_denied": {
+    "description": "审批 · 按钮回执：无权限",
+    "type": "text",
+    "default": "⛔ 你没有处理入群申请的权限，请让群主/管理员操作",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_join_request_button_failed": {
+    "description": "审批 · 按钮回执：失败",
+    "type": "text",
+    "default": "❌ 处理 {成员昵称} 的入群申请失败：{错误信息}",
+    "hint": "变量：{错误信息}、{成员昵称}"
+  },
+  "msg_report_daily": {
+    "description": "定时汇报正文",
+    "type": "text",
+    "default": "### 群管日报 · {日期} {时间}\n\n- **待处理入群申请**：{待审数量} 条\n{列表}\n- **当前禁言**：{禁言人数} 人",
+    "hint": "变量：{日期}、{列表}、{禁言人数}、{待审数量}、{时间}"
+  },
+  "msg_kick_usage": {
+    "type": "text",
+    "description": "踢人 · 指令用法",
+    "default": "### 踢人\n\n- **用法**：`/群管 踢人 @成员… [理由]`\n- **记录**：`/群管 记录 踢人 [N]`\n\n需群主在手机 QQ 与 q.qq.com 同时开启「移除群成员」。",
+    "hint": "变量：无（按原文发送）"
+  },
+  "msg_kick_too_many": {
+    "type": "text",
+    "description": "踢人 · 超限提示",
+    "default": "单次最多移除 {最大数量} 人，请分批操作。",
+    "hint": "变量：{最大数量}"
+  },
+  "msg_kick_success": {
+    "type": "text",
+    "description": "踢人 · 成功提示",
+    "default": "**已移除** {成员列表}（记录 `#{编号}`）",
+    "hint": "变量：{编号}、{成员列表}"
+  },
+  "msg_kick_fail": {
+    "type": "text",
+    "description": "踢人 · 失败提示",
+    "default": "踢人失败：{错误信息}",
+    "hint": "变量：{错误信息}"
+  },
+  "msg_kick_perm_owner": {
+    "type": "text",
+    "description": "踢人 · 群主关闭权限（40103012）",
+    "hint": "变量：无（按原文发送）",
+    "default": "### 踢人失败（40103012）\n\n群主关闭了操作权限。\n\n1. 手机 QQ：群聊 → 机器人头像 → 右上角齿轮 → 机器人管理员权限设置\n2. 勾选「移除群成员」\n3. 重试"
+  },
+  "msg_kick_perm_bot": {
+    "type": "text",
+    "description": "踢人 · 机器人侧关闭权限（40103011）",
+    "hint": "变量：无（按原文发送）",
+    "default": "### 踢人失败（40103011）\n\n机器人侧关闭了操作权限。\n\n1. QQ 机器人 Web 管理端 → 群管理能力\n2. 开启「移除群成员」\n3. 在 q.qq.com 勾选对应能力后重试"
+  },
+  "mod_hit": {
+    "type": "text",
+    "description": "审核 · 命中违规（群内回复）",
+    "hint": "变量：{判定依据}、{类别}、{时长}",
+    "default": "**处理结果：已禁言 {时长}**\n\n- **依据**：{判定依据}\n- **类别**：{类别}"
+  },
+  "mod_clean": {
+    "type": "text",
+    "description": "审核 · 未违规（群内回复）",
+    "hint": "变量：无（按原文发送）",
+    "default": "根据多重维度评判，此消息不涉嫌违规"
+  },
+  "mod_hit_general": {
+    "type": "text",
+    "description": "审核 · 综合判定违规（未对应具体规则，可留空）",
+    "hint": "变量：{类别}、{时长}",
+    "default": "**处理结果：已禁言 {时长}**\n\n- **类别**：{类别}\n- **依据**：多重维度评判"
+  },
+  "mod_receiving": {
+    "type": "text",
+    "description": "审核 · 举报受理回执",
+    "hint": "变量：无（按原文发送）",
+    "default": "已收到举报，正在审核中…"
+  },
+  "mod_failed": {
+    "type": "text",
+    "description": "审核 · 审核失败",
+    "hint": "变量：{错误信息}",
+    "default": "审核未完成（{错误信息}），已记入审核记录"
+  },
+  "mod_no_quote": {
+    "type": "text",
+    "description": "审核 · 未引用消息就举报",
+    "hint": "变量：无（按原文发送）",
+    "default": "请先长按违规消息选择「回复」引用它，再发送 /群管 举报"
+  },
+  "mod_disabled": {
+    "type": "text",
+    "description": "审核 · 本群未开启审核",
+    "hint": "变量：无（按原文发送）",
+    "default": "本群未开启举报审核"
+  },
+  "mod_dry_run": {
+    "type": "text",
+    "description": "审核 · 试运行提示",
+    "hint": "变量：{判定依据}、{类别}、{时长}",
+    "default": "**试运行（未处罚）**\n\n- **依据**：{判定依据}\n- **类别**：{类别}\n- **本应禁言**：{时长}"
+  },
+  "mod_need_admin": {
+    "type": "text",
+    "description": "审核 · 非管理员改群规",
+    "hint": "变量：无（按原文发送）",
+    "default": "只有管理员可以修改群规"
+  },
+  "mod_rules_empty": {
+    "type": "text",
+    "description": "审核 · 本群尚无群规",
+    "hint": "变量：无（按原文发送）",
+    "default": "本群还没有配置群规，审核暂时只按关键词和语义判断。管理员可以这样加一条：\n/群管 群规 添加 刷屏 | 连续刷无意义内容 | 10分钟\n- **（竖线隔开三段**：规则名 | 说明 | 时长；时长不写默认 1 小时）"
+  },
+  "mod_report_limit": {
+    "type": "text",
+    "description": "审核 · 举报过于频繁",
+    "hint": "变量：无（按原文发送）",
+    "default": "举报太频繁啦，请稍后再试。"
+  },
+  "mod_layer_off": {
+    "type": "text",
+    "description": "审核 · 模型层已关闭（未做语义判定）",
+    "hint": "变量：无（按原文发送）",
+    "default": "本群已关闭模型判定（仅关键词层），本次未命中词库，未做语义判定"
+  },
+  "mod_uncertain": {
+    "type": "text",
+    "description": "审核 · 把握不足未自动处理（只记录）",
+    "hint": "变量：无（按原文发送）",
+    "default": "判定把握不足，本次未自动处理，已记入审核记录"
+  },
+  "mod_quote_lost": {
+    "type": "text",
+    "description": "审核 · 引用消息失联（找不到被举报消息）",
+    "hint": "变量：无（按原文发送）",
+    "default": "没找到你引用的那条消息（可能太旧或已撤回），麻烦重新引用违规消息后再发一次 /群管 举报"
+  },
+  "mod_exempt": {
+    "type": "text",
+    "description": "审核 · 被举报人处于豁免名单",
+    "hint": "变量：无（按原文发送）",
+    "default": "该成员在豁免名单中，本次不做处理"
+  },
+  "mod_variant_recalled": {
+    "type": "text",
+    "description": "审核 · 变体疑似（已自动撤回）",
+    "hint": "变量：{方式}",
+    "default": "该消息疑似用变体写法绕过检测（{方式}），已撤回并记录，请管理员复核"
+  },
+  "mod_variant_logged": {
+    "type": "text",
+    "description": "审核 · 变体疑似（仅记录，未撤回）",
+    "hint": "变量：{方式}",
+    "default": "该消息疑似用变体写法绕过检测（{方式}），已记录待复核"
+  },
+  "mod_variant_strike_notify": {
+    "type": "text",
+    "description": "审核 · 变体累计达阈值：@ 管理员提醒",
+    "hint": "变量：{次数}、{天数}、{提醒对象}、{方式}、{成员}",
+    "default": "{提醒对象} 疑似变体累计提醒：{成员} 在近 {天数} 天内已有 {次数} 次疑似变体写法（本次：{方式}）。已进待办，请到插件页面复核处理。"
+  },
+  "mod_variant_strike_muted": {
+    "type": "text",
+    "description": "审核 · 变体累计达阈值：已自动禁言",
+    "hint": "变量：{次数}、{天数}、{时长}、{提醒对象}、{成员}",
+    "default": "{提醒对象} 疑似变体累计已达 {次数} 次（近 {天数} 天），已自动禁言 {成员} {时长}。若判断有误，请解除禁言并在插件页面标记误判（标记后不再计入累计）。"
+  },
+  "mod_admin_registered": {
+    "type": "text",
+    "description": "审核 · 管理员登记成功（变体提醒名单）",
+    "hint": "变量：{次数}、{成员}",
+    "default": "{成员} 登记成功，已加入本群审核提醒名单（当前 {次数} 人）。变体累计提醒会 @ 名单内成员。"
+  },
+  "mod_admin_unregistered": {
+    "type": "text",
+    "description": "审核 · 管理员取消登记",
+    "hint": "变量：{次数}、{成员}",
+    "default": "{成员} 已从本群审核提醒名单移除（当前 {次数} 人）。"
+  },
+  "mod_admin_not_registered": {
+    "type": "text",
+    "description": "审核 · 取消登记时本来就不在名单",
+    "hint": "变量：{次数}、{成员}",
+    "default": "{成员} 本来就不在审核提醒名单里（当前 {次数} 人）。"
+  },
+  "msg_mod_warn": {
+    "type": "text",
+    "description": "审核 · 警告提示（智能分级：轻微/中度）",
+    "hint": "变量：{@成员}、{下次处理}、{原因}、{规则}、{严重度}",
+    "default": "{@成员} **提醒：本消息已记录（警告，不撤回）**\n\n- **命中**：{规则}\n- **判定**：{严重度}\n- **理由**：{原因}\n- **后续**：再次出现将禁言 {下次处理}\n\n有异议请联系群管理。"
+  },
+  "msg_mod_todo": {
+    "type": "text",
+    "description": "审核 · 转人工复核回执（高危但置信度不足）",
+    "hint": "变量：无（按原文发送）",
+    "default": "### 需要人工复核\n\n这条内容疑似严重违规，但模型置信度不足，**暂不处罚**。\n\n- 已记入待办\n- 请到插件控制台「群规审核 → 判定与试跑」复核"
+  },
+  "msg_mod_revoke": {
+    "type": "text",
+    "description": "审核 · 撤销处罚并致歉",
+    "hint": "变量：{@成员}、{操作人}、{处罚内容}、{原因行}、{解除禁言}、{判定编号}",
+    "default": "### 处罚撤销\n\n已撤销处罚记录 `#{判定编号}`。\n\n{@成员} 非常抱歉，LLM 审核对您做出了错误处罚。\n\n- **原处罚**：{处罚内容}\n- **禁言状态**：{解除禁言}\n- **撤销人**：{操作人}{原因行}"
+  },
+  "msg_mod_unattributed": {
+    "type": "text",
+    "description": "审核 · 无法定位发送者时的回执",
+    "hint": "变量：{判定结果}",
+    "default": "### 已判定，但无法定位发送者\n\n- **判定**：{判定结果}\n- **原因**：消息不在缓存里（机器人重载前发送，或当时未收到）\n- **本次处理**：未处罚\n\n需要处理的话，请让当事人重新引用后举报。"
+  },
+  "mod_admin_list": {
+    "type": "text",
+    "description": "审核 · 查看提醒名单",
+    "hint": "变量：{管理员列表}、{次数}",
+    "default": "本群审核提醒名单（{次数} 人）：{管理员列表}"
+  },
+  "mod_admin_list_empty": {
+    "type": "text",
+    "description": "审核 · 提醒名单为空时的提示",
+    "hint": "变量：无（按原文发送）",
+    "default": "本群还没有人登记为审核管理员。管理员可发送「/群管 管理登记」把自己加入提醒名单。"
+  },
+  "mod_admin_register_off": {
+    "type": "text",
+    "description": "登记成功但本群未开举报提醒",
+    "hint": "变量：无（按原文发送）",
+    "default": "提示：本群未开启「举报提醒管理员」，登记已保存，但暂时不会收到 @（可在本群设置 → 举报与日报里打开）。"
+  },
+  "mod_todo_muted": {
+    "type": "text",
+    "description": "审核 · 待办人工处理后的回执",
+    "hint": "变量：{时长}、{成员}",
+    "default": "已按待办处理：禁言 {成员} {时长}"
+  },
+  "mod_hit_semantic": {
+    "type": "string",
+    "description": "语义判定回执（Markdown）",
+    "default": "**处理结果：已禁言 {时长}**\n\n- **类别**：{公开类别}\n- **严重度**：{严重度标签}\n- **依据**：语义分析"
+  },
+  "mod_dry_run_semantic": {
+    "type": "string",
+    "description": "语义试运行回执（Markdown）",
+    "default": "**试运行（未处罚）**\n\n- **类别**：{公开类别}\n- **严重度**：{严重度标签}\n- **本应禁言**：{时长}"
+  },
+  "msg_records_table": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "### 记录与申诉\n\n{表格}\n\n> {覆盖范围}"
+  },
+  "msg_records_empty": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "没有找到记录。\n\n> {覆盖范围}"
+  },
+  "msg_records_detail": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "### 记录 `{编号}`\n\n{详情}\n\n> {覆盖范围}"
+  },
+  "msg_records_summary": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "### 插件处理汇总\n\n{摘要}\n\n> {覆盖范围}"
+  },
+  "msg_records_not_found": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "没有找到这条记录。"
+  },
+  "msg_records_need_mine": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "普通成员请用：`/群管 记录 我的 [类型] [N]`"
+  },
+  "msg_records_detail_denied": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "你只能查看自己的记录。"
+  },
+  "msg_records_summary_denied": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "汇总仅管理员可用。"
+  },
+  "msg_records_cooldown": {
+    "type": "string",
+    "description": "记录查询文案（Markdown）",
+    "default": "查询太频繁，请 5 秒后再试。"
+  },
+  "msg_welcome_rejoin": {
+    "type": "string",
+    "description": "入群/退群通知（含成员次数与当日序号）",
+    "default": "🎉 欢迎 {成员昵称} 回来！\n\n- 这是第 {入群次数} 次加入本群\n- 之前退群 {退群次数} 次"
+  },
+  "msg_member_leave_rejoin": {
+    "type": "string",
+    "description": "入群/退群通知（含成员次数与当日序号）",
+    "default": "👋 {成员昵称}（{简短信息}）又离开了本群。\n\n- 这是第 {退群次数} 次退群\n- 今天第 {今日退群} 个退群成员{附加信息}"
+  },
+  "msg_appeal_prompt": {
+    "description": "申诉 · 处罚消息提示",
+    "type": "text",
+    "default": "如认为本次处罚有误，可点击下方按钮：\n· 审核机制复核：由审核模型二次评判\n· @管理员复核：提交给已登记管理员人工复核\n仅本人可提交，每件判定只保留一条待处理申诉。",
+    "hint": "变量：{记录编号}、{成员昵称}"
+  },
+  "msg_appeal_pending": {
+    "description": "申诉 · 已受理",
+    "type": "text",
+    "default": "已进入复核，请稍候。",
+    "hint": "变量：{记录编号}、{成员昵称}"
+  },
+  "msg_appeal_accepted": {
+    "description": "申诉 · 复核通过",
+    "type": "text",
+    "default": "复核完成：原处罚已撤销，不计入前科。",
+    "hint": "变量：{记录编号}、{成员昵称}"
+  },
+  "msg_appeal_rejected": {
+    "description": "申诉 · 复核维持",
+    "type": "text",
+    "default": "复核完成：维持原处罚。依据：{判定依据}",
+    "hint": "变量：{记录编号}、{判定依据}"
+  },
+  "msg_appeal_failed": {
+    "description": "申诉 · 复核不可用",
+    "type": "text",
+    "default": "复核暂不可用，请稍后再试。",
+    "hint": "变量：{记录编号}、{成员昵称}"
+  },
+  "msg_appeal_not_self": {
+    "description": "申诉 · 非本人点击",
+    "type": "text",
+    "default": "只能由被处罚本人申请复核。",
+    "hint": "变量：{记录编号}、{成员昵称}"
+  },
+  "msg_appeal_limit": {
+    "description": "申诉 · 次数上限",
+    "type": "text",
+    "default": "今日申诉次数已达上限。",
+    "hint": "变量：无"
+  },
+  "mod_unsupported_msg_type": {
+    "description": "审核 · 不支持的消息类型",
+    "type": "text",
+    "default": "暂不支持视频/转发媒体审核；语音和文件需在群规审核→审核设置开启对应输入后再举报。"
+  },
+  "mod_quote_image_lost": {
+    "description": "审核 · 引用图片失效",
+    "type": "text",
+    "default": "引用图片已过期或无法定位，请重新引用原图后再举报。"
+  },
+  "msg_report_pending_review": {
+    "type": "text",
+    "description": "举报 · 该消息正在人工复核中",
+    "hint": "变量：{记录ID}、{成员}",
+    "default": "这条消息已经在人工复核队列里啦（记录 #{记录ID}），无需重复举报～ 管理员复核后会给出结果。"
+  },
+  "msg_report_already_handled": {
+    "type": "text",
+    "description": "举报 · 该消息已经处理过",
+    "hint": "变量：{记录ID}、{结果}、{动作}、{成员}",
+    "default": "这条消息此前已经处理过啦（记录 #{记录ID}，结果：{结果}，处理：{动作}），不会重复判定～"
+  },
+  "msg_todo_resolved": {
+    "type": "text",
+    "description": "审核 · 网页人工复核完成后的群内回执",
+    "hint": "变量：{成员}、{记录ID}、{动作}、{时长}、{时长文本}、{原因}、{管理员}",
+    "default": "【人工复核完成】\n成员：{成员}\n记录：#{记录ID}\n处理：{动作}{时长文本}\n原因：{原因}\n操作人：{管理员}"
+  },
+  "msg_report_manual_todo": {
+    "type": "text",
+    "description": "举报 · 模型未判违规/未完成但转人工复核",
+    "hint": "变量：{记录ID}、{成员}、{初步结论}、{原因}",
+    "default": "模型初步结论：{初步结论}。\n本群已开启「举报一律人工复核」，这条举报已转入人工复核队列（记录 #{记录ID}），请等待管理员进一步核实～"
+  }
+}

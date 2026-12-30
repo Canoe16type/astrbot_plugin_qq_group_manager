@@ -1,3286 +1,484 @@
-"""QQ 官方机器人群管理插件。
+# Decompiled with PyLingual (https://pylingual.io)
+# Internal filename: 'main.py'
+# Bytecode version: 3.11a7e (3495)
+# Source timestamp: 2026-12-25 05:30:34 UTC (1798176634)
 
-功能:
-- 指令禁言/解禁/查禁言（POST /v2/groups/{group_openid}/restrict_chat_setting）
-- 入群申请轮询通知 + 指令审批（/群管 审批、/群管 通过、/群管 拒绝）
-- 入群欢迎消息（审批通过后 + 机器人进入新群首次交互）
-- 多模式管理员判定（AstrBot 管理员 / QQ 群角色 / 自定义 OpenID，WebUI 可配）
-- 机器人身份（AppID/Secret）从当前平台动态获取，不写死
-- 群成员退群/被移出通知（运行时注入，见 member_event.py）
-- WebUI：概览 / 群管 / 群规审核 / 记录 / 日志（SSE 实时日志）
+"""QQ官机群管理 2.0 插件入口。
 
-说明:
-- 不修改 AstrBot 本体任何代码。
-- 入群欢迎通过"审批通过"与"新群首次交互"两种方式实现；
-  退群通知依赖对运行中的 qq_official 适配器做一次性事件注入。
+这里只负责：
+1. 插件生命周期（initialize / terminate）
+2. 向 AstrBot 注册消息、命令、按钮等入口装饰器
+3. 把实际逻辑转发给 runtime / command / web mixin
 
-生成声明:
-- 本插件由 AI 生成，代码经人工审核与测试后发布。
-"""
-
+注意：任何新增入口都必须先经过 qgm2.app.guards 的双重校验：
+- 当前机器人实例的插件白名单（plugin_set / disabled_plugins）
+- 平台类型只允许 QQ 官方机器人。"""
+from __future__ import annotations
 import asyncio
+import ast
+import base64
 import functools
-import ipaddress
 import json
-import os
+import hashlib
+import queue
 import re
-import socket
+import sys
 import time
-import urllib.parse
-import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
-from zoneinfo import ZoneInfo
-
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, MessageChain, filter
+from astrbot.api.message_components import Image, Plain
 from astrbot.api.event.filter import EventMessageType
-from astrbot.api.message_components import At, Image, Plain
-# 只使用 astrbot.api 公开接口：不 import astrbot.core.* 内部实现。
-# 面板「管理行为 → 指令」的禁用由 AstrBot 自己在 get_handlers_by_event_type()
-# 里按 handler.enabled 过滤（见 star_handler.py），被禁用的指令根本不会回调到插件，
-# 插件无需也无法插手 —— 早先为此去读 star_handlers_registry 属于私有 API 依赖，已移除。
 from astrbot.api.star import Context, Star, StarTools
-from astrbot.api.web import json_response, request, stream_response
-
-from .qgm.kernel.template_defaults import TEMPLATE_DEFAULTS
-from .qgm.kernel.msg_dedup import MessageDedup
-
-from .plugin_logger import LOG_CONTEXT
-from .qgm.kernel.storage import write_json_atomic as _write_json_atomic
-from .qgm.kernel import data_schema, data_migration
-from .qgm.features.records import history_store
-from .qgm.features.status import group_state
-from .qgm.kernel.text import short_id
-from .qgm.features.audit import policy as audit_policy
-from .qgm.features.audit import record as audit_record
-from .qgm.features.audit import format as audit_format
-from .qgm.features import permissions
-from .qgm.compat import botpy as compat_botpy
-from .qgm.compat import probe as compat_probe
-from .qgm.features.templates import modules as tpl_modules
-from .qgm.features.templates import send as tpl_send
-from .qgm.features.groups import lifecycle as group_lifecycle
-from .qgm.features.config import store as config_store
-from .qgm.features.audit import service as audit_service
-from .qgm.features.audit import appeal
-from .qgm.features.audit import review as audit_review
-from .qgm.features.audit import revoke as audit_revoke
-from .qgm.features.audit import web as audit_web
-from .qgm.features.audit import rules as audit_rules
-from .qgm.features.audit.rules import RULE_USAGE_ADD, RULE_USAGE_SET, parse_rule_spec
-from .qgm.features.lexicon import web as lexicon_web
-from .qgm.features.status import web as status_web
-from .qgm.features.members import web as members_web
-from .qgm.features.config import web as config_web
-from .qgm.commands import router as command_router
-from .qgm.commands import parse as command_parse
-from .qgm.features.mute import commands as mute_commands
-from .qgm.features.status import commands as status_commands
-from .qgm.features.members import commands as members_commands
-from .qgm.features.kick import commands as kick_commands
-from .qgm.features.members import cache as members_cache
-from .qgm.features.members import names as members_names
-from .qgm.features.audit import commands as audit_commands
-from .qgm.features.audit import engine as audit_engine
-from .qgm.features.audit import quotes as audit_quotes
-from .qgm.features.audit import media as audit_media
-from .qgm.features.audit import helpers as audit_helpers
-from .qgm.features.audit import evidence as audit_evidence
-from .qgm.setup import init_plugin
-from .qgm.features.lexicon import upstream as lexicon_upstream
-from .qgm.features.status import report as status_report
-from .qgm.features.status import service as status_service
-from .qgm.commands import runtime as command_runtime
-from .qgm.features.audit import scan as audit_scan
-from .qgm.features.admin import purge as admin_purge
-from .qgm.features.approval import buttons as approval_buttons
-from .qgm.features.approval import service as approval_service
-from .qgm.web import registry as web_registry
-from .qgm.kernel.constants import WEB_API_PREFIX
-from .qgm.features.status import proactive as status_proactive
-from .qgm.features.admin import commands as admin_commands
-from .qgm.features.approval import commands as approval_commands
-from .qgm.features.approval import web as approval_web
-from .qgm.features.mute import web as mute_web
-from .qgm.features.status.web import LOG_SSE_HEARTBEAT_SEC
-from .qgm.kernel.timefmt import (
-    _active_tz, active_timezone_name, fmt_duration, fmt_rfc3339, fmt_ts, parse_duration,
-    set_active_timezone,
+from astrbot.api.web import json_response, request, stream_response, file_response
+from .qgm2.core.selfcheck import run_selfcheck, run_repair
+from .qgm2.core.observability import LogBuffer, format_log_line
+from .qgm2.core.day_log import DailyFileLogger
+from .qgm2.core.evidence import EvidenceService
+from .qgm2.core.appeals import AppealService
+from .qgm2.core.penalties import PenaltyService
+from .qgm2.core.storage import SQLiteStore, StorageUnavailable
+from .qgm2.adapters.web.routes import register_routes
+from .qgm2.adapters.astrbot.events import from_event, extract_quote
+from .qgm2.adapters.astrbot.platforms import get_qq_client
+from .qgm2.adapters.astrbot.qq_api import QQAPIError
+from .qgm2.core.pipeline import ModerationPipeline
+from .qgm2.core.members import MemberService
+from .qgm2.core.lexicon import LexiconService, seed_builtin_lexicons, lexicon_item_count, parse_lexicon_document, canonical_lexicon_json
+from .qgm2.core.rules import RulesService
+from .qgm2.core.settings import validate_group_settings, validate_global_settings, GROUP_DEFAULTS
+from .qgm2.core.permissions import is_admin as permission_is_admin
+from .qgm2.core.stats import StatsService
+from .qgm2.core.rate_limit import MessageRateLimiter
+from .qgm2.core.buttons import build_join_keyboard, build_appeal_keyboard, parse_join_action, OP_APPROVE, APPEAL_PREFIX, APPEAL_AI_PREFIX, APPEAL_ADMIN_PREFIX
+from .qgm2.core.scope import make_scope, split_scope
+from .qgm2.adapters.astrbot.qq_events import install_qq_event_support, uninstall_qq_event_support
+from .qgm2.core.dedup import DedupCache
+from .qgm2.core.concurrency import AsyncGate
+from .qgm2.core.media_ingest import collect_media_text
+from .qgm2.core.media_download import download_media
+from .qgm2.core.vision import build_vision_prompt, normalize_vision_result
+from .qgm2.core.netguard import is_safe_url_async
+from .qgm2.core.backup import backup_sqlite, list_backups, restore_sqlite, prune_backups, delete_backup, import_backup, backup_file_path, MAX_IMPORT_BYTES
+from .qgm2.core.moderation import ModerationEngine, normalize_text
+from .qgm2.core.templates import DEFAULT_TEMPLATES, render_variables, validate_template_fields, VAR_LABELS, CATEGORY_ORDER
+from .qgm2.core import rule_templates
+from .qgm2.core import categories
+from .qgm2.core.penalty import plan_penalty, severity_seconds
+from .qgm2.core.common import (
+    PLUGIN_NAME, PLUGIN_VERSION, L_ACTION_CN, _split_id_tokens, _to_rfc3339,
+    _parse_json_loose, _format_at, _format_verify_info, _format_selfcheck,
+    short_openid,
 )
-from .qgm.kernel.constants import (ADMIN_COMMANDS, LEXICON_UPSTREAM_FAST_TIMEOUT, LEXICON_UPSTREAM_MAX_BYTES, LEXICON_UPSTREAM_NAME,
-    LEXICON_UPSTREAM_TIMEOUT, LEXICON_UPSTREAM_URL, PLUGIN_NAME, PLUGIN_VERSION,
-    REGISTERED_COMMANDS)
-from .qgm.kernel.text import _PURGE_LABELS, _purge_summary_text, _recall_hint, _refresh_hint
-from .qgm.features.members import events as member_events
-from .qq_api import QQApi, QQApiError
-from . import button_kit
-from . import member_event
-from . import member_registry as member_registry_lib
-from . import lexicon as lexicon_lib
-from . import moderation
-from . import variant as variant_lib
-
-# ----------------------------------------------------------------------
-# 按钮点击通道能力探测
-# ----------------------------------------------------------------------
-# AstrBot 4.29 起，按钮点击事件在「唤醒检查」阶段**只会交给挂了
-# ButtonActionFilter 的 handler**，其余 handler 一律被 continue 掉
-# （核心实现见 astrbot/core/pipeline/waking_check/stage.py：
-#   if event.is_button_interaction() and not any(
-#       isinstance(f, ButtonActionFilter) for f in handler.event_filters
-#   ): continue
-# ）
-# 推论：普通的消息 handler（event_message_type）永远收不到按钮点击，
-# 必须用一个独立的 @filter.button_action() handler 来接。
-# 旧版本 AstrBot 没有这个 filter，那就干脆不渲染按钮，
-# 免得出现「点得动但服务端毫无反应」的死按钮。
-_BUTTON_ACTION_DECORATOR = getattr(filter, "button_action", None)
-_BUTTON_ACTION_SUPPORTED = callable(_BUTTON_ACTION_DECORATOR)
-
-class _TplText(str):
-    """带模板 key 的字符串。
-
-    _render() 返回它，_reply() 据此查出该模板配置的发送格式（text / markdown / image）。
-    调用方如果对返回值做过拼接、切片等操作，会退化成普通 str，此时按纯文本发送 ——
-    这是安全降级，不改变任何既有调用点的行为。
-    """
-
-    tpl_key: str = ""
-    # 该模板对应的「成员」openid：{avatar} 头像模块用它取图。
-    # {at} 在 _render() 内已展开成标签，这里只留给头像用。
-    tpl_target: str = ""
-
-    def __new__(
-        cls, value: str = "", key: str = "", target: str = ""
-    ) -> "_TplText":
-        obj = str.__new__(cls, value)
-        obj.tpl_key = key
-        obj.tpl_target = target
-        return obj
-
-# 唯一的插件名来源＝插件目录名（也就是 AstrBot 的插件 id）。
-# AstrBot 对这四样东西都按同一个 id 定位，任何一处写死别的名字都会出问题：
-#   1) data/plugins/<id>/                       插件本体
-#   2) data/config/<id>_config.json             插件配置（卸载时按此名删除）
-#   3) data/plugin_data/<id>/                   插件持久化数据（卸载时按此名删除）
-#   4) /api/v1/plugins/extensions/<id>/<接口>   面板 Web API 路由前缀
-# 1.0.0 及更早版本曾把数据写进 plugin_data/qq_group_manager，导致卸载时
-# AstrBot 找不到该目录、静默跳过删除（"删了数据其实没删"）。此处统一为目录名，
-# 并通过 _migrate_legacy_data_dir() 一次性迁移旧目录。
-# 日志出口统一走 astrbot.api.logger（AstrBot 会按插件路由到 astrbot.plugin.<id>，
-# 收进 data/logs）。初始化早期（self.logger / LogBuffer 还没构造完）也用它，
-# 插件不得使用 stdlib logging，出口只能是 astrbot.api.logger。
-# 腾讯 QQ 官方机器人的两种接入形态（都是同一套开放平台 API、同样的 appid/secret）：
-#   - qq_official：AstrBot 内置 WebSocket 适配器（botpy），成员事件注入只对它有效；
-#   - qq_official_webhook：4.16 起提供的 Webhook 适配器，事件由平台推到本地 HTTP。
-# 面板/API 只关心「有哪些机器人实例、appid 是什么」，所以两种都要认；
-# 否则用 Webhook 模式的人打开面板会看到「没有机器人」，所有页签都是空的。
-QQ_PLATFORM_NAMES = ("qq_official", "qq_official_webhook")
-# 旧版数据目录名，仅用于迁移与清理兼容，禁止再用于新路径
-LEGACY_PLUGIN_NAME = "qq_group_manager"
-
-# ---- 一键获取上游词库 ----
-# 刻意不内置任何下载地址：词表由使用者自行寻找/自行提供，插件只负责「下载 + 解析 + 落地」。
-
-class _PublicOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """重定向时复检目标地址，防止 302 跳内网。"""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
-        err = QQGroupManager._check_url_public(newurl)
-        if err:
-            raise ValueError(f"重定向到不安全的地址（{err}）")
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
-
-
-
-
-
-def _norm_media_url(u: str) -> str:
-    """官方 attachment 的 url 有时是 // 开头或裸域名，补成 https。"""
-    u = str(u or "").strip()
-    if not u:
-        return ""
-    if u.startswith("http://") or u.startswith("https://"):
-        return u
-    if u.startswith("//"):
-        return "https:" + u
-    return "https://" + u
-
-
-def _patch_botpy_quote_fields() -> None:
-    compat_botpy.patch_botpy_quote_fields(logger)
-
-_patch_botpy_quote_fields()
-
-
-# 管理指令集合（需要管理员权限）
-# 管理员指令：新的「大类」+ 旧的独立写法都列在这里（旧写法会先被 _normalize_aliases 折进大类）
-
-# 本插件注册到 AstrBot「管理行为 → 指令」面板的规范指令名（不带 /）。
-# 说明：这些名字现在挂在指令组「群管」下作为子指令（面板里是 1 条组 + 子指令），
-# 能搜索、能单独禁用、能改别名/改权限；真正的权限判定（AstrBot 管理员 /
-# QQ 群角色 / 自定义 OpenID）仍由插件内 _is_admin 负责，比 AstrBot 的
-# "仅管理员"更宽松。
-# 1.5.0 起对外只推「大类」：禁言 / 审批 / 状态 / 审核 / 群规 / 撤回 / 举报 / 成员 / 管理登记。
-# 旧的独立指令（解禁、查禁言、禁言历史、通过、拒绝、汇报、体检、自检、群名）
-# 仍作为别名挂在对应大类下，老写法继续可用。
-# 禁言历史：每群最多保留的条数
-HISTORY_MAX_PER_GROUP = 500
-
-
-# 退群清理：各类数据的可读名（日志 / 回执里给用户看）
-
-
-
-# 中文数字映射（"一分钟" -> 1）
-
-
-# 群规「一行式」写法里的分隔符：全角竖线 / 半角竖线 / 兼容 U+FE31 竖排形式。
-# 教训：以前只认全角「｜」，用户用半角「|」时整句会被当成规则名，
-# 说明和时长静默丢失（群里表现为「已添加群规：侮辱」）。
-
-
-
-# 面板与消息里的时间统一按 AstrBot 全局配置 timezone 渲染（默认 Asia/Shanghai / UTC+8），
-# 不跟随宿主机或浏览器时区；时长类配置一律以「秒」为单位，只在展示时换算。
-
-
-
-
-def _mute_rule_live(mode: str, windows: list) -> bool:
-    """判断「此刻」是否真的落在某条已启用禁言时段里（按 AstrBot 配置时区）。
-
-    只负责算，不负责渲染：面板据此把「已启用」和「此刻正在禁言」分开显示，
-    免得一条已过期/还没到点的规则被当成正在禁言。算不出来时返回 False（宁少报不多报）。
-    """
-    if mode == "always":
-        return True
-    if mode != "schedule":
-        return False
-    try:
-        now = datetime.now(_active_tz()) if _active_tz() is not None else datetime.now().astimezone()
-    except Exception:
-        return False
-    for w in windows:
-        if not w.get("enabled"):
-            continue
-        try:
-            if w.get("kind") == "recurring":
-                days = [d for d in (w.get("weekdays") or []) if 1 <= d <= 7]
-                if not days:
-                    continue
-                sh, sm = (str(w.get("start") or "").split(":") + ["0", "0"])[:2]
-                eh, em = (str(w.get("end") or "").split(":") + ["0", "0"])[:2]
-                st = int(sh) * 60 + int(sm)
-                en = int(eh) * 60 + int(em)
-                cur = now.hour * 60 + now.minute
-                wd = now.isoweekday()
-                if st == en:  # 起止相同＝整天
-                    hit = True
-                elif st < en:
-                    hit = wd in days and st <= cur < en
-                else:  # 跨零点：22:00→04:00，凌晨那段算前一天的星期
-                    hit = (wd in days and cur >= st) or ((wd - 1 if wd > 1 else 7) in days and cur < en)
-                if hit:
-                    return True
-            else:
-                s = str(w.get("start_at") or "").replace("Z", "+00:00")
-                e = str(w.get("end_at") or "").replace("Z", "+00:00")
-                if not (s and e):
-                    continue
-                sdt, edt = datetime.fromisoformat(s), datetime.fromisoformat(e)
-                if sdt.tzinfo is None:
-                    sdt = sdt.replace(tzinfo=now.tzinfo)
-                if edt.tzinfo is None:
-                    edt = edt.replace(tzinfo=now.tzinfo)
-                if sdt <= now <= edt:
-                    return True
-        except Exception:
-            continue
-    return False
-
-
-
-def _with_log_context(func):
-    """自动把「实例/群/成员」写入本协程内所有日志（contextvars 传播）。
-
-    这样不用逐个改 200+ 个 logger 调用点，也能保证日志都带上下文；
-    手动已经带了 `_ctx()` 的日志不会重复加前缀（LogBuffer 会判断）。
-    """
-    @functools.wraps(func)
-    async def wrapper(self, *args, **kwargs):
-        ctx = ""
-        try:
-            first = args[0] if args else (kwargs.get("event") or kwargs.get("data"))
-            if hasattr(first, "get_platform_id"):
-                ctx = self._ctx(first.get_platform_id() or "", first.get_group_id() or "",
-                                first.get_sender_id() or "")
-            elif isinstance(first, dict):
-                platform = args[1] if len(args) > 1 and isinstance(args[1], str) else ""
-                ctx = self._ctx(platform, first.get("group_openid") or "", first.get("member_openid") or "")
-        except Exception:
-            ctx = ""
-        token = LOG_CONTEXT.set(ctx)
-        try:
-            return await func(self, *args, **kwargs)
-        finally:
-            LOG_CONTEXT.reset(token)
-    return wrapper
-
-
-class QQGroupManager(Star):
-    def _check_plugin_set(self) -> None:
-        """检查全局插件白名单，只告警、不写盘。
-
-        `plugin_set`（cmd_config.json）是 AstrBot 的全局插件白名单：非 ["*"] 时
-        waking_check 会按它过滤 handler，名单外的插件所有指令被静默跳过。
-        早先版本在这里自动把自己的名字补进去并 save_config()，虽然能自愈"改名后指令全失效"，
-        但那是插件去改 AstrBot 全局配置 —— 用户没法把它从名单里拿掉（等于关不掉），
-        多插件并发写还有互相覆盖的风险。现在改为只提示，由用户去面板处理。
-        """
-        try:
-            get_conf = getattr(self.context, "get_config", None)
-            conf = get_conf() if callable(get_conf) else getattr(self.context, "astrbot_config", None)
-            if conf is None:
-                return
-            names = conf.get("plugin_set")
-            if not isinstance(names, list) or not names or "*" in names:
-                return
-            me = str(getattr(self, "name", "") or "").strip()
-            if me and me not in names:
-                self.logger.warning(
-                    f"全局配置 plugin_set（插件白名单）中没有 {me}，本插件指令会被静默跳过。"
-                    f"请到 AstrBot 面板的「配置」里把 {me} 加入 plugin_set；插件不会自行改全局配置。"
-                )
-            if LEGACY_PLUGIN_NAME != me and LEGACY_PLUGIN_NAME in names:
-                self.logger.warning(
-                    f"plugin_set 里残留旧插件名 {LEGACY_PLUGIN_NAME}（该目录已不存在），可在面板手动删除。"
-                )
-        except Exception:
-            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
-            pass
-
-    def __init__(self, context, config=None) -> None:
-        """装配：见 qgm/setup.py。"""
-        return init_plugin(self, context, config)
-
-    # 路径 / 持久化
-    def _plugin_data_dir(self) -> str:
-        # 走 AstrBot 公开接口 StarTools.get_data_dir()：落点 data/plugin_data/<插件id>，
-        # 与卸载清理、WebUI 一致。取不到时退回 AstrBot 工作目录下的同一相对路径。
-        try:
-            base = str(StarTools.get_data_dir(PLUGIN_NAME))
-        except Exception:
-            base = os.path.join(os.getcwd(), "data", "plugin_data", PLUGIN_NAME)
-        self._migrate_legacy_data_dir(base)
-        Path(base).mkdir(parents=True, exist_ok=True)
-        return base
-
-    def _migrate_legacy_data_dir(self, new_dir: str) -> None:
-        """把旧版数据目录（plugin_data/qq_group_manager）整体迁移到插件 id 目录。
-
-        只在「旧目录存在且新目录不存在」时搬一次，搬完旧目录即消失；
-        迁移后 AstrBot 卸载插件时按 <插件id> 删除，持久化数据才会真的被清掉。
-        """
-        if getattr(self, "_legacy_data_migrated", False):
-            return
-        self._legacy_data_migrated = True
-        try:
-            if PLUGIN_NAME == LEGACY_PLUGIN_NAME:
-                return
-            legacy = os.path.join(os.path.dirname(new_dir), LEGACY_PLUGIN_NAME)
-            if os.path.isdir(legacy) and not os.path.exists(new_dir):
-                os.replace(legacy, new_dir)
-                logger.info(f"数据目录已迁移：{LEGACY_PLUGIN_NAME} -> {PLUGIN_NAME}")
-        except Exception as e:
-            logger.warning(f"数据目录迁移失败（继续使用新目录）：{e}")
-
-    def _groups_file(self) -> str:
-        return os.path.join(self._plugin_data_dir(), "known_groups.json")
-
-    def _load_known_groups(self) -> None:
-        try:
-            data = group_state.load_known_groups(self._groups_file())
-            if data:
-                self._known_groups = data
-                self._initialized = True
-                self.logger.info(f"加载已知群列表: {len(data)} 个群")
-        except Exception as e:
-            self.logger.warning(f"加载已知群列表失败: {e}")
-        if not self._known_groups:
-            self._initialized = False
-
-    def _save_known_groups(self) -> None:
-        try:
-            group_state.save_known_groups(self._groups_file(), self._known_groups)
-        except Exception as e:
-            self.logger.warning(f"保存已知群列表失败: {e}")
-
-    # 群管自我介绍（GROUP_ADD_ROBOT 事件优先，首条消息欢迎兜底）
-    #   done    : 已经发过的群 -> 发送途径（event / message / manual）
-    #   pending : 收到过入群事件、但发送没成功确认的群（留给旧方案兜底）
-    # ------------------------------------------------------------------
-    def _intro_state_path(self) -> str:
-        return os.path.join(self._plugin_data_dir(), "group_intro_state.json")
-
-    def _load_intro_state(self) -> None:
-        try:
-            self._intro_done, self._intro_pending = group_state.load_intro_state(self._intro_state_path())
-        except Exception as e:                                   # 坏了不能拖垮启动
-            self.logger.warning(f"[入群事件] 自我介绍状态读取失败: {e}")
-
-    def _save_intro_state(self) -> None:
-        try:
-            group_state.save_intro_state(self._intro_state_path(), self._intro_done, self._intro_pending)
-        except Exception as e:
-            self.logger.warning(f"[入群事件] 自我介绍状态保存失败: {e}")
-
-    def _mark_intro_done(self, group: str, via: str) -> None:
-        """标记本群的自我介绍已发出 -> 旧方案（首条消息欢迎）自动撤销。"""
-        self._intro_done[group] = via
-        self._intro_pending.pop(group, None)
-        self._save_intro_state()
-
-    async def _try_fetch_group_name(self, group: str, pid: str):
-        """薄壳：见 qgm/features/members/names.py。"""
-        return await members_names._try_fetch_group_name(self, group, pid)
-
-    async def _send_group_intro(self, group: str, pid: str, event_id: str = "") -> bool:
-        return await group_lifecycle.send_intro(self, group, pid, event_id)
-
-    async def _on_group_add_robot(self, data, pid: str) -> None:
-        return await group_lifecycle.on_add(self, data, pid)
-
-    async def _on_group_del_robot(self, data, pid: str) -> None:
-        return await group_lifecycle.on_del(self, data, pid)
-
-    def _purge_enabled(self) -> bool:
-        return group_lifecycle.purge_enabled(self)
-
-    async def _check_group_presence(self, group: str, pid: str=''):
-        """薄壳：见 qgm/features/members/names.py。"""
-        return await members_names._check_group_presence(self, group, pid)
-
-    def _purge_group_data(self, group, pid='', reason='') -> dict:
-        """薄壳：见 qgm/features/admin/purge.py。"""
-        return admin_purge._purge_group_data(self, group, pid, reason)
-
-    async def _cmd_status(self, event: AstrMessageEvent, parts: list[str] | None=None):
-        """薄壳：见 status_commands。"""
-        return await status_commands._cmd_status(self, event, parts)
-
-    def _is_bot_admin_only(self, event: AstrMessageEvent) -> bool:
-        return permissions.is_bot_admin_only(self, event)
-
-    async def _revoke_verdict(self, group: str, vid: int, *, operator: str = "",
-                              operator_name: str = "", reason: str = "",
-                              is_bot_admin: bool = False) -> dict:
-        """薄壳：撤销逻辑见 qgm.features.audit.revoke。"""
-        return await audit_revoke.revoke_verdict(
-            self, group, vid, operator=operator, operator_name=operator_name,
-            reason=reason, is_bot_admin=is_bot_admin)
-
-    @staticmethod
-    def _is_punishable(v: dict) -> bool:
-        return audit_format.is_punishable(v)
-
-    def _fmt_verdict_line(self, v: dict) -> str:
-        """单行摘要；实现见 qgm.features.audit.record。"""
-        return audit_record.fmt_verdict_line(
-            v, self.mod.get_cat_names(str(v.get("group") or "")), fmt_duration)
-
-    @_with_log_context
-    async def _cmd_revoke(self, event: AstrMessageEvent, parts: list[str]) -> None:
-        """薄壳：撤销逻辑见 qgm.features.audit.revoke。"""
-        return await audit_revoke.cmd_revoke(self, event, parts)
-
-    def _punish_text(self, rec: dict) -> str:
-        return audit_format.punish_text(rec, fmt_duration)
-
-    async def _cmd_selfcheck(self, event: AstrMessageEvent, parts: list[str] | None=None):
-        """薄壳：见 status_commands。"""
-        return await status_commands._cmd_selfcheck(self, event, parts)
-
-    async def _cmd_presence(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 members_commands。"""
-        return await members_commands._cmd_presence(self, event, parts)
-
-    # ---------- 禁言历史（长期存储） ----------
-
-    def _history_file(self) -> str:
-        return os.path.join(self._plugin_data_dir(), "mute_history.json")
-
-    def _load_mute_history(self) -> None:
-        try:
-            self._mute_history, self._history_seq = history_store.load_grouped(self._history_file())
-            for records in self._mute_history.values():
-                for rec in records:
-                    rec.setdefault("verdict_id", 0)
-                    rec.setdefault("source", "legacy")
-            total = sum(len(v) for v in self._mute_history.values())
-            self.logger.info(f"加载禁言历史: {total} 条（{len(self._mute_history)} 个群）")
-        except Exception as e:
-            self.logger.warning(f"加载禁言历史失败: {e}")
-        # 到点自动解的禁言没人去改记录，启动时顺手把过了期的 active 落成 expired
-        try:
-            n = self._sweep_expired_mutes()
-            if n:
-                self.logger.info(f"禁言历史: {n} 条已到期的记录已更新为「已到期」")
-        except Exception as e:
-            self.logger.warning(f"刷新禁言状态失败: {e}")
-
-    def _save_mute_history(self) -> None:
-        try:
-            history_store.save_grouped(self._history_file(), self._history_seq, self._mute_history)
-        except Exception as e:
-            self.logger.warning(f"保存禁言历史失败: {e}")
-
-    # ------------------------------------------------------------------
-    # 禁言状态：记录里只有 active / unmuted，到点自动解的那种要按到期时间折算
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _effective_mute_status(rec: dict, now: Optional[float] = None) -> str:
-        """返回记录的实际状态。
-
-        禁言到期是 QQ 侧自动解开的，插件不会收到通知，所以本地记录的 status 会
-        永远停在 active——直接展示就会出现「都过了一天还写着禁言中」。展示前跟
-        expire_at 比一下即可：过点算 expired（已到期），未过点仍然 active。
-        """
-        return history_store.effective_mute_status(rec, now)
-
-    def _sweep_expired_mutes(self, now: Optional[float] = None) -> int:
-        """把已到期的 active 记录落库成 expired，返回改动条数。
-
-        懒执行（启动时 + 打开禁言历史时各扫一次），不额外起后台任务；这样
-        mute_history.json 里的状态也不会一直是「禁言中」。
-        """
-        n = history_store.sweep_expired(self._mute_history, now)
-        if n:
-            self._save_mute_history()
-        return n
-
-    # ------------------------------------------------------------------
-    # 日报状态（"今天已发过"必须落盘，否则重载插件会重复推送）
-    # ------------------------------------------------------------------
-    def _report_state_path(self) -> str:
-        return os.path.join(self._plugin_data_dir(), "report_state.json")
-
-    def _load_report_state(self):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return status_service._load_report_state(self)
-
-    def _save_report_state(self) -> None:
-        try:
-            _write_json_atomic(
-                self._report_state_path(), {"last_day": self._report_last_day}
-            )
-        except Exception as e:
-            self.logger.warning(f"[日报] 状态保存失败: {e}")
-
-    # ------------------------------------------------------------------
-    # 撤回历史（永久保存原始消息，便于备份查验）
-    # ------------------------------------------------------------------
-    def _recall_history_file(self) -> str:
-        return os.path.join(self._plugin_data_dir(), "recall_history.json")
-
-    def _load_recall_history(self) -> None:
-        try:
-            self._recall_history, self._recall_seq = history_store.load_grouped(self._recall_history_file())
-            total = sum(len(v) for v in self._recall_history.values())
-            self.logger.info(f"加载撤回历史: {total} 条（{len(self._recall_history)} 个群）")
-        except Exception as e:
-            self.logger.warning(f"加载撤回历史失败: {e}")
-
-    def _save_recall_history(self) -> None:
-        try:
-            history_store.save_grouped(self._recall_history_file(), self._recall_seq, self._recall_history)
-        except Exception as e:
-            self.logger.warning(f"保存撤回历史失败: {e}")
-
-    def _add_recall_record(self, group_openid: str, platform_id: str,
-                           message_id: str, content: str, source: str,
-                           operator: str, operator_name: str = "",
-                           event_id: str = "", target_openid: str = "",
-                           target_name: str = "") -> dict:
-        """记录一条撤回操作。content 为被撤回消息的原文（引用撤回时能拿到，
-        直接传 message_id 时平台接口不返回内容，则留空仅保留消息 ID）。"""
-        self._recall_seq += 1
-        rec = history_store.make_recall_record(
-            self._recall_seq, group_openid, platform_id, message_id, content, source,
-            operator, operator_name, event_id, target_openid, target_name)
-        limit = int(self._read_config_value(
-            ("recall", "recall_history_max_per_group"), default=0,
-            legacy_keys=("recall_history_max_per_group",)))
-        history_store.append_limited(self._recall_history, group_openid, rec, limit)
-        self._save_recall_history()
-        return rec
-
-    def _add_mute_record(self, group_openid: str, platform_id: str,
-                         member_openid: str, username: str, reason: str,
-                         seconds: int, expire_ts: float, operator: str,
-                         operator_name: str = "", verdict_id: int = 0,
-                         source: str = "manual") -> dict:
-        """记录一条禁言。返回记录 dict。"""
-        self._history_seq += 1
-        rec = history_store.make_mute_record(
-            self._history_seq, group_openid, platform_id, member_openid, username,
-            reason, seconds, expire_ts, operator, operator_name, fmt_duration,
-            verdict_id=verdict_id, source=source)
-        history_store.append_limited(self._mute_history, group_openid, rec, HISTORY_MAX_PER_GROUP)
-        self._save_mute_history()
-        return rec
-
-    def _last_reason(self, group_openid: str, member_openid: str) -> Optional[str]:
-        """查某成员最近一次禁言的理由（用于 /查禁言 展示）。"""
-        for rec in reversed(self._mute_history.get(group_openid, [])):
-            if rec.get("member_openid") == member_openid and rec.get("reason"):
-                return rec.get("reason")
-        return None
-
-    def _mark_unmuted(self, group_openid: str, member_openid: str,
-                      verdict_id: int = 0) -> None:
-        """解禁时标记对应来源的 active 记录；没有 verdict_id 时退回最近一条。"""
-        lst = self._mute_history.get(group_openid, [])
-        changed = False
-        for rec in reversed(lst):
-            if rec.get("member_openid") != member_openid or rec.get("status") != "active":
-                continue
-            if verdict_id and int(rec.get("verdict_id") or 0) != int(verdict_id):
-                continue
-            rec["status"] = "unmuted"
-            rec["unmute_at"] = int(time.time())
-            changed = True
-            break
-        if changed:
-            self._save_mute_history()
-
-    def _link_mute_to_verdict(self, group_openid: str, member_openid: str, verdict_id: int) -> None:
-        """自动禁言后把最近一条 active 禁言记录绑定到 verdict。"""
-        for rec in reversed(self._mute_history.get(group_openid, [])):
-            if rec.get("member_openid") == member_openid and rec.get("status") == "active":
-                rec["verdict_id"] = int(verdict_id)
-                rec["source"] = "auto"
-                self._save_mute_history()
-                return
-
-    # ------------------------------------------------------------------
-    # 身份获取 / API
-    # ------------------------------------------------------------------
-    def _get_api(self, platform_id: str) -> QQApi:
-        """按平台动态获取 API 客户端（appid/secret 来自平台实例，不写死）。"""
-        if platform_id in self._apis:
-            return self._apis[platform_id]
-        platform = self.context.get_platform_inst(platform_id)
-        if platform is None:
-            raise QQApiError(f"找不到平台实例: {platform_id}")
-        cfg = getattr(platform, "config", None) or {}
-        appid = cfg.get("appid")
-        secret = cfg.get("secret")
-        if not appid or not secret:
-            raise QQApiError(f"平台 {platform_id} 未配置 appid/secret")
-        bot_info = self._bot_label(platform_id)
-        api = QQApi(appid, secret, self.logger, bot_label=bot_info.get("display") or platform_id)
-        self._apis[platform_id] = api
-        self.logger.info(f"初始化 QQ API 客户端: platform={platform_id} appid={appid}")
-        return api
-
-    # ------------------------------------------------------------------
-    # 管理员判定（多模式，WebUI 可配）
-    # ------------------------------------------------------------------
-    def _get_qq_role(self, event: AstrMessageEvent) -> Optional[str]:
-        return permissions.get_qq_role(event)
-
-    def _is_admin(self, event: AstrMessageEvent) -> bool:
-        return permissions.is_admin(self, event)
-
-    # ------------------------------------------------------------------
-    # 嵌套配置读取（配合分组式 _conf_schema.json）
-    # ------------------------------------------------------------------
-    def _read_path(self, path: tuple[str, ...], missing=None):
-        return config_store.read_path(self.config, path, missing)
-
-    def _read_config_value(
-        self,
-        primary_path: tuple[str, ...],
-        default=None,
-        legacy_keys: tuple[str, ...] = (),
-    ):
-        return config_store.read_config_value(self.config, primary_path, default, legacy_keys)
-
-    # ------------------------------------------------------------------
-    # 模板渲染
-    # ------------------------------------------------------------------
-    # ------------------------------------------------------------------
-    # 消息模板格式（text / markdown / image）
-    # ------------------------------------------------------------------
-    TPL_FORMAT_KINDS = ("text", "markdown", "image")
-
-    # 这些错误码说明「消息本体没问题、是键盘/格式参数不被接受」，
-    # 遇到时去掉键盘重发一次即可保住正文：
-    #   305007   键盘样式参数错误
-    #   40034029 内联键盘行/列超限
-    #   40034124 markdown 消息参数错误
-    #   22006    消息类型与内容不匹配
-    #   40011021 rows.buttons.group_id 无效（markdown 通道特有的严校验）
-    KEYBOARD_DROP_CODES = {305007, 40034029, 40034124, 22006, 40011021}
-
-    # 这些错误码跟「消息用什么格式」无关（无权限 / 频控 / 不在群 / 被禁言 /
-    # 内容超长），换 markdown、换纯文本都一样失败，别再白跑降级阶梯。
-    FATAL_SEND_CODES = {
-        11251, 40034100, 40034101, 40034105, 40054002, 40054003, 40054007, 40054010,
-    }
-
-
-    # 新增模板的内置兜底文案。
-    # 为什么需要：升级后 AstrBot 可能还没把新模板项写进配置文件，
-    # 这时 _render 读到的模板是空串，消息会被静默丢掉。留一份兜底，
-    # 老配置升级上来也能正常发（用户可在配置里改成自己的话术）。
-    TPL_FALLBACKS = TEMPLATE_DEFAULTS
-
-    def _tpl_formats_path(self) -> str:
-        return config_store.tpl_formats_path(self)
-
-    def _load_tpl_formats(self) -> dict:
-        return config_store.load_tpl_formats(self)
-
-    def _save_tpl_formats(self) -> None:
-        config_store.save_tpl_formats(self, self._tpl_formats)
-
-    def _tpl_format(self, key: str) -> str:
-        return config_store.tpl_format(self._tpl_formats, key, self.TPL_FORMAT_KINDS)
-
-    def _tpl_keys(self) -> set[str]:
-        return config_store.tpl_keys(self)
-
-    def _render(self, key: str, **kw) -> str:
-        tpl = str(self._read_config_value(("templates", key), default="", legacy_keys=(key,)))
-        if not tpl.strip():
-            tpl = self.TPL_FALLBACKS.get(key, "")
-        # {at} 内置模块：调用方传 at=<openid> 时直接展开成 @ 标签；
-        # 没传就保留占位符，交给 _reply() 用「消息发送者」兜底展开。
-        target = str(kw.get("at") or "").strip()
-        if target:
-            # 已经是 @ 标签（<qqbot-at-user ...> / <@...>）就不要二次包装
-            kw["at"] = target if target.startswith("<") else self._at_tag(target)
-        kw = {k: (str(v) if v is not None else "") for k, v in kw.items()}
-        try:
-            result = tpl.format(**kw)
-        except Exception:
-            # 模板里有不配对的花括号时 format 会抛，退回逐个替换
-            result = tpl
-            for k, v in kw.items():
-                result = result.replace("{" + k + "}", v)
-        return _TplText(result, key, target)
-
-    # ---- 消息内置模块：@群员 / 群员头像 ----
-    # 依据 QQ 官方「文本交互」能力：
-    #   @成员标签  <qqbot-at-user id="openid" />（旧的 <@openid> 官方已标注即将弃用）
-    #   markdown   ![说明 #宽px #高px](url)，图片须公网可访问
-    # 头像走 q.qlogo.cn 公开接口，无需鉴权、不消耗机器人配额。
-    AT_TAG_FMT = '<qqbot-at-user id="{openid}" />'
-
-    def _at_tag(self, openid: str) -> str:
-        """openid → QQ 官方 @ 标签；空值返回空串。"""
-        oid = str(openid or "").strip().strip("<>@")
-        return self.AT_TAG_FMT.format(openid=oid) if oid else ""
-
-    def _platform_appid(self, platform_id: str) -> str:
-        """取平台实例的 appid（头像 URL 需要）。取不到返回空串，绝不抛异常。"""
-        try:
-            platform = self.context.get_platform_inst(platform_id)
-            cfg = getattr(platform, "config", None) or {}
-            return str(cfg.get("appid") or "")
-        except Exception:
-            return ""
-
-    def _official_avatar_url(self, event, openid: str) -> str:
-        """从 QQ 官方群消息事件里取头像 URL（author.avatar / mentions[].avatar）。
-
-        官方 2026-11 起在消息事件下发头像链接；取不到时返回空串，
-        调用方回退到旧的 qlogo 拼接（兼容尚未透传的 AstrBot 版本）。
-        """
-        if event is None or not openid:
-            return ""
-        try:
-            raw = getattr(event.message_obj, "raw_message", None)
-        except Exception:
-            return ""
-        if raw is None:
-            return ""
-
-        def _avatar_of(u):
-            if isinstance(u, dict):
-                oid = str(u.get("member_openid") or u.get("id") or "")
-                av = u.get("avatar") or ""
-            else:
-                oid = str(getattr(u, "member_openid", "") or getattr(u, "id", "") or "")
-                av = getattr(u, "avatar", "") or ""
-            return oid, str(av)
-
-        author = raw.get("author") if isinstance(raw, dict) else getattr(raw, "author", None)
-        if author is not None:
-            oid, av = _avatar_of(author)
-            if av and (not oid or oid == openid):
-                return av
-        mentions = raw.get("mentions") if isinstance(raw, dict) else getattr(raw, "mentions", None)
-        for u in mentions or []:
-            oid, av = _avatar_of(u)
-            if av and oid == openid:
-                return av
-        return ""
-
-    def _expand_msg_modules(self, text: str, event, fmt: str,
-                            target: str = "", platform_id: str = "") -> str:
-        return tpl_modules.expand_msg_modules(self, text, event, fmt, target, platform_id)
-
-    def _plain_at_name(self, event, openid: str, group: str = "") -> str:
-        """纯文本模式下的 @ 显示：优先成员档案群昵称/昵称，其次发送者名，最后后 6 位。"""
-        name = ""
-        try:
-            rec = self.members.get(group, openid) if group else None
-            if rec:
-                name = str(rec.get("group_nickname") or rec.get("nickname") or "").strip()
-        except Exception:
-            name = ""
-        if not name and event is not None:
+from .qgm2.interfaces.astrbot.web_handlers import WebAPIHandlers
+from .qgm2.app.tasks import BackgroundTasks
+from .qgm2.app.guards import (
+    is_plugin_enabled_for_platform, is_qq_official_platform,
+    is_plugin_allowed_for_platform, platform_by_bot_client,
+)
+from .qgm2.adapters.astrbot.profile_hook_mixin import ProfileHookMixin
+from .qgm2.interfaces.astrbot.command_impls import CommandImpls
+from .qgm2.core.timeutil import configure_from_astrbot
+from .qgm2.app.runtime_mixin import RuntimeMixin
+def _traced_command(label: str):
+    def deco(fn):
+        @functools.wraps(fn)
+        async def wrapper(self, event, *args, **kwargs):
+            bot = group = '-'; sender = ''; actor = '群成员'
             try:
-                if str(event.get_sender_id() or "") == openid:
-                    name = str(event.get_sender_name() or "").strip()
-            except Exception:
-                name = ""
-        return "@" + (name or str(openid)[-6:])
-
-    async def _reply(self, event: AstrMessageEvent, text: str) -> None:
-        return await tpl_send.reply(self, event, text)
-
-    async def _send_group_proactive(self, group_openid, text, platform_id, *, at_openid='', keyboard=None):
-        """薄壳：见 status_proactive。"""
-        return await status_proactive._send_group_proactive(self, group_openid, text, platform_id, at_openid=at_openid, keyboard=keyboard)
-
-    # ------------------------------------------------------------------
-    # 群消息入口（指令走标准正则过滤器；普通消息仅做新群欢迎）
-    # ------------------------------------------------------------------
-    def _extract_text(self, event: AstrMessageEvent) -> str:
-        """从消息链提取原始文本。
-
-        注意不能用 event.get_message_str()：AstrBot 的 waking_check 阶段会把以
-        唤醒词（配置里曾含 "/"）开头的消息剥离唤醒词，导致 "/禁言" 变成 "禁言"。
-        而消息链（get_messages）保留原始文本，必须从这里提取。
-        """
-        raw_parts = []
-        for comp in event.get_messages():
-            if isinstance(comp, Plain):
-                raw_parts.append(comp.text)
-            elif isinstance(comp, At):
-                raw_parts.append(f"<@{comp.qq}>")
-        text = "".join(raw_parts).strip()
-        # 剥离所有 <@openid> 文本（QQ 官方消息中 @ 就是这种纯文本格式）
-        return re.sub(r"<@!?[0-9A-Za-z_-]+>", " ", text).strip()
-
-    def _get_data_lock(self):
-        """备份/恢复的最小互斥锁；事件写入的快照锁另做。"""
-        if not hasattr(self, "_data_restore_lock"):
-            import asyncio
-            self._data_restore_lock = asyncio.Lock()
-        return self._data_restore_lock
-
-    def _platform_name_for_id(self, platform_id: str) -> str:
-        try:
-            inst = self.context.get_platform_inst(str(platform_id or ""))
-            if inst is not None:
-                return str(inst.meta().name or "")
-        except Exception:  # noqa: BLE001  # silent-cleanup（平台查找失败按不支持处理）
-            pass
-        return ""
-
-    def _is_supported_platform(self, event) -> bool:
-        try:
-            name = str(event.get_platform_name() or "") if hasattr(event, "get_platform_name") else ""
-            pid = str(event.get_platform_id() or "") if hasattr(event, "get_platform_id") else ""
-            if not name:
-                name = self._platform_name_for_id(pid)
-            if name in QQ_PLATFORM_NAMES:
-                return True
-            key = (name or "unknown", pid)
-            seen = getattr(self, "_unsupported_platform_logged", set())
-            if key not in seen:
-                seen.add(key)
-                self._unsupported_platform_logged = seen
-                self.logger.warning(
-                    f"[适配器][拒绝] name={name or 'unknown'} platform={pid[-6:] or '-'}；"
-                    f"插件仅支持 {sorted(QQ_PLATFORM_NAMES)}"
-                )
-            return False
-        except Exception:  # noqa: BLE001  # silent-cleanup（无法识别适配器按不支持处理）
-            return False
-
-    def _web_group_allowed(self, group: str) -> bool:
-        """Web API 插件层群范围校验；不要把前端传来的 group 直接当真。"""
-        allowed = bool(group) and self._target_group_allowed(str(group), "")
-        if not allowed:
-            self.logger.warning(f"[Web][拒绝]未纳管群 group={self._group_label(str(group))}")
-        return allowed
-
-    def _mod_cache_version(self, group: str) -> str:
-        base_version = self.mod.rules_version(group)
-        try:
-            base_version += ":" + self.lexicons.cache_signature()
-        except Exception:  # noqa: BLE001  # silent-cleanup（词库不可用时退回规则版本）
-            pass
-        return base_version
-
-    def _reload_after_restore(self):
-        """恢复备份后统一重载内存态，避免旧数据被下一次保存写回。"""
-        self.mod.reload()
-        try:
-            self.lexicons.reload()
-        except Exception as e:
-            self.logger.warning(f"[数据][恢复] 词库重载失败: {e}")
-        self._recent_group_msgs = {}
-        self._load_recent_msgs()
-        self._tpl_formats = self._load_tpl_formats()
-        self._known_groups = {}
-        try:
-            self._load_known_groups()
-        except Exception:  # noqa: BLE001  # silent-cleanup（旧版本可能没有该方法）
-            pass
-
-    def _load_recent_msgs(self):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._load_recent_msgs(self)
-
-    def _save_recent_msgs(self, force: bool=False):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._save_recent_msgs(self, force)
-
-    def _record_recent_msg(self, event: AstrMessageEvent):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._record_recent_msg(self, event)
-
-    def _match_recent_msg_id(self, group_openid: str, text: str, max_age: float=150.0):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._match_recent_msg_id(self, group_openid, text, max_age)
-
-    async def _run_command(self, event, forced_cmd=None, skip=0):
-        """薄壳：见 qgm/commands/runtime.py。"""
-        return await command_runtime._run_command(self, event, forced_cmd, skip)
-
-    # 按钮点击必须走独立的 button_action handler：AstrBot 唤醒阶段对按钮事件只放行挂了
-    # ButtonActionFilter 的 handler，普通 event_message_type 的 handler 会被直接跳过。
-    # （踩过的坑：写在 on_group_message 里时，点击只改了客户端按钮状态，服务端一次没执行。）
-    if _BUTTON_ACTION_SUPPORTED:
-
-        @_BUTTON_ACTION_DECORATOR()
-        @_with_log_context
-        async def on_button_action(self, event: AstrMessageEvent):
-            """按钮点击：入群审批的「通过 / 拒绝」"""
-            await self._consume_button_action(event)
-
-    def _dedup_inbound(self, event) -> str:
-        try:
-            # content fingerprint：QQ 重复推送时事件 ID 可能不同，按内容去重。
-            import hashlib
-            group = str(getattr(event, "get_group_id", lambda: "")() or "")
-            sender = str(getattr(event, "get_sender_id", lambda: "")() or "")
-            text = str(self._extract_text(event) or "")
-            media = []
-            for c in (getattr(getattr(event, "message_obj", None), "message", []) or []):
-                _name = type(c).__name__
-                _attrs = []
-                for attr in ("path", "url", "file", "file_", "name", "duration", "size"):
-                    v = getattr(c, attr, None)
-                    if v:
-                        _attrs.append(str(v))
-                if _attrs:
-                    media.append(_name + ":" + "|".join(_attrs))
-            key = hashlib.sha256(("|".join([group, sender, text] + sorted(media))).encode("utf-8", "ignore")).hexdigest()
-            d = getattr(self, "_message_dedup", None)
-            if d is None:
-                d = MessageDedup(); self._message_dedup = d
-            if d.seen(key, ttl=5):
-                self.logger.info(f"{self._ctx(event.get_platform_id(), group, sender)}[入站][去重] content duplicate")
-                return key
-        except Exception:  # noqa: BLE001  # silent-cleanup
-            return ""
-        return ""
-
-    @filter.event_message_type(EventMessageType.GROUP_MESSAGE)
-    @_with_log_context
-    async def on_group_message(self, event: AstrMessageEvent):
-        """群消息：成员/消息缓存、巡检、新群欢迎（指令走 @filter.command）"""
-        try:
-            # 极老版本 AstrBot 可能把按钮事件漏进来，兜一次；正常不会走到这里
-            if await self._consume_button_action(event):
-                return
-            if self._dedup_inbound(event):
-                return
-            await self._track_group_activity(event)
-        except Exception as e:
-            self.logger.error(f"处理群消息异常: {e}")
-            import traceback
-
-            self.logger.debug(traceback.format_exc())
-
-    async def _consume_button_action(self, event: AstrMessageEvent) -> bool:
-        """认领按钮点击并消费事件；返回是否真的处理了。回调路径绝不把异常抛给平台。"""
-        if not self._is_supported_platform(event):
-            return False
-        try:
-            if not await self._handle_button_interaction(event):
-                return False
-            try:
-                event.stop_event()
-            except Exception:  # noqa: BLE001 - 老版本没有 stop_event 也无妨
-                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
-                pass
-            return True
-        except Exception as e:  # noqa: BLE001
-            self.logger.error(f"处理按钮点击异常: {e}")
-            import traceback
-
-            self.logger.debug(traceback.format_exc())
-            return False
-
-    async def _track_group_activity(self, event: AstrMessageEvent):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return await status_service._track_group_activity(self, event)
-
-    # ------------------------------------------------------------------
-    # 群成员事件（退群/被移出通知，运行时注入实现，见 member_event.py）
-    # 群成员档案（openid <-> 昵称/备注，见 member_registry.py）
-    # ------------------------------------------------------------------
-    def _members_on(self) -> bool:
-        return bool(self._read_config_value(
-            ("member_registry", "enabled"), default=True,
-            legacy_keys=("member_registry_enabled",),
-        ))
-
-    # ------------------------------------------------------------------
-    # 生效群范围（basic.target_group_openids）
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _parse_group_target(item) -> tuple[str, str]:
-        """把配置项拆成 (platform_id, group_openid)。
-
-        支持三种写法：
-          - ``群OpenID``               → platform_id 为空＝不限机器人实例
-          - ``机器人实例ID:群OpenID``   → 只在这个平台实例上管这个群
-        """
-        text = str(item or "").strip()
-        if ":" in text:
-            head, _, tail = text.partition(":")
-            head, tail = head.strip(), tail.strip()
-            if head and tail:
-                return head, tail
-        return "", text
-
-    def _target_groups(self) -> list[str]:
-        """生效群范围原始配置项（可能带「机器人实例ID:」前缀）。"""
-        raw = self._read_config_value(
-            ("basic", "target_group_openids"), default=[], legacy_keys=("target_group_openids",)
-        ) or []
-        return [str(x).strip() for x in raw if str(x or "").strip()]
-
-    def _target_group_allowed(self, group_openid: str, platform_id: str | None = None) -> bool:
-        """群是否在生效范围内（留空＝所有群、所有机器人；兼容带前缀写法）。"""
-        targets = self._target_groups()
-        if not targets:
-            return True
-        gid = str(group_openid or "").strip()
-        if not gid:
-            return False
-        pid = str(platform_id or self._known_groups.get(gid) or "").strip()
-        for item in targets:
-            item_pid, item_gid = self._parse_group_target(item)
-            if item_gid.lower() != gid.lower():
-                continue
-            if not item_pid:
-                return True          # 没写机器人前缀＝所有机器人都管
-            if not pid or item_pid.lower() == pid.lower():
-                return True
-        return False
-
-    @staticmethod
-    def _explain_send_error(code) -> str:
-        """把群消息发送失败的常见错误码翻成一句人话，排障少走弯路。"""
-        try:
-            c = int(code) if code is not None else 0
-        except (TypeError, ValueError):
-            c = 0
-        table = {
-            11251: "11251＝旧版/第三方 SDK 错误码，含义可能随平台变化；主动消息受限优先看 40034105/40034100，以官方错误码表为准。",
-            40034128: "40034128＝被动回复时间或次数超限：检查 msg_id 是否过期、msg_seq 是否重复。",
-            11253: "11253＝应用无接口访问权限：该接口是内邀白名单能力，普通机器人本来就用不了，属正常现象。",
-            40034027: "40034027＝event_id 不支持该事件类型，只能改发主动消息。",
-            40034105: (
-                "40034105＝主动消息无权限：该群没有给机器人开「主动消息推送」，"
-                "需群主在群设置/添加机器人时的权限项里开启；同一机器人其他群可能正常。"
-            ),
-            40054005: "40054005＝msg_seq 去重：被动回复复用同一个 event_id 时要自增 msg_seq。",
-            40011021: (
-                "40011021＝键盘里的 group_id 无效：markdown 消息对按钮互斥分组的校验"
-                "比文本消息严，只认短 ASCII 值（插件已改用哈希短 ID，出现此码说明"
-                "配置里塞了自定义键盘）。"
-            ),
-        }
-        return table.get(c, f"错误码 {c} 未收录，建议对照平台文档或看 AstrBot / 适配器日志里的原始响应。")
-
-    def _group_in_scope(self, group_openid: str, platform_id: str | None = None) -> bool:
-        return self._target_group_allowed(group_openid, platform_id)
-
-    def _record_member_seen(self, event: AstrMessageEvent):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._record_member_seen(self, event)
-
-    # 入群欢迎去重窗口（秒）：同一事件被重推、或审批通过时已经欢迎过，不再重复发。
-    JOIN_WELCOME_DEDUPE_SECONDS = 600.0
-
-    @staticmethod
-    def _member_event_key(group: str, member: str, data: dict) -> str:
-        """事件去重键：群 + 成员 + 平台 event_id。
-
-        平台会**跨群复用同一个 event_id**（实测两个群的退群事件 id 完全相同），
-        只按 event_id 去重会把别的群的正常事件当重复丢掉。
-        """
-        base = str(data.get("_event_id") or data.get("timestamp") or "")
-        return f"{group}|{member}|{base}"
-
-    def _member_event_seen(self, event_id: str):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._member_event_seen(self, event_id)
-
-    @_with_log_context
-    async def _on_group_member_add(self, data: dict, platform_id: str | None = None) -> None:
-        """薄壳：成员事件见 qgm.features.members.events。"""
-        name = self._platform_name_for_id(platform_id) if platform_id else ""
-        if name and name not in QQ_PLATFORM_NAMES:
-            self.logger.warning(
-                f"{self._ctx(str(platform_id or ''), str(data.get('group_openid') or ''), str(data.get('member_openid') or ''))}"
-                f"[适配器][拒绝] 成员入群 name={name}"
-            )
-            return
-        return await member_events.on_member_add(self, data, platform_id)
-
-    async def _welcome_member_on_join(self, group_openid, member_openid, platform_id):
-        """薄壳：见 member_events。"""
-        return await member_events._welcome_member_on_join(self, group_openid, member_openid, platform_id)
-
-    def _claim_join_welcome(self, group_openid: str, member_openid: str):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return approval_service._claim_join_welcome(self, group_openid, member_openid)
-
-    def _release_join_welcome(self, group_openid: str, member_openid: str) -> None:
-        """承认领失败／占位作废时把槽位还回去。"""
-        self._join_welcomed.pop(f"{group_openid}:{member_openid}", None)
-
-    def _welcome_group_name(self, group_openid: str) -> str:
-        """欢迎语里用的群名：优先真实群名，取不到才退回 openid。"""
-        try:
-            name = str(self.mod.get_group_meta(group_openid).get("name") or "").strip()
-        except Exception:  # noqa: BLE001
-            name = ""
-        return name or group_openid
-
-    def _prune_join_welcomed(self, now: float | None=None):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return approval_service._prune_join_welcomed(self, now)
-
-    @_with_log_context
-    async def _on_group_member_remove(self, data: dict, platform_id: str | None = None) -> None:
-        """薄壳：成员事件见 qgm.features.members.events。"""
-        name = self._platform_name_for_id(platform_id) if platform_id else ""
-        if name and name not in QQ_PLATFORM_NAMES:
-            self.logger.warning(
-                f"{self._ctx(str(platform_id or ''), str(data.get('group_openid') or ''), str(data.get('member_openid') or ''))}"
-                f"[适配器][拒绝] 成员退群 name={name}"
-            )
-            return
-        return await member_events.on_member_remove(self, data, platform_id)
-
-    async def _resolve_member_name(self, group_openid: str, member_openid: str):
-        """薄壳：见 qgm/features/members/names.py。"""
-        return await members_names._resolve_member_name(self, group_openid, member_openid)
-
-    def _api_for_group_or_default(
-        self, group_openid: str, fallback_pid: str | None = None
-    ) -> Optional[QQApi]:
-        """优先按群映射取 API；取不到时用事件来源实例（fallback_pid）。
-
-        注意：不能硬编码 "qq_official" —— 那是平台名不是实例 ID，
-        get_platform_inst() 按实例 ID 匹配，多实例配置下必然失败。
-        """
-        pid = self._known_groups.get(group_openid)
-        if not pid and fallback_pid:
-            pid = fallback_pid
-        if pid:
-            try:
-                return self._get_api(pid)
-            except QQApiError as e:
-                self.logger.debug(f"按 {pid} 取 API 失败: {e}")
-        return None
-
-    # ------------------------------------------------------------------
-    # 标准指令：用 @filter.command 注册，会出现在
-    # 「插件 → 管理行为 → 指令」列表里（可搜索、可单独禁用、可改别名/权限）。
-    # 执行仍然统一走 _run_command，权限与配置开关逻辑和以前完全一致；
-    # forced_cmd 把本 handler 对应的规范指令名传给分发器，这样即使面板里
-    # 改了指令名/加了别名，内部也能正确路由。
-    # 指令布局：所有指令统一收进指令组「群管」，WebUI「管理行为 → 指令」里
-    # 只有一条「群管」，展开是 14 个子指令 —— 面板清爽，也不会有重复条目。
-    # 写法：/群管 禁言 @用户 10分钟、/群管 撤回 …；单独发 /群管 自动列出指令树。
-    # 全部子指令共用 _run_command（skip=1 丢掉组名与子指令名），权限逻辑不变。
-    # ------------------------------------------------------------------
-    @filter.command_group("群管")
-    def qgm_group(self):
-        """群管指令组：禁言 / 撤回 / 审批 / 群规审核 / 词库相关操作"""
-
-    @qgm_group.command("帮助")
-    @_with_log_context
-    async def g_help(self, event: AstrMessageEvent):
-        """查看本插件完整帮助（比自动指令树更详细）"""
-        await self._run_command(event, forced_cmd="/群管", skip=1)
-
-    @qgm_group.command("禁言")
-    @_with_log_context
-    async def g_mute(self, event: AstrMessageEvent):
-        """禁言 @用户 时长 [理由]｜禁言 解除 @用户｜禁言 名单"""
-        await self._run_command(event, forced_cmd="/禁言", skip=1)
-
-    @qgm_group.command("踢人")
-    @_with_log_context
-    async def g_kick(self, event: AstrMessageEvent):
-        """踢人 @成员... [理由]；踢人记录请用 /群管 记录 踢人"""
-        await self._run_command(event, forced_cmd="/踢人", skip=1)
-
-    @qgm_group.command("撤回")
-    @_with_log_context
-    async def g_recall(self, event: AstrMessageEvent):
-        """撤回消息（先引用目标消息再发）"""
-        await self._run_command(event, forced_cmd="/撤回", skip=1)
-
-    @qgm_group.command("审批")
-    @_with_log_context
-    async def g_list_requests(self, event: AstrMessageEvent):
-        """待处理入群申请｜审批 通过 N｜审批 拒绝 N [理由]"""
-        await self._run_command(event, forced_cmd="/审批", skip=1)
-
-    @qgm_group.command("撤销")
-    @_with_log_context
-    async def g_revoke(self, event: AstrMessageEvent):
-        """撤销一条处罚记录并致歉：/群管 撤销 <记录ID> [理由]"""
-        await self._run_command(event, forced_cmd="/撤销", skip=1)
-
-    @qgm_group.command("状态")
-    @_with_log_context
-    async def g_status(self, event: AstrMessageEvent):
-        """日报（默认）｜状态 群｜状态 自检｜状态 群名"""
-        await self._run_command(event, forced_cmd="/状态", skip=1)
-
-    @qgm_group.command("审核")
-    @_with_log_context
-    async def g_mod(self, event: AstrMessageEvent):
-        """群规审核（状态 / 试运行 / 巡检 / 测试）"""
-        await self._run_command(event, forced_cmd="/审核", skip=1)
-
-    @qgm_group.command("管理登记")
-    @_with_log_context
-    async def g_admin_register(self, event: AstrMessageEvent):
-        """审核提醒名单（列表 / 取消）"""
-        await self._run_command(event, forced_cmd="/管理登记", skip=1)
-
-    @qgm_group.command("举报")
-    @_with_log_context
-    async def g_report(self, event: AstrMessageEvent):
-        """引用违规消息后举报（所有人可用）"""
-        await self._run_command(event, forced_cmd="/举报", skip=1)
-
-    @qgm_group.command("群规")
-    @_with_log_context
-    async def g_rules(self, event: AstrMessageEvent):
-        """查看 / 配置本群群规"""
-        await self._run_command(event, forced_cmd="/群规", skip=1)
-
-    @qgm_group.command("成员")
-    @_with_log_context
-    async def g_members(self, event: AstrMessageEvent):
-        """群成员档案（列表 / 改名 / 备注 / 删除 / 拉取昵称）"""
-        await self._run_command(event, forced_cmd="/成员", skip=1)
-
-    @qgm_group.command("申诉列表")
-    @_with_log_context
-    async def g_appeals(self, event: AstrMessageEvent):
-        """管理员查看最近申诉。"""
-        if not self._target_group_allowed(event.get_group_id(), event.get_platform_id()):
-            return
-        if not self._is_admin(event):
-            return
-        await self._reply(event, appeal.list_text(self, str(event.get_group_id() or "")))
-
-    @qgm_group.command("记录")
-    @_with_log_context
-    async def g_records(self, event: AstrMessageEvent):
-        """插件处理记录（全量 / 我的 / 详情 / 汇总）"""
-        await self._run_command(event, forced_cmd="/记录", skip=1)
-
-    async def _cmd_records(self, event: AstrMessageEvent, parts: list[str]):
-        from .qgm.features.records import commands as records_commands
-        return await records_commands.cmd_records(self, event, parts)
-
-    def _ensure_member_event_injected(self):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return members_cache._ensure_member_event_injected(self)
-
-    async def initialize(self) -> None:
-        """插件激活时立即启动轮询任务。
-
-        注意：不能依赖群消息触发（_run_command 里的 _ensure_poll_task），
-        否则群里没人发消息时轮询不启动，入群申请通知永远不会推送。
-        """
-        self._refresh_timezone()
-        self._evidence_task = asyncio.create_task(self._evidence_loop())
-        try:
-            compat_probe.run(self.logger)
-        except Exception as e:
-            self.logger.warning(f"[兼容][探针] 执行失败: {e}")
-        try:
-            data_dir = self._plugin_data_dir()
-            old_version = str(data_schema.read(data_dir).get("plugin_version") or "")
-            manifest = data_schema.ensure(data_dir, logger=self.logger)
-            new_version = str(manifest.get("plugin_version") or "")
-            if old_version and new_version and old_version != new_version:
-                report = data_migration.report(data_dir)
-                self.logger.info(
-                    f"[数据][迁移] 升级检查 {old_version} → {new_version}: "
-                    f"status={report.get('status')} issues={len(report.get('issues') or [])}"
-                )
-                if report.get("status") != "ok":
-                    self.logger.warning(f"[数据][迁移] 报告：{report.get('issues')}")
-        except Exception as e:
-            self.logger.warning(f"[数据] schema manifest 写入失败: {e}")
-        self._ensure_poll_task()
-        self._ensure_report_task()
-        self._ensure_member_event_injected()
-        # 1.4.0：把「申请从哪来」和「按钮能不能用」在启动日志里讲清楚，
-        # 排障时第一眼就能看出是配置问题还是平台问题。
-        mode = self._join_event_mode()
-        buttons_on, perm, limit = self._join_button_options()
-        self.logger.info(
-            f"[入群审批] 申请获取方式={mode}"
-            f"（{'事件为主+兜底轮询' if mode == 'event_first' else '纯轮询' if mode == 'interval' else '仅事件'}），"
-            f"兜底间隔={self._poll_interval_seconds()}s"
-        )
-        if buttons_on and not self._button_channel_ready():
-            self.logger.warning(
-                "[入群审批] 已开启「申请通知带审批按钮」，但当前 AstrBot 不满足按钮通道要求"
-                "（需要 AstrMessageEvent.get_button_interaction + filter.button_action，"
-                "后者缺失时点击事件会在唤醒阶段被丢弃），按钮自动禁用，退回纯文本通知"
-            )
-        elif buttons_on:
-            self.logger.info(
-                f"[入群审批] 审批按钮已启用：权限={perm}（{'仅群主/管理员' if perm == 'admin' else '所有人可点，插件复核'}），"
-                f"每条通知最多 {limit} 个申请"
-            )
-        # 变体索引跟着词库走：这里同步建一次（词库没变时只是签名比对，很便宜），
-        # 避免第一条举报进来时才现建、把审核延迟拉长。
-        try:
-            t0 = time.perf_counter()
-            self._variant_sync()
-            st = self.variant.stats()
-            self.logger.info(
-                f"[变体] 检测索引就绪：拼音 {st['pinyin_chars']} 字 / 形近 {st['confusable_groups']} 组 / "
-                f"词条 {st['indexed_words']}（{(time.perf_counter() - t0) * 1000:.0f}ms）"
-            )
-        except Exception as e:
-            self.logger.warning(f"[变体] 索引构建失败，变体检测已降级关闭：{e}")
-
-    def _refresh_timezone(self) -> str:
-        """把 AstrBot 全局配置的 timezone 同步给时间渲染函数（面板与消息共用）。"""
-        name = ""
-        try:
-            cfg = self.context.get_config()
-            if cfg is not None:
-                name = cfg.get("timezone") if hasattr(cfg, "get") else ""
-        except Exception:
-            name = ""
-        return set_active_timezone(str(name or "Asia/Shanghai"))
-
-    async def _evidence_loop(self) -> None:
-        try:
-            while True:
-                await asyncio.to_thread(audit_evidence.cleanup, self)
-                await asyncio.sleep(6 * 3600)
-        except asyncio.CancelledError:
-            return
-        except Exception as e:  # noqa: BLE001  # silent-cleanup
-            self.logger.warning(f"[图片证据][清理] 失败：{e}")
-
-    async def terminate(self) -> None:
-        """插件禁用/重载时取消轮询任务，避免旧实例任务残留（会与
-        新实例的轮询并发，导致重复请求甚至重复通知）。"""
-        etask = getattr(self, "_evidence_task", None)
-        self._evidence_task = None
-        if etask and not etask.done():
-            etask.cancel()
-            try:
-                await etask
-            except (asyncio.CancelledError, Exception):  # noqa: BLE001  # silent-cleanup
-                pass
-        task = self._poll_task
-        self._poll_task = None
-        if task and not task.done():
-            task.cancel()
-            try:
-                await task
-            except (asyncio.CancelledError, Exception):
-                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
-                pass
-
-        # 定时汇报任务同理：不取消的话重载后会和新实例一起发，一天变两条
-        rtask = self._report_task
-        self._report_task = None
-        if rtask and not rtask.done():
-            rtask.cancel()
-            try:
-                await rtask
-            except (asyncio.CancelledError, Exception):
-                # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
-                pass
-
-        # 入群申请的「合并推送」任务也要收掉：它 sleep(2s) 后才真正发消息，
-        # 插件重载时旧实例的任务若还活着，会和（可能已经重发一遍的）新实例
-        # 各推一条，群里就重复了。取消掉最稳，漏掉的那批下次事件会重新触发。
-        for jtask in list(self._join_notify_tasks.values()):
-            if jtask and not jtask.done():
-                jtask.cancel()
-        self._join_notify_tasks.clear()
-
-        # 成员档案攒在内存里（发言计数 60s 才落一次盘），退出前补一次
-        try:
-            self.members.save()
-        except Exception as e:  # noqa: BLE001
-            self.logger.debug(f"保存成员档案失败（忽略）: {e}")
-
-        # 释放每个 QQApi 持有的 aiohttp.ClientSession。
-        # 不做的话，每次重载/禁用插件都会泄漏一个连接池与若干 socket，
-        # 反复重载会累积到文件描述符耗尽（aiohttp 退出时还会刷 Unclosed client session）。
-        for api in list(self._apis.values()):
-            try:
-                await api.close()
-            except Exception as e:  # noqa: BLE001
-                self.logger.debug(f"关闭 HTTP 会话失败（忽略）: {e}")
-        self._apis.clear()
-
-        # 日志是攒批落盘的，退出前把队列刷干净并停掉后台线程
-        try:
-            self.log_buffer.close()
-        except Exception:
-            # noqa: BLE001  # silent-cleanup —— 清理/权限尽力而为，失败不影响主流程
-            pass
-
-    def _ensure_poll_task(self) -> None:
-        if self._poll_task is None or self._poll_task.done():
-            self._poll_task = asyncio.create_task(self._poll_loop())
-            self.logger.debug("已启动入群申请轮询任务")
-
-    # ------------------------------------------------------------------
-    # 定时汇报（群管日报）
-    # ------------------------------------------------------------------
-    # 为什么是「后台任务 + 每分钟对点」而不是 cron：
-    #   插件里没有调度器依赖，AstrBot 也不给插件注册 cron 的稳定接口；
-    #   自建一个 30 秒 tick 的 asyncio 任务最简单，且能在插件重载后自愈。
-    # 为什么要「过了时间点就补发」而不是「整点才发」：
-    #   AstrBot 重启/插件热重载很容易错过整分钟，严格对点会整天不发。
-    #   代价是同一分钟内可能晚几分钟发，但一天只有一条，可以接受。
-    def _report_options(self):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return status_service._report_options(self)
-
-    def _match_group(self, token: str) -> tuple[str, str] | None:
-        """把一个「群 openid / 群备注名 / 群名」解析成 (group_openid, platform_id)。"""
-        pid = self._known_groups.get(token)
-        if pid:
-            return token, pid
-        # 填的不是 openid 时，按「备注名 / 群名」再认一次：
-        # WebUI 里翻 openid 太反人类，管理员多半直接写群叫什么。
-        for g in self._known_groups:
-            try:
-                meta = self.mod.get_group_meta(g) or {}
-                names = {
-                    str(meta.get("alias") or "").strip(),
-                    str(meta.get("name") or "").strip(),
-                    str(self.mod.display_name(g) or "").strip(),
-                }
-            except Exception:  # noqa: BLE001
-                names = set()
-            if token in {n for n in names if n}:
-                self.logger.info(f"[日报] 汇报群按名称匹配到 {token} → {g[-6:]}")
-                return g, self._known_groups[g]
-        return None
-
-    def _report_candidates(self, target: str):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return status_service._report_candidates(self, target)
-
-    def _ensure_report_task(self):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return status_service._ensure_report_task(self)
-
-    async def _report_loop(self):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return await status_service._report_loop(self)
-
-    def _local_now(self):
-        tz = _active_tz()
-        return datetime.now(tz) if tz else datetime.now()
-
-    async def _maybe_send_report(self):
-        """薄壳：见 qgm/features/status/report.py。"""
-        return await status_report.maybe_send_report(self)
-
-    async def _build_report_text(self, group_openid: str, platform_id: str, *, pending: list[dict] | None=None):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return await status_service._build_report_text(self, group_openid, platform_id, pending=pending)
-
-    # ------------------------------------------------------------------
-    # 新群欢迎（机器人进入新群首次交互）
-    # ------------------------------------------------------------------
-    async def _maybe_welcome_new_group(self, event: AstrMessageEvent) -> None:
-        """兜底方案：机器人进新群后的欢迎。
-
-        优先由 GROUP_ADD_ROBOT 事件在入群瞬间发（被动消息）；这里只在
-        「事件没收到（重启丢事件 / 插件装到已有群）」或「事件里发送失败」时补一次。
-        事件成功的群会在 _intro_done 里标记，本逻辑自动撤销、不再重复欢迎。
-        """
-        g = event.get_group_id()
-        if not g:
-            return
-        pid = event.get_platform_id()
-        first_time = g not in self._known_groups
-        if first_time:
-            self._known_groups[g] = pid
-            self._save_known_groups()
-        if not self._initialized:
-            self._initialized = True
-            if first_time:
-                self.logger.info(f"首轮初始化: 记录群 {g}（本次不发送欢迎）")
-            return
-        if g in self._intro_done:
-            if first_time:
-                self.logger.info(
-                    f"群 {g} 的自我介绍已由「{self._intro_done[g]}」发出，跳过首条消息欢迎"
-                )
-            return
-        # 只有「刚发现的群」或「收到过入群事件但没发成功」的群才走兜底
-        if (not first_time) and g not in self._intro_pending:
-            return
-        self.logger.info(f"新群 {g}（platform={pid}）未收到/未发出入群自我介绍，走兜底欢迎")
-        if not bool(self._read_config_value(("basic", "enable_new_group_welcome"), default=True, legacy_keys=("enable_new_group_welcome",))):
-            # 兜底开关也关着 -> 本群自我介绍环节就此了结，清掉挂起标记
-            self._intro_pending.pop(g, None)
-            self._save_intro_state()
-            return
-        group_name = (self.mod.get_group_meta(g).get("name") or g)
-        text = self._render("msg_welcome_new_group", bot_name=pid, group_name=group_name)
-        if not str(text or "").strip():
-            # 兜底话术留空＝复用自我介绍（同一场景不要再出现两套说法）
-            text = self._render("msg_group_intro", bot_name=pid, group_name=group_name)
-        if not str(text or "").strip():
-            self.logger.info(f"群 {g} 的兜底话术与自我介绍文案都为空，跳过兜底欢迎")
-            self._intro_pending.pop(g, None)
-            self._save_intro_state()
-            return
-        self.logger.info(f"向新群发送欢迎: len={len(text)}")
-        await self._reply(event, text)
-        self._mark_intro_done(g, "message")
-
-    # ------------------------------------------------------------------
-    # 指令分发
-    # ------------------------------------------------------------------
-    async def _handle_command(self, event, text, forced_cmd=None, skip=0):
-        """薄壳：见 qgm/commands/runtime.py。"""
-        return await command_runtime._handle_command(self, event, text, forced_cmd, skip)
-
-    # ------------------------------------------------------------------
-    # /成员：群成员档案
-    # ------------------------------------------------------------------
-    async def _cmd_kick(self, event: AstrMessageEvent, parts: list[str] | None = None):
-        """薄壳：踢人见 qgm.features.kick.commands。"""
-        return await kick_commands.cmd_kick(self, event, parts)
-
-    async def _cmd_member(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 members_commands。"""
-        return await members_commands._cmd_member(self, event, parts)
-
-    def _member_ref(self, group_openid: str, token: str):
-        """薄壳：见 qgm/features/members/names.py。"""
-        return members_names._member_ref(self, group_openid, token)
-
-    def _render_member_list(self, group_openid: str, *, status: str='all', keyword: str='', page: int=1, title: str=''):
-        """薄壳：见 qgm/features/members/names.py。"""
-        return members_names._render_member_list(self, group_openid, status=status, keyword=keyword, page=page, title=title)
-
-    async def _cmd_member_sync(self, group_openid: str):
-        """薄壳：见 members_commands。"""
-        return await members_commands._cmd_member_sync(self, group_openid)
-
-    async def _cmd_group_name(self, event: AstrMessageEvent):
-        """薄壳：见 members_commands。"""
-        return await members_commands._cmd_group_name(self, event)
-
-    def _is_mentioned_bot(self, event: AstrMessageEvent) -> bool:
-        """判断消息是否 @ 了机器人自身（用于不带 / 的指令识别）。"""
-        try:
-            raw = event.message_obj.raw_message
-            mentions = getattr(raw, "mentions", None) or []
-            for u in mentions:
-                if getattr(u, "is_you", False) and (
-                    getattr(u, "member_openid", None)
-                    or getattr(u, "openid", None)
-                    or getattr(u, "id", None)
-                ):
-                    return True
-        except Exception as e:
-            self.logger.debug(f"[权限] 读取平台管理员标记失败：{e}")
-        return False
-
-    # ---------- 禁言 ----------
-    def _mentioned_openids(self, event: AstrMessageEvent) -> list[str]:
-        out: list[str] = []
-        try:
-            # QQ 官方 API 的 mentions 包含所有被 @ 的对象（含机器人自身），
-            # 必须排除机器人自己，否则会尝试禁言机器人而报 40103004。
-            self_id = event.get_self_id()
-            raw = event.message_obj.raw_message
-            mentions = getattr(raw, "mentions", None) or []
-            for u in mentions:
-                oid = (
-                    getattr(u, "member_openid", None)
-                    or getattr(u, "openid", None)
-                    or getattr(u, "id", None)
-                )
-                if oid and oid != self_id:
-                    out.append(oid)
-        except Exception as e:
-            self.logger.debug(f"[权限] 枚举机器人管理员失败：{e}")
-        return out
-
-    async def _cmd_mute(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 mute_commands。"""
-        return await mute_commands._cmd_mute(self, event, parts)
-
-    async def _cmd_unmute(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 mute_commands。"""
-        return await mute_commands._cmd_unmute(self, event, parts)
-
-    async def _cmd_recall(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 mute_commands。"""
-        return await mute_commands._cmd_recall(self, event, parts)
-
-    def _extract_quote_from_raw(self, raw):
-        """薄壳：见 qgm/features/audit/quotes.py。"""
-        return audit_quotes._extract_quote_from_raw(self, raw)
-
-    async def _cmd_list_mutes(self, event: AstrMessageEvent, parts: list[str] | None = None):
-        """薄壳：见 mute_commands。"""
-        return await mute_commands._cmd_list_mutes(self, event, parts)
-
-    @staticmethod
-    def _mute_status_text(status: str) -> str:
-        return {"active": "禁言中", "unmuted": "已解禁", "expired": "已到期"}.get(status, "")
-
-    def _aggregate_member_stats(self, records: list[dict]):
-        """薄壳：见 qgm/features/members/names.py。"""
-        return members_names._aggregate_member_stats(self, records)
-
-    def _render_mute_summary(self, records: list[dict]) -> str:
-        """按成员聚合 -> 多行文本块。"""
-        blocks = []
-        for s in self._aggregate_member_stats(records):
-            st = self._mute_status_text(s["status"])
-            last_t = fmt_ts(s["last"], "%m-%d %H:%M") if s["last"] else "?"
-            reason = s["last_reason"] or "（无理由）"
-            blocks.append(
-                f"· {s['openid'][:8]} 累计{s['count']}次 最近:{last_t}\n"
-                f"  理由：{reason} ｜ 状态：{st}"
-            )
-        return "\n\n".join(blocks)
-
-    def _fmt_history_line(self, r: dict, full: bool = False) -> str:
-        """单条禁言记录 -> 多行文本块（时间/成员/时长一行，理由、状态/操作各一行）。
-
-        full=True 时展示完整 openid（单用户查询用，便于确认身份）。
-        """
-        st = self._mute_status_text(self._effective_mute_status(r))
-        reason = r.get("reason") or "（无理由）"
-        op = r.get("operator_name") or (r.get("operator") or "")[:8]
-        ts = fmt_ts(r.get("mute_at", 0), "%m-%d %H:%M")
-        oid = r.get("member_openid") or "?"
-        if not full:
-            oid = oid[:8]
-        dur = r.get("duration_text") or "?"
-        return (
-            f"#{r.get('id')} {ts} {oid} 时长{dur}\n"
-            f"  理由：{reason}\n"
-            f"  状态：{st} ｜ 操作：{op}"
-        )
-
-    @staticmethod
-    def _match_openid(oid: str, target: str) -> bool:
-        """openid 匹配：完整相等或前缀匹配（不区分大小写）。"""
-        if not oid or not target:
-            return False
-        oid, target = oid.lower(), target.lower()
-        return oid == target or oid.startswith(target)
-
-    @staticmethod
-    def _req_key(r: dict) -> tuple:
-        """入群申请去重键。"""
-        return (r.get("member_openid") or "", r.get("apply_at") or "")
-
-    async def _refresh_requests(self, group_openid: str, platform_id: str):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return await approval_service._refresh_requests(self, group_openid, platform_id)
-
-    def _fmt_request_line(self, idx: int, r: dict) -> str:
-        return f"{idx}. {self._request_brief(r)}"
-
-    # 待处理列表每页条数（被动回复，一条消息塞太多会被平台截断）
-    REQUEST_PAGE_SIZE = 10
-
-    @staticmethod
-    def _request_brief(r: dict):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return approval_service._request_brief(r)
-
-    async def _cmd_list_requests(self, event: AstrMessageEvent, parts: list[str] | None=None):
-        """薄壳：见 approval_commands。"""
-        return await approval_commands._cmd_list_requests(self, event, parts)
-
-    async def _list_requests_all_groups(self, event: AstrMessageEvent, page: int):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return await approval_service._list_requests_all_groups(self, event, page)
-
-    @_with_log_context
-    async def _cmd_report(self, event: AstrMessageEvent, parts: list[str] | None=None):
-        """薄壳：见 status_commands。"""
-        return await status_commands._cmd_report(self, event, parts)
-
-    async def _cmd_review(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 approval_commands。"""
-        return await approval_commands._cmd_review(self, event, parts)
-
-    async def _apply_join_decision(self, event: Optional[AstrMessageEvent], group_openid: str, platform_id: str, req: dict, op: str, *, reason: str | None=None, via: str='指令'):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return await approval_service._apply_join_decision(self, event, group_openid, platform_id, req, op, reason=reason, via=via)
-
-    async def _welcome_after_approve(self, event: Optional[AstrMessageEvent], group_openid: str, platform_id: str, member_openid: str, username: str):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return await approval_service._welcome_after_approve(self, event, group_openid, platform_id, member_openid, username)
-
-    # ------------------------------------------------------------------
-    # 入群申请轮询
-    # ------------------------------------------------------------------
-    def _managed_groups(self) -> dict[str, str]:
-        """返回 {group_openid: platform_id} 轮询目标。"""
-        if self._target_groups():
-            out = {}
-            for g, pid in self._known_groups.items():
-                if self._target_group_allowed(g, pid):
-                    out[g] = pid
-                else:
-                    self.logger.debug(f"群 {g} 不在管理名单，跳过轮询")
-            return out
-        return dict(self._known_groups)
-
-    async def _poll_loop(self):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return await status_service._poll_loop(self)
-
-    def _poll_interval_seconds(self):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return status_service._poll_interval_seconds(self)
-
-    async def _poll_group(self, group_openid: str, platform_id: str):
-        """薄壳：见 qgm/features/status/service.py。"""
-        return await status_service._poll_group(self, group_openid, platform_id)
-
-    # ------------------------------------------------------------------
-    # 入群申请 · 事件通道（1.4.0 起的主通道：GROUP_JOIN_REQUEST）
-    # ------------------------------------------------------------------
-    # 设计取舍：
-    # - 事件是**推送**：申请一提交就到，不用等下一轮轮询；平台只在机器人是
-    #   群管理员时才推（官方前置条件）。
-    # - 事件体比 join_request_list 的单条更全（多 username / verify_info /
-    #   auto_approved），所以事件到了就直接用事件体，不额外打接口。
-    # - 事件不能当被动消息回复（event_id 白名单只有 INTERACTION_CREATE /
-    #   GROUP_ADD_ROBOT / GROUP_MSG_RECEIVE），通知仍然走主动消息。
-    # - 轮询不删，降级成兜底（event_first 模式，默认 5 分钟一次）。
-    JOIN_NOTIFY_DEDUPE_SECONDS = 600  # 同一条申请 10 分钟内只推一次
-
-    def _join_event_mode(self) -> str:
-        mode = str(self._read_config_value(
-            ("approval", "join_event_mode"), default="event_first",
-            legacy_keys=("join_event_mode",),
-        ) or "event_first").strip().lower()
-        return mode if mode in ("event_first", "interval", "off") else "event_first"
-
-    def _join_notify_enabled(self) -> bool:
-        return bool(self._read_config_value(
-            ("approval", "enable_join_request_notify"), default=True,
-            legacy_keys=("enable_join_request_notify",),
-        ))
-
-    def _join_button_options(self):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return approval_service._join_button_options(self)
-
-    def _pending_list(self, group_openid: str) -> list:
-        try:
-            return list(self._pending.get(str(group_openid), []) or [])
-        except Exception:  # noqa: BLE001  # silent-cleanup
-            return []
-
-    def _upsert_pending(self, group_openid: str, req: dict) -> bool:
-        """把一条申请并入待审批缓存，返回它是否是**新**申请。
-
-        去重键与轮询一致（member_openid + apply_at）。事件体字段比轮询结果全，
-        所以命中已有条目时用事件体覆盖（``username`` / ``verify_info`` 以事件为准）。
-        """
-        pending = self._pending.setdefault(group_openid, [])
-        key = self._req_key(req)
-        for idx, old in enumerate(pending):
-            if self._req_key(old) == key:
-                pending[idx] = {**old, **req}
-                return False
-        pending.append(req)
-        if len(pending) > 50:
-            del pending[:-50]
-        return True
-
-    async def _on_group_join_request(self, data, platform_id):
-        """薄壳：见 member_events。"""
-        return await member_events._on_group_join_request(self, data, platform_id)
-
-    JOIN_NOTIFY_DEBOUNCE_SECONDS = 2.0
-
-    def _schedule_join_notify(self, group_openid: str, platform_id: str | None):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return approval_service._schedule_join_notify(self, group_openid, platform_id)
-
-    async def _flush_join_notify(self, group_openid: str, platform_id: str | None):
-        """薄壳：见 qgm/features/approval/service.py。"""
-        return await approval_service._flush_join_notify(self, group_openid, platform_id)
-
-    async def _notify_join_requests(self, group_openid, platform_id, reqs, *, source='轮询'):
-        """薄壳：见 member_events。"""
-        return await member_events._notify_join_requests(self, group_openid, platform_id, reqs, source=source)
-
-    # ------------------------------------------------------------------
-    # 消息按钮回调（INTERACTION_CREATE → AstrBot 的按钮事件）
-    # ------------------------------------------------------------------
-    # 链路（这条链路有平台差异，写清楚免得以后踩坑）：
-    #   用户点按钮 → 平台推 INTERACTION_CREATE（intent 1<<26，botpy 自带 parser）
-    #   → AstrBot 的 qqofficial 适配器 _handle_interaction_create 里
-    #     **先 PUT /interactions/{id} 回 code=0**，再把点击转成一条普通
-    #     AstrBotMessageEvent（消息链里是一个 ButtonInteraction 组件，
-    #     message_str 为空，sender=group_member_openid，group_id=group_openid）
-    #   → 插件用专门的 on_button_action（@filter.button_action）认领：
-    #     唤醒阶段只放行挂了 ButtonActionFilter 的 handler，普通消息 handler
-    #     根本收不到按钮事件。
-    #
-    # 两个由此推出的结论：
-    # 1. 插件**不能**再自己 PUT 一次（官方「同一 interaction_id 只能回应一次」，
-    #    重复回应会报错），所以操作失败/无权限的反馈只能靠回一条消息。
-    # 2. 回执要用 event_id=<互动事件 id> 直连 API：适配器处理按钮点击时没有
-    #    登记 msg_id，event.send() 走 send_by_session 会因「没有 msg_id」被跳过。
-    def _button_channel_ready(self) -> bool:
-        """当前 AstrBot 是否既能把点击转成事件、又肯把它交给本插件。
-
-        两个条件缺一不可：
-        1. ``AstrMessageEvent.get_button_interaction``（事件里带得出点击对象）；
-        2. ``filter.button_action``（能注册带 ButtonActionFilter 的 handler）。
-        少了第 2 条，点击事件会在唤醒阶段被丢掉，插件永远收不到 —— 这就是
-        开发期首版「点了按钮只变灰、服务端啥也没发生」的原因。
-        """
-        if not _BUTTON_ACTION_SUPPORTED:
-            return False
-        return callable(getattr(AstrMessageEvent, "get_button_interaction", None))
-
-    def _button_interaction_of(self, event: AstrMessageEvent):
-        """取出事件里的按钮点击对象；不是按钮事件就返回 None。"""
-        getter = getattr(event, "get_button_interaction", None)
-        if callable(getter):
-            try:
-                bi = getter()
-            except Exception:
-                bi = None
-            if bi is not None:
-                return bi
-        # 兼容路径：没有 get_button_interaction 的版本，用鸭子类型在消息链里找
-        try:
-            comps = event.get_messages() or []
-        except Exception:
-            comps = []
-        for comp in comps:
-            if hasattr(comp, "interaction_id") and hasattr(comp, "action_id"):
-                return comp
-        return None
-
-    def _button_operator_allowed(self, operator: str, perm: str) -> bool:
-        """按钮操作者权限复核（平台一道闸 + 插件一道闸）。
-
-        - 按钮 ``permission.type=1``（perm=admin）时，客户端只让群主/管理员
-          点得动 —— 这是第一道闸。官方群消息里拿不到 ``member_role``，
-          插件无法自己验群角色，所以这种情况下信任平台。
-        - ``admin_openids`` 名单命中直接放行（插件自定义管理员可能不是
-          QQ 群管理员，靠名单补上）。
-        - ``perm=everyone`` 时**绝不**信任平台：必须名单命中，
-          否则任何群成员点一下就能放人进群。
-        """
-        extra = self._read_config_value(
-            ("admin", "admin_openids"), default=[], legacy_keys=("admin_openids",)
-        ) or []
-        if operator and operator in [str(x) for x in extra]:
-            return True
-        return perm == "admin"
-
-    async def _reply_button_result(
-        self, event: Optional[AstrMessageEvent], group_openid: str,
-        platform_id: str, text: str,
-    ) -> None:
-        """按钮回执：只记录，不占用主动消息额度。
-
-        AstrBot 在分发 ButtonInteraction 前已经调用 QQ interaction ack；
-        interaction_id 不是消息 event_id，无法再发免费 passive 文本。
-        自定义回执若发主动消息会消耗官机额度，因此这里只写日志。
-        """
-        content = str(text or "").strip()
-        if content:
-            self.logger.debug(
-                f"[按钮] 回执（仅日志，不发送）group={str(group_openid)[-6:]} text={content[:120]}"
-            )
-
-    async def _handle_button_interaction(self, event):
-        """薄壳：见 qgm/features/approval/buttons.py。"""
-        return await approval_buttons._handle_button_interaction(self, event)
-
-    # ------------------------------------------------------------------
-    # Web API（WebUI）
-    # ------------------------------------------------------------------
-    # ==================================================================
-    # 群规审核（/举报 触发；平时不判定、不执行、不发言）
-    # ==================================================================
-    # 设计约束（用户明确要求）：
-    # 1) 只有收到 /举报 才进入审核；普通消息默认只做零成本的关键词巡检
-    #    （且该巡检由「每群独立」的隐藏开关 auto_scan 控制，默认关）；
-    # 2) 回复一律走被动消息（_reply -> event.send），不用主动推送；
-    # 3) 话术里的「根据{basis}」= 命中的判定维度：关键词/群规/语义分析/图片识别。
-
-    # ---------------- 基础工具 ----------------
-    def _extract_images(self, event: AstrMessageEvent):
-        """薄壳：见 qgm/features/audit/media.py。"""
-        return audit_media._extract_images(self, event)
-
-    def _mod_settings(self, group: str):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_settings(self, group)
-
-    def _bind_log_group(self, group: str) -> None:
-        """面板请求没有平台事件上下文，但可以从 payload 里拿到 group；绑定到日志上下文。
-
-        contextvars 按协程/任务隔离，请求结束自动失效，不需要手动 reset。
-        """
-        try:
-            if group:
-                LOG_CONTEXT.set(self._ctx("", str(group)))
-        except Exception:
-            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
-            pass
-
-    @staticmethod
-    def _lb(value, n: int = 6) -> str:
-        """短标识：日志里统一取后 6 位，完整值只在 DEBUG 出现。"""
-        return short_id(value, n)
-
-    def _group_label(self, group: str) -> str:
-        """日志/展示用：群昵称(openid 后 6 位)。"""
-        gid = str(group or "")
-        try:
-            name = str(self.mod.get_group_meta(gid).get("name") or "").strip()
-        except Exception:
-            name = ""
-        short = self._lb(gid)
-        return f"{name}({short})" if name else short
-
-    def _member_label(self, group: str, member: str) -> str:
-        """日志/展示用：用户名(openid 后 6 位)。"""
-        mid = str(member or "")
-        try:
-            name = str(self.members.label(str(group or ""), mid) or "").strip()
-        except Exception:
-            name = ""
-        short = self._lb(mid)
-        return f"{name}({short})" if name else short
-
-    def _ctx(self, platform: str = "", group: str = "", member: str = "", record=None) -> str:
-        """日志上下文前缀：[实例 xxx|群 yyy|成员 zzz|记录 #id]。
-
-        统一格式，避免「这条日志是哪个机器人/哪个群」靠猜。
-        """
-        parts = []
-        if platform:
-            b = self._bot_label(platform)
-            parts.append(f"机器人 {b.get('display') or platform}")
-        if group:
-            parts.append(f"群 {self._group_label(group)}")
-        if member:
-            label = self._member_label(group, member)
-            try:
-                role = self.members.role(group, member)
-            except Exception:  # noqa: BLE001  # silent-cleanup
-                role = ""
-            role_label = {"owner": "群主", "admin": "管理员", "member": "成员"}.get(role, "")
-            parts.append(f"成员 {label}" + (f" 角色={role_label}" if role_label else ""))
-        if record is not None:
-            parts.append(f"记录 #{record}")
-        return ("[" + "|".join(parts) + "] ") if parts else ""
-
-    # 判定记录里留存的原文上限（字）。旧版只留 200 字，复核时看不到全貌。
-    _VERDICT_TEXT_CAP = 1000
-
-    def _verdict_text(self, rep: dict) -> dict:
-        """记录原文归档；实现见 qgm.features.audit.record。"""
-        return audit_record.verdict_text(rep, int(self._VERDICT_TEXT_CAP))
-
-    # moderation 话术模板里的内置模块占位符：{at} / {avatar} / {avatar:N}
-    _MOD_MODULE_RE = re.compile(r"\{at\}|\{avatar(?::\d+)?\}")
-
-    def _mod_tpl(self, group: str, key: str, **kw) -> str:
-        """话术渲染：本群覆盖 -> 面板全局话术 -> 插件配置 -> 内置默认。
-
-        注意 moderation.render_tpl 会把「未提供的 {变量}」一并清空，
-        所以内置模块占位符（{at} / {avatar}）必须先换成哨兵保护起来，
-        渲染完再还原，否则会像写错变量一样被静默吃掉。
-        """
-        # 1.9.0 迁移：审核话术统一走「设置 → 消息模板」（插件配置 templates.<key>）。
-        # 群规审核里的旧「本群覆盖 / 全局覆盖」保留数据但不再参与渲染，给一个版本迁移期。
-        tpl = ""
-        if hasattr(self, "config"):
-            tpl = self._read_config_value(
-                ("templates", key), default="", legacy_keys=(key,)
-            )
-        if not str(tpl or "").strip():
-            tpl = moderation.DEFAULT_TEMPLATES.get(key, "")
-
-        target = str(kw.pop("at", "") or "")
-        guards: list[str] = []
-
-        def _guard(m):
-            guards.append(m.group(0))
-            return f"\x00QQGM_MOD{len(guards) - 1}\x00"
-
-        tpl = self._MOD_MODULE_RE.sub(_guard, str(tpl or ""))
-        out = moderation.render_tpl(tpl, **kw)
-        for i, g in enumerate(guards):
-            out = out.replace(f"\x00QQGM_MOD{i}\x00", g)
-        # 带上 key/target：_reply 据此查发送格式，{avatar} 才知道该取谁的头像
-        return _TplText(out, key, target)
-
-    # QQ 官方引用「合并转发」时，reply 原文不是转发正文，而是另一套摘要清单：
-    #   === 消息 1 ===
-    #   [消息内容] [群聊的聊天记录]
-    #   [消息类型] 引用消息
-    #   [关联消息]
-    #   --- 第1条 ---
-    #       [消息内容] 该不会4.2出了吧？
-    #       [发送者] 曾某人
-    # 而转发消息本身在缓存里是 [群聊的聊天记录] / === 消息 N === / [消息内容] ...。
-    # 两套格式互不包含，所以「整串 in」永远匹配不上；必须抽 [消息内容] 行做交集。
-    _QUOTE_ITEM_RE = re.compile(r"\[消息内容\]\s*(.+)")
-
-    @classmethod
-    def _clean_quote_summary(cls, text: str) -> str:
-        """把引用摘要清洗成「被引用那一条」的正文。
-
-        适配器渲染摘要时会把**嵌套引用**也铺进来，例如：
-
-            === 消息 1 ===
-            [消息内容]  <@bot>
-            /群管 举报
-            [消息类型] 引用消息
-            [关联消息]
-            --- 第1条 ---
-                [消息内容] 转人机
-
-        整段拿去匹配缓存，会命中更里层的那条（上例的「转人机」）——
-        目标从「被举报的消息」漂到别人的旧消息上，发送者跟着错，上下文也围着错的人取。
-        所以在这里截断到 [关联消息] 之前，再剥掉标签与 <@openid> 占位；
-        没有嵌套标记（合并转发等）时原样返回，别破坏 `_quote_forward_items` 的解析。
-        """
-        raw = str(text or "")
-        if not raw:
-            return ""
-        cut = len(raw)
-        for mark in ("[关联消息]", "--- 第1条 ---"):
-            i = raw.find(mark)
-            if i != -1:
-                cut = min(cut, i)
-        if cut == len(raw):
-            return raw                      # 没有嵌套：保持原样（可能是合并转发摘要）
-        t = raw[:cut]
-        t = re.sub(r"===\s*消息\s*\d+\s*===", " ", t)
-        t = re.sub(r"\[消息(?:内容|类型)\]\s*(?:引用消息|合并转发|图片|视频|语音|文件)?", " ", t)
-        t = re.sub(r"<@!?[0-9A-Za-z_\-]+>", " ", t)   # 官方 @ 占位符
-        t = re.sub(r"^-+\s*第\s*\d+\s*条\s*-+$", " ", t, flags=re.M)
-        t = re.sub(r"[ \t]+\n", "\n", t)
-        t = re.sub(r"\n{3,}", "\n\n", t)
-        return t.strip()
-    _FORWARD_NOISE = {
-        "[群聊的聊天记录]", "群聊的聊天记录", "[转发消息]", "[合并转发]",
-        "[聊天记录]", "聊天记录",
-    }
-
-    @classmethod
-    def _quote_forward_items(cls, text: str) -> list[str]:
-        """从引用摘要里抽出被转发消息的正文行（去重保序，剔除占位标题）。"""
-        items: list[str] = []
-        for line in (text or "").splitlines():
-            m = cls._QUOTE_ITEM_RE.search(line)
-            if not m:
-                continue
-            v = m.group(1).strip()
-            if not v or v in cls._FORWARD_NOISE:
-                continue
-            if v not in items:
-                items.append(v)
-        return items
-
-    def _find_recent_msg(self, group: str, text: str='', ts: float=0.0, max_age: float=3600.0):
-        """薄壳：见 qgm/features/audit/media.py。"""
-        return audit_media._find_recent_msg(self, group, text, ts, max_age)
-
-    def _mod_context_lines(self, group: str, rep: dict, settings: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_context_lines(self, group, rep, settings)
-
-    def _nearby_images(self, group: str, sender: str, anchor_ts: float, window: float=3.0, limit: int=4):
-        """薄壳：见 qgm/features/audit/media.py。"""
-        return audit_media._nearby_images(self, group, sender, anchor_ts, window, limit)
-
-    def _latest_image_msg(self, group: str, max_age: float=120.0):
-        """薄壳：见 qgm/features/audit/media.py。"""
-        return audit_media._latest_image_msg(self, group, max_age)
-
-    def _quote_attachments_from_raw(self, raw):
-        """薄壳：见 qgm/features/audit/media.py。"""
-        return audit_media._quote_attachments_from_raw(self, raw)
-
-    def _mod_resolve_reported(self, event: AstrMessageEvent):
-        """薄壳：见 qgm/features/audit/quotes.py。"""
-        return audit_quotes._mod_resolve_reported(self, event)
-
-    # ---------------- 模型选择（不选则用当前会话的对话模型） ----------------
-    def _provider_display(self, pid: str) -> str:
-        """provider id -> 展示名（找不到就原样返回，仅用于面板回显）。"""
-        for opt in self._provider_options():
-            if str(opt.get("id")) == str(pid):
-                return str(opt.get("display") or pid)
-        return str(pid or "")
-
-    def _group_umo(self, group: str) -> str:
-        """群 openid -> 会话 umo（形如 platform:GroupMessage:group），用于取「该群当前在用的对话模型」。"""
-        if not group:
-            return ""
-        pid = self._group_bot(group)
-        return f"{pid}:GroupMessage:{group}" if pid else ""
-
-    async def _mod_provider_info(self, event: Optional[AstrMessageEvent]=None, vision: bool=False, group: str=''):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return await audit_helpers._mod_provider_info(self, event, vision, group)
-
-    def _extract_aux_media(self, event):
-        return audit_media.extract_aux_media(self, event)
-
-    def _stt_provider_options(self) -> list[dict]:
-        out = []
-        try:
-            for p in self.context.get_all_stt_providers():
-                m = p.meta(); cfg = getattr(p, "provider_config", {}) or {}
-                pid = str(cfg.get("id") or getattr(m, "id", "") or "")
-                out.append({"id": pid, "display": pid or str(getattr(m, "name", "") or "STT")})
-        except Exception:  # noqa: BLE001  # silent-cleanup
-            pass
-        return out
-
-    def _stt_provider_id(self) -> str:
-        try:
-            return str(self._read_config_value(("moderation", "stt_provider_id"), default="", legacy_keys=("stt_provider_id",)) or "").strip()
-        except Exception:  # noqa: BLE001  # silent-cleanup
-            return ""
-
-    def _mod_fallback_provider_id(self) -> str:
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_fallback_provider_id(self)
-
-    async def _mod_provider_id(self, event: Optional[AstrMessageEvent]=None, vision: bool=False, group: str=''):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return await audit_helpers._mod_provider_id(self, event, vision, group)
-
-    # ---------------- 四维度判定 ----------------
-    # ------------------------------------------------------------------
-    # 变体检测（谐音 / 形近 / 插符号绕过）
-    # ------------------------------------------------------------------
-    def _variant_sync(self, force: bool = False) -> None:
-        """把词库字面量 + 代码内置正则里的字面片段喂给变体索引。
-
-        索引按签名复用：词库没变时只做一次签名比对，不会重复建表。
-        """
-        sig = ""
-        try:
-            sig = self.lexicons.signature()
-        except Exception:
-            sig = ""
-        if force or self._variant_words is None or getattr(self, "_variant_sig", "") != sig:
-            self._variant_sig = sig
-            words: list[tuple[str, tuple]] = []
-            try:
-                words.extend(self.lexicons.literal_words())
-            except Exception as e:
-                self.logger.warning(f"[变体] 读取词库字面量失败：{e}")
-            try:
-                seen: set[str] = set()
-                for cat, pats in (moderation.DEFAULT_KEYWORDS or {}).items():
-                    for pat in pats or []:
-                        for frag in variant_lib.literals_from_pattern(str(pat)):
-                            if frag in seen:
-                                continue
-                            seen.add(frag)
-                            words.append((frag, (cat, frag, "builtin", "内置规则片段")))
-            except Exception as e:
-                self.logger.debug(f"[变体] 内置正则片段提取失败：{e}")
-            self._variant_words = words
-            self.variant.set_words(self._variant_words)   # 只在真正重建时同步，避免每次扫描都重建索引
-
-    @staticmethod
-    def _mod_extra_variant_words(settings: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_extra_variant_words(settings)
-
-    @staticmethod
-    def _variant_method_name(method: str) -> str:
-        return {"pinyin": "谐音改写", "confusable": "形近改写", "abbr": "拼音缩写"}.get(str(method), "变体写法")
-
-    def _mod_variant_scan(self, group: str, rep: dict, settings: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_variant_scan(self, group, rep, settings)
-
-    async def _mod_variant_action(self, event: AstrMessageEvent, group: str, rep: dict, settings: dict, variant: dict, result: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return await audit_helpers._mod_variant_action(self, event, group, rep, settings, variant, result)
-
-    def _mod_keyword_hit(self, text: str, settings: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_keyword_hit(self, text, settings)
-
-    @staticmethod
-    def _lex_hit_hint(hit: dict) -> str:
-        """把命中信息写成「不含词条本身」的说明。
-
-        词条内容一律不入日志、不入判定记录、不入面板：只说命中在哪一类、来自哪个词库、
-        词长多少。管理员要核对具体词，可在词典页导出词库文件后本地查看。
-        """
-        src = str(hit.get("source") or "")
-        kind = "正则规则" if hit.get("is_regex") else f"{len(str(hit.get('pattern') or ''))} 字词"
-        return f"命中关键词规则：{kind}" + (f"（{src}）" if src else "")
-
-    def _rebuild_mod_few_shot(self) -> None:
-        """提示词示例 = 内置几条 + 人工标注样本（持久化，重启不丢）。
-
-        以前误判样本只追加到内存，进程一重启就没了，等于“教训白记”。
-        现在从判定记录里回收 feedback 标注：误判 → violation=false，
-        判对 → violation=true；各取最多 20 条、每条 80 字，防止提示词无限膨胀。
-        """
-        lines = [self._mod_few_shot_base]
-        try:
-            samples = self.mod.feedback_samples(limit=20)
-        except Exception as e:                                  # 老数据/损坏文件都不能挡住启动
-            self.logger.debug(f"[审核] 人工样本读取失败，仅用内置示例: {e}")
-            samples = {}
-        for item in samples.get("false_positive") or []:
-            lines.append(f"- 「{item['text']}」→ violation=false（人工确认的误判，勿再判违规）" + chr(10))
-        for item in samples.get("true_positive") or []:
-            cat = item.get("category") or "other"
-            sev = item.get("severity") or "medium"
-            lines.append(f"- 「{item['text']}」→ violation=true, basis=semantic, "
-                         f"category={cat}, severity={sev}（人工确认的违规，尺度参照此条）" + chr(10))
-        self._mod_few_shot = "".join(lines)
-
-    def _mod_review_fast(self, group: str, rep: dict, respect_switches: bool = True,
-                         scene: str = "举报", use_cache: bool = True):
-        """薄壳：判定层见 qgm.features.audit.review。"""
-        return audit_review.review_fast(self, group, rep, respect_switches, scene, use_cache)
-
-    async def _mod_review_llm(self, event, group: str, rep: dict,
-                              context_lines: list[str], reporter_note: str = "",
-                              pid_override: str = "", respect_switches: bool = True,
-                              scene: str = "举报"):
-        """薄壳：判定层见 qgm.features.audit.review。"""
-        return await audit_review.review_llm(
-            self, event, group, rep, context_lines, reporter_note,
-            pid_override, respect_switches, scene)
-
-    # ---------------- 执行（撤回 + 禁言） ----------------
-    def _mod_plan(self, group: str, verdict: dict, rep: dict, *,
-                  settings: dict | None = None, prior_override=None) -> dict:
-        """把「判定结果」变成「处罚计划」；纯逻辑在 qgm.features.audit.policy。"""
-        st = settings if settings is not None else self._mod_settings(group)
-        smart = bool(st.get("smart_penalty", False))
-        prior = 0.0
-        try:
-            if prior_override is not None:
-                prior = max(0.0, float(prior_override))
-            elif smart or st.get("escalate_enabled", False):
-                prior = float(self.mod.repeat_count(
-                    group, str(rep.get("sender") or ""),
-                    window_days=int(st.get("escalate_window_days") or 30),
-                ))
-        except Exception:
-            prior = 0.0
-        return audit_policy.build_plan(
-            verdict=verdict,
-            settings=st,
-            prior=prior,
-            rules=self.mod.get_rules(group),
-            default_seconds=int(self._read_config_value(
-                ("moderation", "default_mute_seconds"), default=600) or 600),
-            decide_action=moderation.decide_action,
-            escalate_seconds=moderation.escalate_seconds,
-            fmt_duration=fmt_duration,
-            warn=self.logger.warning,
-        )
-
-    _LEGACY_TEMPLATE_DEFAULTS = {
-        "msg_mod_revoke": (
-            "✅ 已撤销处罚记录 #{vid}\n"
-            "{at} 经复核，本条判定有误，已撤销对该成员的处罚并致歉。\n"
-            "原处罚：{punish}\n禁言状态：{unmute}\n撤销人：{operator}{reason_line}"
-        ),
-    }
-
-    def _migrate_template_defaults(self) -> None:
-        """旧版默认文案（逐字完全相同才替换）自动升级；用户改过的不动。"""
-        try:
-            tpls = dict(self.config.get("templates") or {})
-        except Exception:
-            return
-        changed = False
-        for key, old_text in self._LEGACY_TEMPLATE_DEFAULTS.items():
-            if str(tpls.get(key) or "") == old_text:
-                tpls[key] = moderation.DEFAULT_TEMPLATES.get(key) or old_text
-                changed = True
-        if not changed:
-            return
-        try:
-            self.config["templates"] = tpls
-            self.config.save_config()
-            self.logger.info("[模板] 已升级撤销致歉默认文案（含独立致歉句）")
-        except Exception as e:
-            self.logger.debug(f"[模板] 默认文案升级未写盘（仅本次生效）：{e}")
-
-    @staticmethod
-    def _plan_trace(plan: dict, st: dict, conf: float) -> dict:
-        """写进判定记录的决策依据；实现见 qgm.features.audit.policy。"""
-        return audit_policy.plan_trace(plan, st, conf)
-
-    def _mod_predict_action(self, group: str, verdict: dict, rep: dict, prior_override: int | None=None):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_predict_action(self, group, verdict, rep, prior_override)
-
-    async def _run_action(self, coro):
-        """在动作闸门内执行一个 QQ API 调用。
-
-        同时最多 2 个撤回/禁言请求；排队超过 5 秒就放弃本次动作（稍后可重试/人工处理），
-        避免刷屏时几十条一起罚把接口打到限频、拖住事件循环。
-        返回 (ok, error_message)。
-        """
-        if getattr(self, "_mod_action_sem", None) is None:
-            self._mod_action_sem = asyncio.Semaphore(2)
-        try:
-            await asyncio.wait_for(self._mod_action_sem.acquire(), timeout=5)
-        except asyncio.TimeoutError:
-            try:
-                coro.close()
-            except Exception:
-                # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
-                pass
-            return False, "动作队列繁忙（并发上限 2），本次未执行"
-        try:
-            await coro
-            return True, ""
-        finally:
-            self._mod_action_sem.release()
-
-    async def _mod_try_recall(self, event: AstrMessageEvent, group: str, rep: dict, settings: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return await audit_helpers._mod_try_recall(self, event, group, rep, settings)
-
-    async def _send_mod_warning(self, event: AstrMessageEvent, group: str, rep: dict,
-                                out: dict, dec: dict) -> None:
-        """发一条警告（默认 markdown + @）。发送失败由 _reply 降级为纯文本。"""
-        target = str(rep.get("sender") or "")
-        sev_map = {"high": "严重", "medium": "中度", "low": "轻微"}
-        try:
-            secs = int(moderation.severity_to_seconds(str(out.get("severity") or "medium")))
-            nxt = fmt_duration(secs)
-        except Exception:
-            nxt = "按群规处理"
-        text = self._mod_tpl(
-            group,
-            "msg_mod_warn",
-            at=target,
-            rule=out.get("rule_name") or "群规",
-            severity=sev_map.get(str(out.get("severity") or ""), "中度"),
-            reason=out.get("reason") or "",
-            next=nxt,
-        )
-        await self._reply(event, text)
-
-    async def _mod_execute(self, event: AstrMessageEvent, group: str, rep: dict, verdict: dict, settings: dict):
-        """薄壳：见 qgm.features.audit.engine。"""
-        return await audit_engine._mod_execute(self, event, group, rep, verdict, settings)
-
-    def _is_qq_admin_openid(self, group: str, member: str) -> bool:
-        return permissions.is_qq_admin_openid(self, group, member)
-
-    def _mod_group_allowed(self, group: str):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_group_allowed(self, group)
-
-    async def _mod_auto_variant_only(self, event: AstrMessageEvent, group: str, rep: dict, settings: dict, variant: dict):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return await audit_helpers._mod_auto_variant_only(self, event, group, rep, settings, variant)
-
-    async def _maybe_auto_scan(self, event):
-        """薄壳：见 audit_scan。"""
-        return await audit_scan._maybe_auto_scan(self, event)
-
-    # ---------------- /举报 ----------------
-    @_with_log_context
-    async def _cmd_report_violation(self, event: AstrMessageEvent, parts: list[str]) -> None:
-        """薄壳：举报审核编排见 qgm.features.audit.service。"""
-        return await audit_service.report_violation(self, event, parts)
-
-    # ---------------- /群规 ----------------
-    async def _cmd_admin_register(self, event: AstrMessageEvent, parts: list[str] | None=None):
-        """薄壳：见 admin_commands。"""
-        return await admin_commands._cmd_admin_register(self, event, parts)
-
-    async def _cmd_rules(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 audit_commands。"""
-        return await audit_commands._cmd_rules(self, event, parts)
-
-    # ---------------- /审核（管理员） ----------------
-    async def _cmd_mod(self, event: AstrMessageEvent, parts: list[str]):
-        """薄壳：见 audit_commands。"""
-        return await audit_commands._cmd_mod(self, event, parts)
-
-    # ---------------- 插件 Page 接口 ----------------
-    # ---------------- 机器人 / 群名（openid 太抽象，这里做人类可读映射） ----------------
-    def _bot_label(self, platform_id: str) -> dict:
-        """机器人展示信息：platform_id + appid 掩码 + 昵称（有缓存时）。"""
-        info = {"platform_id": platform_id, "appid": "", "appid_masked": "", "name": "",
-                "openid": "", "enable": True}
-        if not hasattr(self, "mod"):
-            info["display"] = platform_id or "未知机器人"
-            return info
-        for pl in self._platform_list():
-            if pl.get("id") == platform_id:
-                info["appid"] = pl.get("appid") or ""
-                info["appid_masked"] = pl.get("appid_masked") or ""
-                info["enable"] = bool(pl.get("enable", True))
-                break
-        getter = getattr(self.mod, "get_bot_meta", None)
-        meta = getter(platform_id) if callable(getter) else {}
-        info["name"] = str(meta.get("name") or "")
-        info["openid"] = str(meta.get("openid") or "")
-        short = (info["openid"][-6:] if info["openid"] else "") or info["appid_masked"] or platform_id[-6:]
-        info["display"] = f"{info['name'] or '未命名机器人'}({short})" if short else (info["name"] or "未知机器人")
-        return info
-
-    def _group_bot(self, group: str) -> str:
-        """群归属哪个机器人：事件里记的 platform_id > 本地备注 > 唯一启用平台兜底。"""
-        pid = self._known_groups.get(group) or str(self.mod.get_group_meta(group).get("platform_id") or "")
-        if pid:
-            return pid
-        enabled = [p for p in self._platform_list() if p.get("enable")]
-        return enabled[0]["id"] if len(enabled) == 1 else ""
-
-    def _mod_group_entry(self, group: str):
-        """薄壳：见 qgm/features/audit/helpers.py。"""
-        return audit_helpers._mod_group_entry(self, group)
-
-    async def _refresh_bot_name(self, platform_id: str, ttl: float=120.0):
-        """薄壳：见 qgm/features/members/cache.py。"""
-        return await members_cache._refresh_bot_name(self, platform_id, ttl)
-
-    async def web_mod_groups(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_groups(self)
-
-    async def web_mod_group_rename(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_group_rename(self)
-
-    async def web_mod_group_names_refresh(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_group_names_refresh(self)
-
-    def _all_known_group_list(self) -> list[str]:
-        groups = set(self._known_groups.keys())
-        groups |= set((self._nick_cache or {}).keys())
-        groups |= set((self._recent_group_msgs or {}).keys())
-        groups |= {x["group"] for x in self.mod.groups_overview()}
-        return sorted(x for x in groups if x)
-
-    async def web_mod_detail(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_detail(self)
-
-    async def web_mod_rules_save(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_rules_save(self)
-
-    async def web_mod_rules_transfer(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_rules_transfer(self)
-
-    async def web_mod_settings_save(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_settings_save(self)
-
-    async def web_mod_verdicts_revoke(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_verdicts_revoke(self)
-
-    async def web_mod_verdicts_prune(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_verdicts_prune(self)
-
-    async def web_mod_verdicts_export(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_verdicts_export(self)
-
-    async def web_mod_verdicts(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_verdicts(self)
-
-    async def web_mod_feedback(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_feedback(self)
-
-    # ------------------------------------------------------------------
-    # 成员档案 Web API
-    # ------------------------------------------------------------------
-    async def web_members(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members(self)
-
-    async def web_members_stats(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_stats(self)
-
-    async def web_members_update(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_update(self)
-
-    async def web_members_delete(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_delete(self)
-
-    async def web_members_clear_left(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_clear_left(self)
-
-    async def web_members_import(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_import(self)
-
-    async def web_members_sync(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_sync(self)
-
-    async def web_members_rejoin(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_rejoin(self)
-
-    async def web_members_rejoin_save(self):
-        """薄壳：members_web。"""
-        return await members_web.web_members_rejoin_save(self)
-
-    async def web_mod_admins(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_admins(self)
-
-    async def web_mod_admins_remove(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_admins_remove(self)
-
-    async def web_mod_todo(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_todo(self)
-
-    async def web_mod_todo_handle(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_todo_handle(self)
-
-    async def web_mod_stats(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_stats(self)
-
-    async def web_mod_test(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_test(self)
-
-    # ------------------------------------------------------------------
-    # 词库（公开词库 + 上传 + 白名单 + 命中测试）
-    # ------------------------------------------------------------------
-    @staticmethod
-    def _lex_payload(item: dict) -> dict:
-        """给前端的词库条目（去掉绝对路径等内部字段）。"""
-        return {
-            "id": item["id"], "name": item["name"], "source": item["source"],
-            "kind": item.get("kind", "rules"), "match": item.get("match", "auto"),
-            "enabled": bool(item.get("enabled")), "count": int(item.get("count") or 0),
-            "literal_count": int(item.get("literal_count") or 0),
-            "regex_count": int(item.get("regex_count") or 0),
-            "cat_counts": item.get("cat_counts") or {},
-            "description": item.get("description") or "",
-            "version": item.get("version") or "", "author": item.get("author") or "",
-            "sources": item.get("sources") or [],
-            "default_enabled": item.get("default_enabled"),
-            "errors": (item.get("errors") or [])[:5],
-            "warnings": (item.get("warnings") or [])[:5],
-            "error_count": int(item.get("error_count") or 0),
-            "warning_count": int(item.get("warning_count") or 0),
-            "mtime": item.get("mtime"), "size": int(item.get("size") or 0),
-            # 只带「用途声明」文本，不带任何词条
-            "notice": str(item.get("notice") or ""),
-        }
-
-    # ------------------------------------------------------------------
-    # 词库：一键获取上游词库
-    def _lexicon_upstream_conf(self) -> dict:
-        """读「词库」分组的三个设置，缺省时回落到常量默认。"""
-        url = str(self._read_config_value(("lexicon", "upstream_url"), default=LEXICON_UPSTREAM_URL) or "").strip()
-        cat = str(self._read_config_value(("lexicon", "upstream_category"), default="other") or "other").strip()
-        auto = bool(self._read_config_value(("lexicon", "upstream_auto_enable"), default=False))
-        mirror = str(self._read_config_value(("lexicon", "upstream_mirror"), default="") or "").strip()
-        force = bool(self._read_config_value(("lexicon", "upstream_force_mirror"), default=False))
-        if cat not in moderation.DEFAULT_CAT_NAMES:
-            cat = "other"
-        return {"url": url, "category": cat, "auto_enable": auto,
-                "mirror": mirror, "force_mirror": force, "name": LEXICON_UPSTREAM_NAME}
-
-    @staticmethod
-    def _check_url_public(url: str) -> str:
-        """只放行指向公网 http/https 的地址，挡掉 SSRF（本机 / 内网 / 元数据接口）。
-
-        返回错误文案，空串表示通过。地址由管理员填写，但面板一旦被越权访问，
-        这个入口就能拿来探测内网，所以在真正发请求前再校验一次。
-        """
-        try:
-            sp = urllib.parse.urlsplit((url or "").strip())
-        except Exception:                                          # noqa: BLE001
-            return "地址格式不对"
-        if sp.scheme.lower() not in ("http", "https"):
-            return "只支持 http/https 地址"
-        host = (sp.hostname or "").strip().rstrip(".").lower()
-        if not host:
-            return "地址里没有主机名"
-        if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".lan", ".home.arpa")):
-            return "不抓取本机 / 内网地址"
-        try:
-            ip = ipaddress.ip_address(host)
-        except ValueError:
-            ip = None
-        if ip is not None:
-            if QQGroupManager._ip_is_public(ip):
-                return ""
-            return "不抓取本机 / 内网地址"
-        # 域名：解析结果全部为公网才放行（解析失败就交给 urlopen 报错）
-        try:
-            for info in socket.getaddrinfo(host, None):
-                addr = info[4][0]
-                if not QQGroupManager._ip_is_public(ipaddress.ip_address(addr)):
-                    return "该域名解析到本机 / 内网地址，已拒绝"
-        except (socket.gaierror, ValueError):
-            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
-            pass
-        except Exception:                                          # noqa: BLE001
-            # noqa: BLE001  # silent-cleanup —— 降级兜底，不影响主流程
-            pass
-        return ""
-
-    @staticmethod
-    def _ip_is_public(ip) -> bool:
-        return not (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
-                    or ip.is_multicast or ip.is_unspecified)
-
-    @staticmethod
-    def _fetch_upstream_raw(url: str, timeout: float = LEXICON_UPSTREAM_TIMEOUT) -> bytes:
-        """阻塞下载（放到线程里跑）。中文路径必须转义，否则 urllib 会按 ascii 编码报错。"""
-        err = QQGroupManager._check_url_public(url)
-        if err:
-            raise ValueError(err)
-        safe_url = urllib.parse.quote(url.strip(), safe=":/?&=#%+")
-        req = urllib.request.Request(
-            safe_url, headers={"User-Agent": "astrbot-plugin-qq-group-manager/lexicon-fetch"}
-        )
-        # 重定向也要复检，避免「公网地址 302 到 127.0.0.1」
-        opener = urllib.request.build_opener(_PublicOnlyRedirectHandler)
-        with opener.open(req, timeout=timeout) as resp:
-            return resp.read(LEXICON_UPSTREAM_MAX_BYTES + 1)
-
-    @staticmethod
-    def _mirror_url(url: str, mirror: str) -> str:
-        """加速地址两种写法：模板（含 {url}）或前缀（拼在原始地址前面）。"""
-        mirror = (mirror or "").strip()
-        if not mirror:
-            return ""
-        if "{url}" in mirror:
-            return mirror.replace("{url}", url)
-        if "{raw}" in mirror:
-            return mirror.replace("{raw}", url)
-        return mirror.rstrip("/") + "/" + url
-
-    async def _download_once(self, url: str, timeout: float) -> tuple[str, str]:
-        """下载一次并解码，返回 (文本, 错误)。"""
-        try:
-            raw = await asyncio.to_thread(self._fetch_upstream_raw, url, timeout)
-        except Exception as e:                                   # noqa: BLE001
-            return "", f"下载失败：{e}"
-        if not raw:
-            return "", "上游返回了空内容"
-        if len(raw) > LEXICON_UPSTREAM_MAX_BYTES:
-            return "", f"文件超过 {LEXICON_UPSTREAM_MAX_BYTES // 1024 // 1024} MB 上限"
-        text = ""
-        for enc in ("utf-8-sig", "gb18030"):
-            try:
-                text = raw.decode(enc)
-                break
-            except UnicodeDecodeError:
-                continue
-        else:
-            text = raw.decode("utf-8", "ignore")
-        head = text.lstrip()[:200].lower()
-        if head.startswith("<!doctype html") or head.startswith("<html"):
-            # 常见错法：把 GitHub「网页」地址当原始文件地址（加速站返回错误页也长这样）
-            return "", "这个地址返回的是网页不是词表，八成填成了仓库页面（要用 raw 原始文件地址）"
-        return text, ""
-
-    async def _download_upstream(self, url: str, mirror: str = "",
-                                 force_mirror: bool = False) -> tuple[str, str, str, str]:
-        """按「直连 → 加速」顺序尝试，返回 (文本, 错误, 来源, 实际地址)。
-
-        配了加速地址时直连超时缩短到 8 秒，免得在连不上的网络里干等 15 秒。
-        """
-        mirror_url = self._mirror_url(url, mirror)
-        if force_mirror and mirror_url:
-            attempts: list[tuple[str, str, float]] = [("mirror", mirror_url, LEXICON_UPSTREAM_TIMEOUT)]
-        elif mirror_url:
-            attempts = [("direct", url, LEXICON_UPSTREAM_FAST_TIMEOUT),
-                        ("mirror", mirror_url, LEXICON_UPSTREAM_TIMEOUT)]
-        else:
-            attempts = [("direct", url, LEXICON_UPSTREAM_TIMEOUT)]
-
-        errors: list[str] = []
-        for source, target, timeout in attempts:
-            text, err = await self._download_once(target, timeout)
-            if not err:
-                return text, "", source, target
-            errors.append(f"{'直连' if source == 'direct' else '加速'}：{err}")
-        return "", "；".join(errors), "", ""
-
-    def _fetch_upstream_lexicon(self, url='', name='', category='', auto_enable=None, mirror='', force_mirror=None):
-        """薄壳：见 qgm/features/lexicon/upstream.py。"""
-        return lexicon_upstream.fetch_upstream_lexicon(self, url, name, category, auto_enable, mirror, force_mirror)
-
-    async def web_lexicons(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicons(self)
-
-    async def web_lexicon_detail(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_detail(self)
-
-    async def web_lexicon_toggle(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_toggle(self)
-
-    async def web_lexicon_apply(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_apply(self)
-
-    async def web_lexicon_upload(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_upload(self)
-
-    async def web_lexicon_fetch_upstream(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_fetch_upstream(self)
-
-    async def web_lexicon_delete(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_delete(self)
-
-    async def web_lexicon_rename(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_rename(self)
-
-    async def web_lexicon_export(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_export(self)
-
-    async def web_lexicon_allow(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_allow(self)
-
-    async def web_lexicon_test(self):
-        """薄壳：词库 API 见 qgm.features.lexicon.web。"""
-        return await lexicon_web.web_lexicon_test(self)
-
-    # ---------------- 入群自动审批策略（QQ 官方 /v2/groups/join_approval_strategy） ----------------
-    def _pick_bot_pid(self, preferred: str = "") -> tuple[str, str]:
-        """选一个平台实例 ID。preferred 命中则用之，否则取第一个启用的实例。
-
-        返回 (pid, 错误信息)，成功时错误为空串。
-        """
-        plats = self._platform_list()
-        if preferred:
-            for pl in plats:
-                if pl["id"] == preferred:
-                    return pl["id"], ""
-            return "", f"平台实例不存在：{preferred}"
-        for pl in plats:
-            if pl.get("enable"):
-                return pl["id"], ""
-        return "", "没有启用的 QQ 官方机器人实例，请先在 AstrBot 里配置并启用"
-
-    def _approval_api(self, preferred: str = "") -> "QQApi":
-        """取审批策略用的 API 客户端（策略是机器人级的，不绑群）。"""
-        pid, err = self._pick_bot_pid(preferred)
-        if err:
-            raise QQApiError(err)
-        try:
-            api = self._get_api(pid)
-        except QQApiError:
-            raise
-        except Exception as e:  # 面板接口不因实例异常直接 500
-            raise QQApiError(f"取机器人实例失败：{e}") from e
-        if api is None:
-            raise QQApiError("取不到机器人实例的 API 客户端")
-        return api
-
-    @staticmethod
-    def _parse_group_input(raw: str) -> list[str]:
-        """把「123, 456 789」这类自由输入拆成干净列表（兼容中英文逗号、空格、换行）。"""
-        if not raw:
-            return []
-        for sep in ("，", "、", ";", "；", "\n", "\t", "\r"):
-            raw = raw.replace(sep, ",")
-        return [x.strip() for x in raw.split(",") if x.strip()]
-
-    async def web_join_approval_list(self):
-        """薄壳：见 approval_web。"""
-        return await approval_web.web_join_approval_list(self)
-
-    async def web_join_approval_save(self):
-        """薄壳：见 approval_web。"""
-        return await approval_web.web_join_approval_save(self)
-
-    async def web_join_approval_toggle(self):
-        """薄壳：见 approval_web。"""
-        return await approval_web.web_join_approval_toggle(self)
-
-    async def web_join_approval_delete(self):
-        """薄壳：见 approval_web。"""
-        return await approval_web.web_join_approval_delete(self)
-
-    async def web_join_approval_execute(self):
-        """薄壳：见 approval_web。"""
-        return await approval_web.web_join_approval_execute(self)
-
-    async def web_join_approval_whitelist(self):
-        """薄壳：见 approval_web。"""
-        return await approval_web.web_join_approval_whitelist(self)
-
-    def _register_web_apis(self) -> None:
-        """薄壳：见 qgm/web/registry.py。"""
-        return web_registry._register_web_apis(self)
-
-    def _platform_list(self) -> list[dict]:
-        out = []
-        try:
-            for p in self.context.platform_manager.platform_insts:
-                meta = p.meta()
-                if meta.name not in QQ_PLATFORM_NAMES:
-                    continue
-                cfg = getattr(p, "config", None) or {}
-                appid = str(cfg.get("appid", ""))
-                masked = appid
-                if len(appid) > 8:
-                    masked = f"{appid[:4]}****{appid[-4:]}"
-                out.append({
-                    "id": meta.id,
-                    "appid": appid,
-                    "appid_masked": masked,
-                    "enable": bool(cfg.get("enable", True)),
-                    "name": str(self.mod.get_bot_meta(meta.id).get("name") or ""),
-                })
-        except Exception as e:
-            self.logger.error(f"枚举平台失败: {e}")
-        return out
-
-    async def web_status(self):
-        """薄壳：见 status_web。"""
-        return await status_web.web_status(self)
-
-    def _resolve_group(self) -> tuple[str, str] | None:
-        """从 query 解析 group_openid 与 platform_id。"""
-        g = request.query.get("group_openid", type=str) or ""
-        if not g:
-            # 取第一个已知群
-            for gg, pid in self._known_groups.items():
-                return gg, pid
-            return None
-        pid = request.query.get("platform_id", type=str) or self._known_groups.get(g)
-        if not pid:
-            for pl in self._platform_list():
-                if pl["enable"]:
-                    pid = pl["id"]
-                    break
-        if not pid:
-            return None
-        return g, pid
-
-    def _group_entries(self) -> list[dict]:
-        """已知群列表（带群名 / 备注 / 归属机器人）。
-
-        WebUI 需要「分机器人、分群」展示：同一个群在不同机器人下是两回事，
-        所以这里把 platform_id → 机器人展示名也一并带上，前端下拉直接可用。
-        """
-        out: list[dict] = []
-        for g, pid in self._known_groups.items():
-            # 逐群容错：群名/备注/机器人标签任一取不到，都退回可用的最小信息，
-            # 不能让一个坏条目把整个下拉框和 /requests 打成 500。
-            name = alias = display = ""
-            bot = ""
-            try:
-                meta = self.mod.get_group_meta(g) or {}
-                name = str(meta.get("name") or "")
-                alias = str(meta.get("alias") or "")
-                display = self.mod.display_name(g) or ""
-            except Exception as e:  # noqa: BLE001
-                self.logger.warning(f"读取群 {g} 元数据失败（已跳过展示名）: {e}")
-            try:
-                bot = self._bot_label(pid).get("display") or pid or ""
-            except Exception as e:  # noqa: BLE001
-                self.logger.warning(f"读取群 {g} 的机器人信息失败: {e}")
-                bot = pid or ""
-            out.append({
-                "group_openid": g,
-                "platform_id": pid,
-                "name": name,
-                "alias": alias,
-                "display": display or name or alias,
-                "bot": bot,
-            })
-        return out
-
-    def _pick_groups(self, wanted: str) -> tuple[list[dict], Optional[dict]]:
-        """按 WebUI 传来的 group_openid 选出要查的群。
-
-        wanted 为空或 all：返回全部已知群（聚合视角）；
-        指定具体群：只返回该群（不在已知列表里时用 _resolve_group 兜一下）。
-        第二个返回值是错误信息（群不存在 / 一个群都没有时）。
-        """
-        entries = self._group_entries()
-        wanted = (wanted or "").strip()
-        if wanted and wanted != "all":
-            hit = [e for e in entries if e["group_openid"] == wanted]
-            if hit:
-                return hit, None
-            resolved = self._resolve_group()
-            if resolved and resolved[0] == wanted:
-                return [{"group_openid": wanted, "platform_id": resolved[1],
-                         "display": wanted[:12], "name": "", "alias": "", "bot": ""}], None
-            return [], {"error": "unknown_group", "message": "该群尚未记录，请先在群内与机器人互动一次"}
-        if entries:
-            return entries, None
-        resolved = self._resolve_group()
-        if not resolved:
-            return [], {"error": "no_group", "message": "尚未记录任何群，请先在群内与机器人互动"}
-        gg, pid = resolved
-        return [{"group_openid": gg, "platform_id": pid, "display": gg[:12],
-                 "name": "", "alias": "", "bot": ""}], None
-
-    @staticmethod
-    def _mute_rule_summary(rule: dict) -> dict:
-        """把官方返回的 global_rule 整理成「配置类型 + 是否真的生效 + 具体时段」。
-
-        ⚠️ QQ 的 mode 只表示「配置过哪种禁言类型」，不是「当前是否在禁言」：
-        定时禁言规则全部 enabled=false 之后，mode 仍会停在 "schedule" 不退回 "none"
-        （官方响应示例里也是 mode=schedule 却带着 enabled=false 的规则）。
-        所以必须结合每条规则的 enabled 才能判断当前到底有没有在禁言，否则面板会把
-        「配过定时禁言但已停用」显示成正在禁言。
-        """
-        mode = str(rule.get("mode") or "").lower()
-        windows: list[dict] = []
-        for r in rule.get("recurring_rules") or []:
-            if not isinstance(r, dict):
-                continue
-            days: list[int] = []
-            for x in r.get("weekdays") or []:
+                gid = self._event_gid(event); bot, group = self._scope_parts(gid)
+                sender = str(event.get_sender_id() or '')[-6:]
                 try:
-                    d = int(x)
-                except (TypeError, ValueError):
-                    continue
-                if 1 <= d <= 7:
-                    days.append(d)
-            windows.append({
-                "kind": "recurring",
-                "weekdays": days,
-                "start": str(r.get("start_time") or ""),
-                "end": str(r.get("end_time") or ""),
-                "enabled": bool(r.get("enabled")),
-            })
-        for r in rule.get("schedule_rules") or []:
-            if not isinstance(r, dict):
-                continue
-            windows.append({
-                "kind": "once",
-                "start_at": str(r.get("start_at") or ""),
-                "end_at": str(r.get("end_at") or ""),
-                "enabled": bool(r.get("enabled")),
-            })
-        active = True if mode == "always" else any(w["enabled"] for w in windows)
-        return {"mode": mode, "active": active,
-                "live": _mute_rule_live(mode, windows), "windows": windows}
-
-    async def web_mutes(self):
-        """薄壳：见 mute_web。"""
-        return await mute_web.web_mutes(self)
-
-    async def web_requests(self):
-        """薄壳：见 status_web。"""
-        return await status_web.web_requests(self)
-
-    async def _web_requests_impl(self):
-        sel, err = self._pick_groups(request.query.get("group_openid", type=str) or "")
-        if err:
-            return json_response(err)
-        rows: list[dict] = []
-        errors: list[dict] = []
-        for e in sel:
-            g, pid = e["group_openid"], e["platform_id"]
-            label = e.get("display") or g[:12]
-            # 逐群容错：机器人下线 / 平台实例被删 / 单群接口报错，只跳过该群，
-            # 不能把整页打成 500（历史 bug：一个失效群让「待处理申请」整块加载失败）
-            try:
-                pending = await self._refresh_requests(g, pid)
-            except Exception as ex:  # noqa: BLE001
-                self.logger.warning(f"群 {g} 拉取待审批申请失败，已跳过: {ex!s}")
-                errors.append({
-                    "group_openid": g,
-                    "group_display": label,
-                    "bot": e.get("bot") or "",
-                    "error": str(ex),
-                })
-                continue
-            _code = (getattr(self, "_join_error_code", {}) or {}).get(g)
-            if _code == 11703:
-                self.logger.warning(f"{self._ctx(pid, g, '')}[入群审批][申请][查询] 机器人不是群管理员（11703），无法读取申请")
-                errors.append({"group_openid": g, "group_display": label, "bot": e.get("bot") or "", "error": "机器人不是群管理员（11703），请给它管理员权限后再刷新"})
-            elif _code:
-                errors.append({"group_openid": g, "group_display": label, "bot": e.get("bot") or "", "error": f"接口错误（{_code}）"})
-            for r in pending:
-                rows.append({
-                    "seq": len(rows) + 1,  # 汇总模式下跨群连续编号
-                    "group_openid": g,
-                    "group_display": label,
-                    "bot": e.get("bot") or "",
-                    "username": r.get("username"),
-                    "member_openid": r.get("member_openid"),
-                    "apply_at": fmt_rfc3339(r.get("apply_at", "")),
-                    "apply_source": r.get("apply_source"),
-                    "verify_info": r.get("verify_info"),
-                    "risk_tips": r.get("risk_tips"),
-                })
-        single = len(sel) == 1
-        return json_response({
-            "scope": "group" if single else "all",
-            "group_openid": sel[0]["group_openid"] if single else "",
-            "platform_id": sel[0]["platform_id"] if single else "",
-            "group_display": (sel[0].get("display") or "") if single else "",
-            "groups": self._group_entries(),
-            "selected": [e["group_openid"] for e in sel],
-            "requests": rows,
-            "errors": errors,
-        })
-
-    async def web_logs(self):
-        """薄壳：status_web。"""
-        return await status_web.web_logs(self)
-
-    async def web_logs_stream(self):
-        """薄壳：status_web。"""
-        return await status_web.web_logs_stream(self)
-
-    async def web_docs_nav(self):
-        return await status_web.web_docs_nav(self)
-
-    async def web_doc_guide(self):
-        return await status_web.web_doc(self, "guide")
-
-    async def web_doc_operations(self):
-        return await status_web.web_doc(self, "operations")
-
-    async def web_doc_support(self):
-        return await status_web.web_doc(self, "support")
-
-    async def web_doc_security(self):
-        return await status_web.web_doc(self, "security")
-
-    async def web_doc_contributing(self):
-        return await status_web.web_doc(self, "contributing")
-
-    async def web_doc_conduct(self):
-        return await status_web.web_doc(self, "conduct")
-
-    async def web_doc_mit(self):
-        return await status_web.web_doc(self, "mit")
-
-    async def web_doc_sources(self):
-        return await status_web.web_doc(self, "sources")
-
-    async def web_doc_disclaimer(self):
-        return await status_web.web_doc(self, "disclaimer")
-
-    async def web_doc_notices(self):
-        return await status_web.web_doc(self, "notices")
-
-    async def web_about(self):
-        return await status_web.web_about(self)
-
-    async def web_about_seen(self):
-        return await status_web.web_about_seen(self)
-
-    async def web_logs_clear(self):
-        """薄壳：status_web。"""
-        return await status_web.web_logs_clear(self)
-
-    async def web_poll_now(self):
-        """薄壳：见 status_web。"""
-        return await status_web.web_poll_now(self)
-
-    async def web_config_save(self):
-        """薄壳：配置 API 见 qgm.features.config.web。"""
-        return await config_web.web_config_save(self)
-
-    async def web_mod_verdicts_delete(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_verdicts_delete(self)
-
-    async def web_mod_verdicts_clear(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_mod_verdicts_clear(self)
-
-    # WebUI 设置页：配置 schema / 当前值 / 保存（与 AstrBot 配置双向同步）
-    def _conf_schema(self) -> dict:
-        """读取插件配置 schema（_conf_schema.json），带缓存。
-
-        设置页直接按这份 schema 渲染表单——它是 AstrBot 配置面板与插件本体
-        共用的同一份定义，所以页面永远和 AstrBot 的配置项保持一致。
-        """
-        if getattr(self, "_schema_cache", None):
-            return self._schema_cache
-        path = Path(__file__).with_name("_conf_schema.json")
-        try:
-            self._schema_cache = json.loads(path.read_text(encoding="utf-8")) or {}
-        except Exception as e:
-            self.logger.warning(f"读取 _conf_schema.json 失败: {e}")
-            self._schema_cache = {}
-        return self._schema_cache
-
-    def _write_config_value(self, group: str, key: str, value) -> None:
-        """写入分组路径下的配置项。"""
-        node = self.config.get(group)
-        if not isinstance(node, dict):
-            node = {}
-            self.config[group] = node
-        node[key] = value
-
-    def _provider_options(self) -> list[dict]:
-        """当前可用的 LLM Provider 列表（供审核模型下拉选择）。"""
-        out: list[dict] = []
-        try:
-            for prov in self.context.get_all_providers():
-                meta = prov.meta()
-                out.append({
-                    "id": meta.id,
-                    "model": meta.model or meta.id,
-                    "type": meta.type,
-                    "display": f"{meta.model or meta.id}（{meta.type}）",
-                })
-        except Exception as e:
-            self.logger.debug(f"获取 Provider 列表失败: {e}")
-        return out
-
-    @staticmethod
-    def _coerce_config_value(item: dict, raw):
-        """按 schema 类型转换配置值，返回 (value, error)。"""
-        t = str(item.get("type") or "string")
-        if t == "bool":
-            if isinstance(raw, str):
-                return raw.strip().lower() in ("1", "true", "yes", "on", "y", "是", "开"), None
-            return bool(raw), None
-        if t in ("int", "float"):
-            text = str(raw).strip()
-            if text == "":
-                return None, "不能为空"
-            try:
-                return (int(float(text)) if t == "int" else float(text)), None
+                    actor = str(event.get_sender_name() or '') or ('成员尾号 ' + sender)
+                except Exception:
+                    actor = '成员尾号 ' + sender if sender else '群成员'
             except Exception:
-                return None, "需要填写数字"
-        if t == "list":
-            if isinstance(raw, list):
-                items = [str(x).strip() for x in raw]
-            else:
-                items = [x.strip() for x in re.split(r"[\n,，;；\s]+", str(raw or ""))]
-            return [x for x in items if x], None
-        # string / text
-        text = "" if raw is None else str(raw)
-        options = item.get("options")
-        if options and text and text not in options:
-            return None, "只能是 " + " / ".join(str(o) for o in options)
-        if len(text) > 8000:
-            return None, "内容过长（限 8000 字）"
-        return text, None
+                pass
+            arg_txt = ' '.join(str(x) for x in list(args) + list(kwargs.values()))[:120]
+            # detail 保留 args= 便于排查/旧测试，中文展示通过 content 与格式化器输出
+            self._ctx_log('INFO', 'command', label, bot=bot, group=group, result='start', actor=actor, content=f'执行命令 /群管 {label}，参数：{arg_txt or "无"}', detail=f'sender=***{sender} args={arg_txt}')
+            t0 = time.perf_counter(); replies = 0
+            try:
+                async for item in fn(self, event, *args, **kwargs):
+                    replies += 1; yield item
+                self._ctx_log('INFO', 'command', label, bot=bot, group=group, result='ok', actor=actor, content=f'命令 /群管 {label} 执行完成，返回 {replies} 条回复', detail=f'ms={int((time.perf_counter() - t0) * 1000)} replies={replies}')
+                if getattr(self, 'store', None) is not None:
+                    self.store.audit('INFO', 'command', f'command {label} replies={replies}', actor=actor, bot=bot, group=group,
+                                     action=f'命令：{label}', content=f'参数：{arg_txt or "无"}；执行成功，返回 {replies} 条回复', result='成功')
+            except Exception as exc:
+                self._ctx_log('ERROR', 'command', label, bot=bot, group=group, result='error', actor=actor, content=f'命令 /群管 {label} 执行失败：{type(exc).__name__}: {str(exc)[:160]}', detail=f'ms={int((time.perf_counter() - t0) * 1000)} error={type(exc).__name__}: {str(exc)[:160]}')
+                if getattr(self, 'store', None) is not None:
+                    self.store.audit('ERROR', 'command', f'command {label} error', actor=actor, bot=bot, group=group,
+                                     action=f'命令失败：{label}', content=f'参数：{arg_txt or "无"}；失败：{type(exc).__name__}: {str(exc)[:140]}', result='失败')
+                raise
+        return wrapper
+    return deco
+ALLOWED_SETTINGS = {'log_level': str, 'enable_test_mode': bool}
+_button_action = getattr(filter, 'button_action', lambda *a, **k: lambda fn: fn)
 
-    async def web_tpl_formats(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_tpl_formats(self)
 
-    async def web_tpl_formats_save(self):
-        """薄壳：审核域 API 见 qgm.features.audit.web。"""
-        return await audit_web.web_tpl_formats_save(self)
+def _query_arg(name, default=''):
+    """统一读取 Web 请求 query 参数，兼容测试环境对 request 的替换。"""
+    try:
+        q = request.query
+        if q is not None:
+            return q.get(name, default)
+    except Exception:
+        pass
+    try:
+        q = request.args
+        if q is not None:
+            return q.get(name, default)
+    except Exception:
+        pass
+    return default
 
-    async def web_config_schema(self):
-        """薄壳：配置 API 见 qgm.features.config.web。"""
-        return await config_web.web_config_schema(self)
 
-    async def web_config_bulk_save(self):
-        """薄壳：配置 API 见 qgm.features.config.web。"""
-        return await config_web.web_config_bulk_save(self)
+# 插件主类：自身只保留生命周期和 AstrBot 入口；具体能力由右侧 mixin 组合提供
+class QQGroupManagerV2(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMixin, CommandImpls, RuntimeMixin):
+    def __init__(self, context: Context, config: AstrBotConfig | None=None):
+        """初始化插件对象：准备数据目录、日志和日志缓冲，具体服务在 initialize 中延迟装配。"""
+        super().__init__(context)
+        self.context = context
+        self.config = config or {}
+        try:
+            from astrbot.api.util import get_astrbot_data_path
+            self.data_dir = Path(get_astrbot_data_path()) / "plugin_data" / PLUGIN_NAME
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            self.data_dir = Path(StarTools.get_data_dir(PLUGIN_NAME))
+        self.store = None
+        self.moderation = ModerationEngine()
+        self.pipeline = None
+        self.members = None
+        self.lexicons = None
+        self.rules = None
+        self.log_buffer = LogBuffer(1000)
+        self.rate_limiter = MessageRateLimiter(passive_max=5)
+        self.dedup = DedupCache(maxsize=5000, ttl=300)
+        self.gate = None
+        self._traffic = {}
+        self.evidence = None
+        self.appeals = None
+        self.penalties = None
+        self.stats = None
+        self._import_lock = False
+        self._recent_msgs = {}
+        self._report_guard = {}
+        self._report_task = None
+        self._task_qq_install = None
+        self._cleanup_task = None
+        self._report_sent = {}
+        self._lexicon_last_fetch = 0.0
+        self._approval_poll_last = {}
+        self._report_pending = set()
+        self._approval_cache = {}
+        self._records_cd = {}
+        self._log_stream_count = 0
+        self._model_metrics = {'calls': 0, 'failures': 0, 'retries': 0, 'prompt_tokens': 0, 'completion_tokens': 0, 'cached_tokens': 0}
+        try:
+            self.store = SQLiteStore(self.data_dir / 'qgm2.sqlite3')
+            self.store.init()
+            self.pipeline = ModerationPipeline(self.store, self.moderation, self._call_moderation_model)
+            self.members = MemberService(self.store)
+            self.lexicons = LexiconService(self.store)
+            if self.pipeline is not None:
+                self.pipeline.lexicons = self.lexicons
+            self.rules = RulesService(self.store)
+            _cfg = self._settings()
+            self.evidence = EvidenceService(self.store, self.data_dir, max_bytes=int(_cfg.get('image_max_mb') or 5) * 1024 * 1024, keep_days=int(_cfg.get('image_keep_days') or 7), quota_bytes=int(_cfg.get('image_quota_mb') or 200) * 1024 * 1024)
+            self.appeals = AppealService(self.store)
+            if self.pipeline is not None:
+                self.pipeline.log_fn = self._log
+            self.penalties = PenaltyService(self.store)
+            self.stats = StatsService(self.store)
+        except StorageUnavailable:
+            self.store = None
+            logger.warning('[群管] Python sqlite3 不可用，进入维护模式；1.x 数据未被修改')
+        except Exception as exc:
+            self.store = None
+            logger.warning(f'[群管] 数据库初始化失败：{type(exc).__name__}')
+        try:
+            register_routes(self, PLUGIN_NAME)
+        except Exception as exc:
+            logger.warning(f'[群管] Web API 注册失败：{type(exc).__name__}')
+    async def initialize(self) -> None:
+        """插件启动入口：初始化 SQLite、内置词库、服务、事件 hook、头像 hook 和后台任务。"""
+        self._unloaded = False
+        self._bg_tasks = set()
+        self._hooks_toggle_state = True
+        # 统一使用 AstrBot 配置的时区（如 Asia/Shanghai），不在插件内硬编码时区
+        try:
+            configure_from_astrbot(self.context)
+        except Exception:
+            pass
+        checks = run_selfcheck(self.store, self.data_dir)
+        bad = [c for c in checks if c.get("status") != "ok"]
+        if self.store is not None:
+            self._sync_panel_initial()
+            try:
+                seeded = seed_builtin_lexicons(self.store, Path(__file__).resolve().parent / "lexicons")
+                if seeded:
+                    self._log("INFO", "lexicon", f"seeded builtin lexicons={seeded}", op="seed", result="ok")
+            except Exception as exc:
+                self._log("WARN", "lexicon", f"seed failed error={type(exc).__name__}: {str(exc)[:120]}", op="seed", result="failed")
+            # 1.x -> 2.0 旧数据文件自动适配迁移（首次检测到旧数据目录时执行；只补缺失，不覆盖已有数据）
+            try:
+                if self.store.get_setting("migration_v1_done", None) is None:
+                    from .qgm2.core.migration_v1 import migrate_v1_data, find_v1_data_dir
+                    _old_dir = find_v1_data_dir(self.data_dir)
+                    if _old_dir is not None:
+                        _ms = migrate_v1_data(self.store, self.data_dir, _old_dir)
+                        self.store.set_setting("migration_v1_done", json.dumps(_ms, ensure_ascii=False))
+                        self._log("INFO", "migration", "v1_data_migrated", op="migrate", result="ok",
+                                  content=f"已自动适配 1.x 数据：群 {_ms.get('groups')} / 成员 {_ms.get('members')} / 设置 {_ms.get('settings')} / 群规 {_ms.get('rules')} / 模板 {_ms.get('templates')} / 判定 {_ms.get('verdicts')} / 申诉 {_ms.get('appeals')} / 词库 {_ms.get('lexicons')}")
+                from .qgm2.core.migration_v1 import repair_v1_group_metadata, find_v1_data_dir as _find_old
+                _old_dir = _find_old(self.data_dir)
+                if _old_dir is not None:
+                    _fixed = repair_v1_group_metadata(self.store, _old_dir)
+                    if _fixed:
+                        self._log("INFO", "migration", "v1_group_meta_repaired", op="migrate", result="ok",
+                                  content=f"已修正 {_fixed} 个迁移群名/伪群名映射")
+            except Exception as exc:
+                self._log("WARN", "migration", "v1_data_migrate_failed", op="migrate", result="failed",
+                          content=f"1.x 数据迁移失败：{type(exc).__name__}: {str(exc)[:160]}")
+            try:
+                self.log_buffer = LogBuffer(int(self._settings().get("log_max_entries") or 1000))
+            except Exception:
+                pass
+            try:
+                self.day_log = DailyFileLogger(self.data_dir)
+                try: self.day_log.prune(int(self._settings().get("log_retention_days") or 14))
+                except Exception: pass
+                self.store.audit_hook = self._audit_log_hook
+                self._ctx_log("INFO", "system", "logger_init", result="ok", detail=f"version={PLUGIN_VERSION}")
+            except Exception:
+                pass
+            if bool(self._settings().get("enable_qq_event_hooks", True)):
+                try:
+                    n = install_qq_event_support(self, self.context)
+                    self._ctx_log("INFO", "qq_events", "install", result="ok", detail=f"instances={n}")
+                    if n == 0 and getattr(self, "_task_qq_install", None) is None:
+                        try:
+                            self._task_qq_install = asyncio.create_task(self._retry_install_qq_events())
+                        except Exception:
+                            self._task_qq_install = None
+                except Exception as exc:
+                    self._ctx_log("WARN", "qq_events", "install", result="failed", detail=f"error={type(exc).__name__}")
+        try:
+            self._install_botpy_profile_hook()
+        except Exception:
+            pass
+        if self.store is not None and (self._report_task is None or self._report_task.done()):
+            try:
+                self._report_task = asyncio.create_task(self._report_loop())
+            except Exception:
+                self._report_task = None
+        if self.store is not None and (self._cleanup_task is None or self._cleanup_task.done()):
+            try:
+                self._cleanup_task = asyncio.create_task(self._cleanup_loop())
+            except Exception:
+                self._cleanup_task = None
+        logger.info(
+            f"[群管] 初始化完成 version={PLUGIN_VERSION} "
+            f"python={sys.version_info.major}.{sys.version_info.minor} "
+            f"sqlite={'ok' if self.store else 'unavailable'} "
+            f"checks={len(checks)} bad={len(bad)}"
+        )
+    async def terminate(self) -> None:
+        """插件停用/卸载/重载入口：先标记失活，再取消全部后台任务并还原钩子。"""
+        self._unloaded = True
+        # 取消所有受管后台任务（头像采集/群名懒加载等）
+        try:
+            _bgs = list(getattr(self, "_bg_tasks", set()) or [])
+            for _t in _bgs:
+                try: _t.cancel()
+                except Exception: pass
+            if _bgs:
+                try: await asyncio.gather(*_bgs, return_exceptions=True)
+                except Exception: pass
+            self._bg_tasks = set()
+        except Exception:
+            pass
+        for attr in ('_report_task', '_cleanup_task', '_task_qq_install'):
+            task = getattr(self, attr, None)
+            if task is not None and (not task.done()):
+                task.cancel()
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    pass
+            if attr == '_report_task': self._report_task = None
+            elif attr == '_cleanup_task': self._cleanup_task = None
+            else: self._task_qq_install = None
+        try:
+            # 还原链式 QQ 事件钩子，避免停用/重载后继续影响事件或其他插件
+            uninstall_qq_event_support()
+        except Exception:
+            pass
+    _PANEL_MAP = {('admin', 'admin_mode'): 'admin_mode', ('admin', 'admin_use_astrbot_admin'): 'admin_use_astrbot_admin', ('admin', 'admin_use_qq_role'): 'admin_use_qq_role', ('admin', 'admin_openids'): 'admin_openids', ('log', 'log_level'): 'log_level', ('log', 'log_retention_days'): 'log_retention_days', ('model', 'default_model'): 'default_model', ('model', 'fallback_model'): 'fallback_model', ('model', 'vision_model'): 'vision_model', ('model', 'stt_provider_id'): 'stt_provider_id', ('storage', 'auto_backup'): 'auto_backup', ('storage', 'backup_retention_days'): 'backup_retention_days', ('storage', 'cleanup_interval_seconds'): 'cleanup_interval_seconds', ('storage', 'approval_poll_seconds'): 'approval_poll_seconds', ('storage', 'verdict_retention_days'): 'verdict_retention_days', ('storage', 'audit_retention_days'): 'audit_retention_days', ('storage', 'enable_test_mode'): 'enable_test_mode', ('storage', 'approval_join_event_mode'): 'approval_join_event_mode', ('storage', 'approval_poll_interval_fallback'): 'approval_poll_interval_fallback', ('log', 'log_concise'): 'log_concise', ('log', 'log_to_file'): 'log_to_file', ('log', 'enable_qq_event_hooks'): 'enable_qq_event_hooks', ('log', 'enable_new_group_welcome'): 'enable_new_group_welcome', ('log', 'enable_group_add_intro'): 'enable_group_add_intro', ('log', 'enable_group_del_purge'): 'enable_group_del_purge', ('model', 'model_timeout_seconds'): 'model_timeout_seconds', ('model', 'model_max_retries'): 'model_max_retries', ('model', 'model_cache_enabled'): 'model_cache_enabled', ('model', 'model_cache_ttl_hours'): 'model_cache_ttl_hours', ('model', 'model_cache_max_rows'): 'model_cache_max_rows', ('model', 'model_cache_min_confidence'): 'model_cache_min_confidence', ('model', 'model_cache_include_context'): 'model_cache_include_context', ('compat', 'enable_mute'): 'enable_mute', ('compat', 'enable_recall'): 'enable_recall', ('compat', 'enable_approval'): 'enable_approval', ('compat', 'default_mute_reason'): 'default_mute_reason', ('compat', 'default_mute_seconds'): 'default_mute_seconds', ('compat', 'target_group_openids'): 'target_group_openids', ('compat', 'recall_history_max_per_group'): 'recall_history_max_per_group', ('compat', 'smart_penalty'): 'smart_penalty', ('compat', 'confidence_threshold'): 'confidence_threshold', ('compat', 'warn_confidence_threshold'): 'warn_confidence_threshold', ('compat', 'max_mute_seconds'): 'max_mute_seconds', ('compat', 'smart_tier_bump_at'): 'smart_tier_bump_at', ('compat', 'smart_force_mute_priors'): 'smart_force_mute_priors', ('compat', 'smart_max_multiplier'): 'smart_max_multiplier', ('compat', 'common_ban'): 'common_ban', ('compat', 'verdict_max_records'): 'verdict_max_records', ('compat', 'image_keep_days'): 'image_keep_days', ('compat', 'image_max_mb'): 'image_max_mb', ('compat', 'image_quota_mb'): 'image_quota_mb', ('compat', 'log_max_entries'): 'log_max_entries', ('lexicon', 'lexicon_upstream_url'): 'lexicon_upstream_url', ('lexicon', 'lexicon_upstream_mirror'): 'lexicon_upstream_mirror', ('lexicon', 'lexicon_upstream_force_mirror'): 'lexicon_upstream_force_mirror', ('lexicon', 'lexicon_upstream_auto_enable'): 'lexicon_upstream_auto_enable', ('lexicon', 'lexicon_upstream_update_hours'): 'lexicon_upstream_update_hours'}
+
+    @filter.event_message_type(EventMessageType.GROUP_MESSAGE, desc="群消息审核入口：记录最近消息缓存，并按群开关自动审核关键词/词库/变体/模型/视觉")
+    async def on_group_message(self, event: AstrMessageEvent):
+        """AstrBot 群消息入口：只做薄转发，实际业务在 runtime 消息链路中。"""
+        await self._impl_on_group_message(event)
+
+    @filter.command_group('群管', desc='QQ官机群管理指令组')
+    def qgm2_group(self):
+        """QQ官机群管理指令组。"""
+        return
+
+
+
+
+
+
+    @qgm2_group.command('帮助', desc='查看 QQ官机群管理 指令帮助')
+    @_traced_command('帮助')
+    async def cmd_help(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_help(event):
+            yield _item
+    @qgm2_group.command('状态', desc='查看运行状态、群信息、数据修复或今日日报（子命令：群/群名/修复/日报/自检）')
+    @_traced_command('状态')
+    async def cmd_status(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_status(event, a, b, c, d):
+            yield _item
+    @qgm2_group.command('自检', desc='运行插件健康自检并输出各项检查结果')
+    @_traced_command('自检')
+    async def cmd_selfcheck(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_selfcheck(event):
+            yield _item
+    @qgm2_group.command('设置', desc='查看或修改全局设置（/群管 设置 [键 值]）')
+    @_traced_command('设置')
+    async def cmd_settings(self, event: AstrMessageEvent, *args: str):
+        async for _item in self._impl_cmd_settings(event, *args):
+            yield _item
+    @qgm2_group.command('模板', desc='查看消息模板列表或指定模板内容')
+    @_traced_command('模板')
+    async def cmd_templates(self, event: AstrMessageEvent, a: str='', b: str='', c: str='', d: str=''):
+        async for _item in self._impl_cmd_templates(event, a, b, c, d):
+            yield _item
+    @qgm2_group.command('模板设置', desc='修改全局/本群消息模板内容与作用域')
+    @_traced_command('模板设置')
+    async def cmd_template_set(self, event: AstrMessageEvent, *args: str):
+        async for _item in self._impl_cmd_template_set(event, *args):
+            yield _item
+
+
+
+
+
+
+
+
+
+    @qgm2_group.command('通过', desc='通过指定成员的入群申请')
+    @_traced_command('通过')
+    async def cmd_approve(self, event: AstrMessageEvent, member_openid: str = ""):
+        async for _item in self._impl_cmd_approve(event, member_openid):
+            yield _item
+    @qgm2_group.command('拒绝', desc='拒绝指定成员的入群申请')
+    @_traced_command('拒绝')
+    async def cmd_reject(self, event: AstrMessageEvent, member_openid: str = "", *reason: str):
+        async for _item in self._impl_cmd_reject(event, member_openid, *reason):
+            yield _item
+    @qgm2_group.command('禁言', desc='禁言指定成员或查看本群禁言名单')
+    @_traced_command('禁言')
+    async def cmd_mute(self, event: AstrMessageEvent, member_openid: str = "", minutes: int = 10):
+        async for _item in self._impl_cmd_mute(event, member_openid, minutes):
+            yield _item
+    @qgm2_group.command('解除', desc='解除指定成员的禁言')
+    @_traced_command('解除')
+    async def cmd_unmute(self, event: AstrMessageEvent, member_openid: str = ""):
+        async for _item in self._impl_cmd_unmute(event, member_openid):
+            yield _item
+    @qgm2_group.command('撤回', desc='撤回当前群指定消息')
+    @_traced_command('撤回')
+    async def cmd_recall(self, event: AstrMessageEvent, message_id: str = ""):
+        async for _item in self._impl_cmd_recall(event, message_id):
+            yield _item
+    @qgm2_group.command('踢人', desc='将指定成员移出本群')
+    @_traced_command('踢人')
+    async def cmd_kick(self, event: AstrMessageEvent, *openids: str):
+        async for _item in self._impl_cmd_kick(event, *openids):
+            yield _item
+    @qgm2_group.command('自动审批', desc='管理机器人级自动审批策略（列表/启用/停用/执行）')
+    @_traced_command('自动审批')
+    async def cmd_auto_approval(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_auto_approval(event, action, a, b, c, d):
+            yield _item
+    @qgm2_group.command('成员', desc='管理本群成员档案（列表/查/改名/备注/删除/退群/清理/拉取）')
+    @_traced_command('成员')
+    async def cmd_members(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_members(event, action, a, b, c, d):
+            yield _item
+    @qgm2_group.command('词库', desc='管理全局词库（列表/添加/详情/导出/启用/停用/重命名/应用/测试/删除）')
+    @_traced_command('词库')
+    async def cmd_lexicon(self, event: AstrMessageEvent, action: str='列表', a: str='', b: str='', c: str='', d: str=''):
+        async for _item in self._impl_cmd_lexicon(event, action, a, b, c, d):
+            yield _item
+    @qgm2_group.command('群规', desc='管理本群群规与套用群规模板')
+    @_traced_command('群规')
+    async def cmd_rules(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_rules(event, action, a, b, c, d):
+            yield _item
+    @qgm2_group.command('撤销', desc='撤销指定处罚记录并解除对应限制')
+    @_traced_command('撤销')
+    async def cmd_revoke_penalty(self, event: AstrMessageEvent, penalty_id: str = "", a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_revoke_penalty(event, penalty_id, a, b, c, d):
+            yield _item
+    @qgm2_group.command('备份', desc='创建、列出或恢复数据备份')
+    @_traced_command('备份')
+    async def cmd_backup(self, event: AstrMessageEvent, action: str='创建', name: str=''):
+        async for _item in self._impl_cmd_backup(event, action, name):
+            yield _item
+    @qgm2_group.command('模板发送', desc='向当前群发送指定消息模板进行测试')
+    @_traced_command('模板发送')
+    async def cmd_template_send(self, event: AstrMessageEvent, key: str = ""):
+        async for _item in self._impl_cmd_template_send(event, key):
+            yield _item
+    @qgm2_group.command('群信息', desc='查看当前群信息与机器人状态')
+    @_traced_command('群信息')
+    async def cmd_group_info(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_group_info(event):
+            yield _item
+    @qgm2_group.command('审核', desc='审核管理：状态/试跑开关/发送自我介绍/测试文本')
+    @_traced_command('审核')
+    async def cmd_audit(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_audit(event, a, b, c, d):
+            yield _item
+    @qgm2_group.command('举报', desc='引用消息举报违规内容（支持文字、图片、语音、文件）')
+    @_traced_command('举报')
+    async def cmd_report(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_report(event, a, b, c, d):
+            yield _item
+    @qgm2_group.command('记录', desc='查询判定/禁言/撤回/踢人记录、我的记录、详情与汇总')
+    @_traced_command('记录')
+    async def cmd_records(self, event: AstrMessageEvent, action: str = "判定", a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_records(event, action, a, b, c, d):
+            yield _item
+    @qgm2_group.command('申诉', desc='提交申诉或由管理员查看/通过/驳回申诉')
+    @_traced_command('申诉')
+    async def cmd_appeal(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_appeal(event, a, b, c, d):
+            yield _item
+    @qgm2_group.command('申诉列表', desc='查看当前群待处理申诉列表')
+    @_traced_command('申诉列表')
+    async def cmd_appeals_list(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_appeals_list(event):
+            yield _item
+    @qgm2_group.command('管理登记', desc='登记或取消本群审核提醒管理员名单')
+    @_traced_command('管理登记')
+    async def cmd_admin_register(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+        async for _item in self._impl_cmd_admin_register(event, a, b, c, d):
+            yield _item
+    @_button_action(desc='入群审批按钮回调：处理通过/拒绝按钮点击')
+    async def on_qgm2_button(self, event: AstrMessageEvent):
+        """QQ 内联按钮回调入口：保留装饰器注册，具体交互处理移交 runtime。"""
+        async for _item in self._impl_on_qgm2_button(event):
+            yield _item
+
+

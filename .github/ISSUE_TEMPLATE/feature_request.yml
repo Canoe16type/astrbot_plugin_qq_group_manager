@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        当前版本 **1.20.2**。提建议前请先搜索是否已有同类 issue。
-        1.20.0 已加入文件/语音审核、图片证据、独立兜底模型、迁移检查与一键修复、文档中心搜索；新建议请说明具体场景和受影响模块。
+        当前正式版本 **2.0.325**。提建议前请先搜索是否已有同类 Issue。
+        2.0 已包含：SQLite 底座、17 页控制台、99 个通知模板、多来源审核、智能分级处罚、待办人工复核、1.x 自动迁移与上传映射、存储/内存上限、文档中心全量文档。请说明具体场景与受影响模块。
 
   - type: textarea
     id: problem
@@ -21,7 +21,7 @@ body:
     id: solution
     attributes:
       label: 期望的方案
-      description: 如果有具体指令 / 面板交互 / 配置项，写清楚更好
+      description: 如果有具体指令 / 控制台页面 / 配置项 / 模板键，写清楚更好
     validations:
       required: true
 
@@ -29,5 +29,20 @@ body:
     id: alternatives
     attributes:
       label: 考虑过的替代方案（可选）
+    validations:
+      required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 相关模块（可选）
+      options:
+        - 内容审核 / 举报 / 申诉
+        - 入群审批 / 自动审批
+        - 通知模板
+        - 成员 / 群规 / 词库
+        - 控制台页面 / 设置
+        - 日志 / 备份 / 数据迁移
+        - 其他
     validations:
       required: false

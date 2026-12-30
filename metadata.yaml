@@ -1,53 +1,69 @@
 name: astrbot_plugin_qq_group_manager
 display_name: QQ官机群管理
-short_desc: QQ 官方机器人专用群管：举报审核、禁言/撤回/踢人、入群审批、处罚申诉、群规模板、成员档案（多次文案可按群关闭）、统一记录与 Web 面板；仅支持 qq_official，零额外依赖
+short_desc: QQ 官方机器人群管理插件：审核举报、入群审批、成员档案、群规词库、消息模板、记录申诉与群管控制台
 desc: >
-  QQ 官方机器人专用群管插件：举报审核（关键词/群规/语义/图片/文件文本/语音转写）、禁言/撤回/踢人、入群审批、
-  成员档案、图片证据、统一记录与 Web 面板。仅支持 qq_official / qq_official_webhook，零额外依赖，
-  不改 AstrBot 本体；默认建议试运行，操作全程留痕、可撤销。
-
+  QQ 官方机器人群管理插件，基于 AstrBot 与 SQLite：提供审核与举报、入群审批与自动审批、成员档案、
+  群规与词库、消息模板、记录与申诉、待办队列、备份迁移、实时日志与审计，以及完整的 Web 群管控制台。
 help: |
-  【群管指令】统一写 /群管 <子指令>；完整说明见 docs/GUIDE.md「指令手册」
-  /群管 禁言 @用户 10分钟 [理由]｜禁言 解除｜禁言 名单｜记录 禁言
-  /群管 撤回            引用消息后发送，官方限 2 分钟内
-  /群管 审批 [页码|全部]｜通过 序号｜拒绝 序号 [理由]
-  /群管 状态            群管日报（待处理申请 + 禁言人数）
-  /群管 成员 [改名 序号 昵称]     群成员档案（openid ↔ 昵称）
-  /群管 群规 [列表|添加|设置|模板|删除]  群规与开关按群独立配置
-  /群管 申诉列表        管理员查看当前群最近申诉
-  /群管 审核 [状态|试跑|巡检|测试]  群规审核诊断入口
-  /群管 状态 群 [清理]   确认机器人还在不在已记录的群里（默认只报告）
-  /群管 举报            引用消息后发送，全体成员可用，默认只判定不执行
-  【WebUI】插件详情页可打开管理面板，跨机器人按「机器人 → 群名」分组
-  【免责】内置词库仅本机过滤，面板不展示词条，详见 lexicons/DISCLAIMER.md
+  【QQ官机群管理指令】
+  统一前缀：/群管 <子命令>；完整参数以 /群管 帮助 为准。
+
+  /群管 帮助                         查看指令帮助
+  /群管 状态 [群|群名|修复|日报|自检]  查看状态与维护
+  /群管 自检                         运行健康自检
+  /群管 审核                         审核管理/试跑/测试
+  /群管 举报                         引用消息后发送（支持文字/图片/语音/文件）
+  /群管 审批                         查看待审批入群申请
+  /群管 通过 <openid>                通过入群申请
+  /群管 拒绝 <openid> [理由]         拒绝入群申请
+  /群管 禁言 <openid> <分钟>         禁言成员
+  /群管 解除 <openid>                解除禁言
+  /群管 撤回 <消息ID>                撤回消息
+  /群管 踢人 <openid...>             移出成员
+  /群管 撤销 <处罚ID> [理由]         撤销处罚
+  /群管 记录                         查询判定/处罚记录
+  /群管 申诉 / 申诉列表              提交或查看申诉
+  /群管 成员                         成员档案管理
+  /群管 群规                         本群群规管理
+  /群管 词库                         全局词库管理
+  /群管 自动审批                     自动审批策略管理
+  /群管 模板 / 模板设置 / 模板发送   通知模板管理
+  /群管 设置 [键 值]                 查看/修改全局设置
+  /群管 备份                         备份创建/列表/恢复/删除
+  /群管 群信息 / 审计 / 管理登记     群信息、审计与管理员名单
+
 support_platforms:
   - qq_official
   - qq_official_webhook
-version: 1.20.2
-astrbot_version: ">=4.24.1,<5"
+version: "2.0.325"
+astrbot_version: ">=4.26.0,<5"
 author: Canoe16type
 repo: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
-views:
-  - name: qq_group_manager
-    target: plugin_page
-    title: QQ 官机群管
-    description: 群管、审核、成员、记录与备份面板
+entry: main.py
+
+category: utility
+
 links:
   homepage: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
+  repository: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager
   issues: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues
   documentation: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/docs/GUIDE.md
+  changelog: https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/blob/main/CHANGELOG.md
+
 contributors:
   - name: Canoe16type
     contact:
       email: oc16games@outlook.com
       homepage: https://github.com/Canoe16type
-entry: main.py
+
+
+views:
+  - name: qgm2
+    target: plugin_page
+    title: 群管控制台
+    description: 群管控制台：审核、审批、成员、模板、记录、备份迁移与全局设置
+
 tags:
   - QQ
   - 群管理
-  - 禁言
-  - 入群审批
-  - 管理
-  - WebUI
-  - 内容审核
-  - 词库
+  - 群管控制台

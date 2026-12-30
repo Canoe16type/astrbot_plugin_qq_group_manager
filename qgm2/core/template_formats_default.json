@@ -1,0 +1,62 @@
+{
+  "msg_help": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_not_admin": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_welcome_after_approve": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_member_remove_notify": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_group_intro": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_welcome_new_group": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_join_request_notify": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "msg_requests_list": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "mod_quote_lost": {
+    "type": "markdown",
+    "url": "",
+    "width": 0,
+    "height": 0
+  },
+  "mod_hit": {
+    "type": "image",
+    "url": "",
+    "width": 0,
+    "height": 0
+  }
+}

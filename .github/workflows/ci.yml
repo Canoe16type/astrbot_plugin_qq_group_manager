@@ -13,32 +13,25 @@ jobs:
   check:
     name: 自检（Python 3.12）
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.12"]
     steps:
       - uses: actions/checkout@v4
 
-      - name: 检查 views/pages 同源
-        run: python tools/sync_views.py --check
-
-      - name: 前端纯函数测试
-        run: node --test tests/js/*.test.mjs
-
       - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: "3.12"
 
-      - name: 安装校验依赖
-        run: python -m pip install --upgrade pip pyyaml pyflakes
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyyaml pyflakes
+          python -m pip install --quiet "astrbot @ git+https://github.com/AstrBotDevs/AstrBot.git@v4.30.5"
 
       - name: 语法编译
-        run: python -m compileall -q *.py tools tests
+        run: python -m compileall -q main.py qgm2 tests
 
       - name: 静态检查（未定义名 / 重复定义）
         run: |
-          out=$(python -m pyflakes main.py qgm || true)
+          out=$(python -m pyflakes main.py qgm2 || true)
           echo "$out"
           if echo "$out" | grep -E "undefined name|redefinition"; then
             echo "::error::存在未定义名或重复定义"
@@ -46,7 +39,21 @@ jobs:
           fi
 
       - name: 元数据与配置校验
-        run: python tools/check_metadata.py
+        run: |
+          python - <<'PY'
+          import json, pathlib, yaml
+          root = pathlib.Path('.')
+          meta = yaml.safe_load((root / 'metadata.yaml').read_text(encoding='utf-8'))
+          assert meta.get('name') == 'astrbot_plugin_qq_group_manager', meta.get('name')
+          assert meta.get('version'), 'metadata.version missing'
+          assert isinstance(meta.get('authors', meta.get('author')), (list, str))
+          conf = json.loads((root / '_conf_schema.json').read_text(encoding='utf-8'))
+          assert isinstance(conf, dict) and conf, '_conf_schema.json must be a non-empty object'
+          for rel in ['views/qgm2/index.html', 'views/qgm2/app.js', 'views/qgm2/logo.png',
+                      'qgm2/core/template_defaults.json', 'lexicons/abuse.json']:
+              assert (root / rel).is_file(), f'missing {rel}'
+          print('metadata/config check ok')
+          PY
 
       - name: 仓库卫生检查
         run: |
@@ -55,22 +62,15 @@ jobs:
             echo "::error::提交内容里出现本机绝对路径"
             exit 1
           fi
-          if git ls-files | grep -qE '__pycache__|\.pyc$|lexicon_state\.json|plugin_data/'; then
+          if git ls-files | grep -qE '__pycache__|\.pyc$|plugin_data/'; then
             echo "::error::误提交了编译产物 / 运行时状态"
             exit 1
           fi
           echo "卫生检查通过"
 
-      - name: 安装开发依赖与 lint
-        run: |
-          python -m pip install --quiet -r requirements-dev.txt
-          ruff check .
-
-      - name: 安装运行测试依赖
-        run: python -m pip install --quiet astrbot
-
-      - name: 运行完整测试（加载器 / 资源路径）
+      - name: 运行完整测试
         run: |
           mkdir -p /tmp/qgm/plugins
           cp -r "$GITHUB_WORKSPACE" /tmp/qgm/plugins/astrbot_plugin_qq_group_manager
-          PYTHONPATH=/tmp/qgm python -m unittest discover -s tests -v
+          cd /tmp/qgm/plugins/astrbot_plugin_qq_group_manager
+          PYTHONPATH=/tmp/qgm python -m unittest discover -s tests -t tests -v

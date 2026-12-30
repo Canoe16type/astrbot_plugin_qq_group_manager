@@ -1,41 +1,24 @@
-import logging
 import unittest
-
-from qgm.kernel import observability as obs
-
-
-class _Log(logging.Logger):
-    def __init__(self):
-        super().__init__("test")
-        self.lines = []
-
-    def log(self, level, msg, *args, **kwargs):
-        self.lines.append((level, msg % args if args else msg))
-    def debug(self, msg, *a, **k): self.lines.append((logging.DEBUG, msg))
-    def info(self, msg, *a, **k): self.lines.append((logging.INFO, msg))
-    def warning(self, msg, *a, **k): self.lines.append((logging.WARNING, msg))
-    def error(self, msg, *a, **k): self.lines.append((logging.ERROR, msg))
+from _util import QGM2
+from core.observability import LogBuffer, sanitize_log_message
 
 
-class _PluginLog:
-    def __init__(self): self.lines = []
-    def info(self, msg): self.lines.append(msg)
+class ObservabilityTests(unittest.TestCase):
+    def test_sanitize(self):
+        s = sanitize_log_message("GET https://a.com/x?token=secret openid " + "A" * 32)
+        self.assertIn("?[redacted]", s)
+        self.assertNotIn("secret", s)
+        self.assertNotIn("A" * 32, s)
 
-
-class ObservabilityTest(unittest.TestCase):
-    def test_mask_and_event(self):
-        self.assertEqual(obs.mask_id("1234567890abcdef"), "123456…cdef")
-        log = _Log()
-        obs.info(log, "测试", "动作", group="g1", openid="1234567890abcdef")
-        self.assertEqual(log.lines[0][0], logging.INFO)
-        self.assertIn("[测试][动作]", log.lines[0][1])
-        self.assertIn("group=g1", log.lines[0][1])
-        self.assertNotIn("1234567890abcdef", log.lines[0][1])
-
-    def test_plugin_logger_without_log(self):
-        log = _PluginLog()
-        obs.info(log, "兼容", "探针", ok=True)
-        self.assertIn("[兼容][探针]", log.lines[0])
+    def test_buffer_filter_and_limit(self):
+        b = LogBuffer(maxlen=10)
+        b.add("INFO", "audit", "ok")
+        b.add("WARN", "model", "fallback")
+        self.assertEqual(b.query("ALL")[-1]["module"], "model")
+        self.assertEqual(len(b.query("WARN")), 1)
+        self.assertEqual(len(b.query("ALL", "audit")), 1)
+        self.assertEqual(b.stats()["size"], 2)
+        self.assertEqual(b.clear(), 2)
 
 
 if __name__ == "__main__":
