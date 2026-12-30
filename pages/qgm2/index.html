@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>群管控制台</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <div id="boot" class="boot">
+    <div class="boot-orbit" aria-hidden="true"></div>
+    <div class="boot-card">
+      <div class="boot-logo"><img src="./logo.png" alt="QGM²"></div>
+      <div class="boot-kicker">QGM² · OFFICIAL BOT CONSOLE</div>
+      <h1>群管控制台</h1>
+      <p id="boot-text">正在连接 AstrBot Page Bridge…</p>
+      <div class="boot-bar"><span></span></div>
+    </div>
+  </div>
+  <div id="app" class="app hidden">
+    <aside class="sidebar">
+      <div class="brand">
+        <img class="brand-logo" src="./logo.png" alt="">
+        <div><b>群管控制台</b><small id="ver">QGM²</small></div>
+      </div>
+      <nav id="nav" class="nav" aria-label="页面导航"></nav>
+      <div class="side-foot"><span class="pulse-dot"></span> QQ 官方机器人专用<br><span>仅展示真实事件与本地档案</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <!-- 顶部作用域区：scopeBar 始终显示当前页作用域；botBox / groupBox 只在“对本页数据生效”的页显示（见 app.js SCOPE_CFG） -->
+        <div class="scope" id="scopeArea">
+          <span id="scopeBar" class="scope-chip" data-tone="global" title="当前页作用域"></span>
+          <label class="scope-box" id="botBox" title="切换当前机器人（platform_id 维度）"><span id="botLabel">机器人</span><select id="botSel"></select></label>
+          <label class="scope-box" id="groupBox" title="切换当前群"><span id="groupLabel">当前群</span><select id="groupSel"></select></label>
+        </div>
+        <div class="top-actions">
+          <span id="modeBadge" class="badge">AstrBot Page</span>
+          <button id="themeBtn" class="btn ghost icon-btn" type="button" title="切换到浅色" aria-label="切换页面外观" aria-pressed="false">☀</button>
+          <button id="refreshBtn" class="btn ghost" type="button">刷新数据</button>
+        </div>
+      </header>
+      <section id="view" class="view"></section>
+    </main>
+    <div id="uiModal" class="ui-modal hidden" role="dialog" aria-modal="true" aria-labelledby="uiModalTitle" tabindex="-1">
+      <div class="ui-modal-card">
+        <h3 id="uiModalTitle">请确认</h3>
+        <p id="uiModalMsg"></p>
+        <input id="uiModalInput" class="hidden" type="text">
+        <div class="ui-modal-actions">
+          <button id="uiModalCancel" class="btn ghost" type="button">取消</button>
+          <button id="uiModalOk" class="btn ghost" type="button">确定</button>
+          <button id="uiModalExtra" class="btn hidden" type="button">保存并切换</button>
+        </div>
+      </div>
+    </div>
+    <div id="toast" class="toast hidden"></div>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

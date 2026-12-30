@@ -1,6 +1,6 @@
 /* AstrBot Plugin Page Bridge 封装：iframe 沙箱内禁止直接 fetch / localStorage / 读父页面。 */
-const bridge = window.AstrBotPluginView;
-if (!bridge) throw new Error('AstrBotPluginView bridge 未注入（请从 AstrBot WebUI 插件页打开）');
+const bridge = window.AstrBotPluginView || window.AstrBotPluginPage;
+if (!bridge) throw new Error('AstrBot Plugin Page bridge 未注入（请从 AstrBot WebUI 插件页打开）');
 
 export async function initBridge() {
   // ready() 等待宿主注入上下文、主题 tokens 和 i18n

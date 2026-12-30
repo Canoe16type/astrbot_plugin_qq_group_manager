@@ -2,10 +2,22 @@
 
 > ## ⚠️ 升级提醒
 >
-> 当前版本 **2.0.325.2** 是 2.0 系列比较稳定的版本，但**并非绝对稳定，仍可能存在问题**。  
+> 当前版本 **2.0.325.3** 是 2.0 系列比较稳定的版本，但**并非绝对稳定，仍可能存在问题**。  
 > 升级前请先备份 `data/plugin_data/astrbot_plugin_qq_group_manager/`（以及旧版数据目录与 AstrBot 配置）。  
 > 2.0 使用 SQLite `qgm2.sqlite3` 存储，首次启动会自动适配迁移旧版 1.x 数据（只补缺失，不覆盖已有 2.0 数据），旧 JSON 文件建议保留作备份。  
 > **如若在使用中发现问题，请及时反馈**（GitHub Issue 或 README 中的反馈渠道），并附上：插件版本、AstrBot 版本、平台类型、复现步骤与脱敏日志。
+
+## 2.0.325.3
+
+- **AstrBot 4.26.0 插件 Page 兼容**：
+  - 增加 `pages/qgm2` 兼容目录（4.26 仅扫描 `pages/<name>/index.html`；4.30 优先 `views/`、`pages/` 作为别名）
+  - 前端 Bridge 兼容 `window.AstrBotPluginView || window.AstrBotPluginPage`（4.26 bridge 暴露 `AstrBotPluginPage`）
+  - 修复 `index.html` 引用 `logo.jpg` 但实际文件为 `logo.png` 导致的 404
+- 已在 AstrBot 4.26.0 独立实例实测：
+  - 插件加载 `version=2.0.325.3 checks=25 bad=1（仅首次备份警告）`
+  - 插件 Page 可打开，渲染 17 页导航与总览
+  - status / settings / templates / data_files / docs/list API 全部 200
+- 功能逻辑与 2.0.325.2 一致
 
 ## 2.0.325.2
 
