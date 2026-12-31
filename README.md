@@ -172,4 +172,4 @@
 代码 MIT，见 [LICENSE](LICENSE)。  
 内置词库按上游许可证分发，完整声明见 [lexicons/THIRD_PARTY_NOTICES.md](lexicons/THIRD_PARTY_NOTICES.md)。
 
-Copyright (c) 2026 Canoe16type
+Copyright (c) 2026-2027 Canoe16type
