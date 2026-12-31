@@ -1,3 +1,4 @@
+"""单元测试：多机器人与作用域。"""
 import tempfile, unittest
 from pathlib import Path
 from _util import QGM2

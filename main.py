@@ -137,17 +137,20 @@ def _query_arg(name, default=''):
 
 # 插件主类：自身只保留生命周期和 AstrBot 入口；具体能力由右侧 mixin 组合提供
 class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMixin, CommandImpls, RuntimeMixin):
+    """类 QQGroupManagerPlugin：main 模块的数据/业务对象。"""
     def __init__(self, context: Context, config: AstrBotConfig | None=None):
         """初始化插件对象：准备数据目录、日志和日志缓冲，具体服务在 initialize 中延迟装配。"""
         super().__init__(context)
         self.context = context
         self.config = config or {}
         try:
+            # 按 AstrBot 官方 storage 指南：优先使用 StarTools.get_data_dir() 获取插件专属数据目录
+            self.data_dir = Path(StarTools.get_data_dir(PLUGIN_NAME))
+            self.data_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
             from astrbot.api.util import get_astrbot_data_path
             self.data_dir = Path(get_astrbot_data_path()) / "plugin_data" / PLUGIN_NAME
             self.data_dir.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            self.data_dir = Path(StarTools.get_data_dir(PLUGIN_NAME))
         self.store = None
         self.moderation = ModerationEngine()
         self.pipeline = None
@@ -343,27 +346,40 @@ class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMix
             yield _item
     @qgm2_group.command('状态', desc='查看运行状态、群信息、数据修复或今日日报（子命令：群/群名/修复/日报/自检）')
     @_traced_command('状态')
-    async def cmd_status(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_status(event, a, b, c, d):
+    async def cmd_status(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '状态')
+        async for _item in self._impl_cmd_status(event, *_args):
             yield _item
     @qgm2_group.command('自检', desc='运行插件健康自检并输出各项检查结果')
     @_traced_command('自检')
     async def cmd_selfcheck(self, event: AstrMessageEvent):
         async for _item in self._impl_cmd_selfcheck(event):
             yield _item
+    @staticmethod
+    def _event_subcmd_args(event, subcmd: str) -> list[str]:
+        """从消息文本解析子命令后的参数列表（避免把可变参数写进签名被 AstrBot 当作必填项）。"""
+        raw = str(getattr(event, "message_str", "") or "").replace("\u3000", " ").strip()
+        parts = raw.split()
+        for i, tok in enumerate(parts):
+            if tok == subcmd or tok.lstrip("/") == subcmd:
+                return parts[i + 1:]
+        return parts[2:] if len(parts) > 2 else []
+
     @qgm2_group.command('设置', desc='查看或修改全局设置（/群管 设置 [键 值]）')
     @_traced_command('设置')
-    async def cmd_settings(self, event: AstrMessageEvent, *args: str):
+    async def cmd_settings(self, event: AstrMessageEvent):
+        args = self._event_subcmd_args(event, '设置')
         async for _item in self._impl_cmd_settings(event, *args):
             yield _item
     @qgm2_group.command('模板', desc='查看消息模板列表或指定模板内容')
     @_traced_command('模板')
-    async def cmd_templates(self, event: AstrMessageEvent, a: str='', b: str='', c: str='', d: str=''):
-        async for _item in self._impl_cmd_templates(event, a, b, c, d):
+    async def cmd_templates(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_templates(event, *self._event_subcmd_args(event, '模板')):
             yield _item
     @qgm2_group.command('模板设置', desc='修改全局/本群消息模板内容与作用域')
     @_traced_command('模板设置')
-    async def cmd_template_set(self, event: AstrMessageEvent, *args: str):
+    async def cmd_template_set(self, event: AstrMessageEvent):
+        args = self._event_subcmd_args(event, '模板设置')
         async for _item in self._impl_cmd_template_set(event, *args):
             yield _item
 
@@ -375,6 +391,18 @@ class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMix
 
 
 
+    @qgm2_group.command('审批', desc='查看/处理入群申请（列表|全部|通过|拒绝）')
+    @_traced_command('审批')
+    async def cmd_approval(self, event: AstrMessageEvent):
+        args = self._event_subcmd_args(event, '审批')
+        async for _item in self._impl_cmd_approval(event, *args):
+            yield _item
+    @qgm2_group.command('入群申请', desc='查看待处理入群申请（/群管 审批 别名）')
+    @_traced_command('入群申请')
+    async def cmd_join_requests(self, event: AstrMessageEvent):
+        args = self._event_subcmd_args(event, '入群申请')
+        async for _item in self._impl_cmd_approval(event, *args):
+            yield _item
     @qgm2_group.command('通过', desc='通过指定成员的入群申请')
     @_traced_command('通过')
     async def cmd_approve(self, event: AstrMessageEvent, member_openid: str = ""):
@@ -382,19 +410,72 @@ class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMix
             yield _item
     @qgm2_group.command('拒绝', desc='拒绝指定成员的入群申请')
     @_traced_command('拒绝')
-    async def cmd_reject(self, event: AstrMessageEvent, member_openid: str = "", *reason: str):
+    async def cmd_reject(self, event: AstrMessageEvent):
+        args = self._event_subcmd_args(event, '拒绝')
+        member_openid = args[0] if args else ""
+        if member_openid.startswith('@'):
+            _ms = self._extract_mentions(event)
+            if _ms: member_openid = _ms[0]["id"]
+        reason = args[1:]
         async for _item in self._impl_cmd_reject(event, member_openid, *reason):
             yield _item
     @qgm2_group.command('禁言', desc='禁言指定成员或查看本群禁言名单')
     @_traced_command('禁言')
-    async def cmd_mute(self, event: AstrMessageEvent, member_openid: str = "", minutes: int = 10):
-        async for _item in self._impl_cmd_mute(event, member_openid, minutes):
+    async def cmd_mute(self, event: AstrMessageEvent):
+        """禁言命令：/群管 禁言 @成员 <时长> [理由]｜禁言 解除 ...｜禁言 名单。"""
+        from .qgm2.core.common import parse_minutes as _pm
+        args = self._event_subcmd_args(event, '禁言')
+        if args and args[0] in {'解除', '解禁', 'unmute'}:
+            _targets = [m['id'] for m in self._extract_mentions(event)]
+            if not _targets: _targets = [x for x in args[1:] if x]
+            if not _targets:
+                async for _item in self._impl_cmd_unmute(event, ''):
+                    yield _item
+            for _t in _targets:
+                async for _item in self._impl_cmd_unmute(event, _t):
+                    yield _item
+            return
+        if args and args[0] in {'名单', '列表', 'list', '查'}:
+            async for _item in self._impl_cmd_mute(event, '名单', 10, ''):
+                yield _item
+            return
+        if not args:
+            async for _item in self._impl_cmd_mute(event, '', 10, ''):
+                yield _item
+            return
+        _target = args[0]; _rest = args[1:]
+        _ms = self._extract_mentions(event)
+        if str(_target).startswith('@') and _ms:
+            _target = _ms[0]['id']  # 同时 @ 多人只处理第一个
+        _mins = None; _reason_parts = []
+        for tok in _rest:
+            if _mins is None:
+                _d = _pm(tok, -1)
+                if _d is not None and _d > 0:
+                    _mins = _d; continue
+            _reason_parts.append(tok)
+        _mins = 10 if _mins is None else _mins
+        _reason = ' '.join(_reason_parts).strip()
+        async for _item in self._impl_cmd_mute(event, _target, _mins, _reason):
             yield _item
+
+    @staticmethod
+    def _parse_mute_minutes(raw):
+        from .qgm2.core.common import parse_minutes as _pm
+        return _pm(raw, 10)
     @qgm2_group.command('解除', desc='解除指定成员的禁言')
     @_traced_command('解除')
-    async def cmd_unmute(self, event: AstrMessageEvent, member_openid: str = ""):
-        async for _item in self._impl_cmd_unmute(event, member_openid):
-            yield _item
+    async def cmd_unmute(self, event: AstrMessageEvent):
+        args = self._event_subcmd_args(event, '解除')
+        targets = [m['id'] for m in self._extract_mentions(event)]
+        if not targets: targets = [x for x in args if x]
+        if not targets:
+            async for _item in self._impl_cmd_unmute(event, ''):
+                yield _item
+            return
+        for _t in targets:
+            async for _item in self._impl_cmd_unmute(event, _t):
+                yield _item
     @qgm2_group.command('撤回', desc='撤回当前群指定消息')
     @_traced_command('撤回')
     async def cmd_recall(self, event: AstrMessageEvent, message_id: str = ""):
@@ -402,43 +483,57 @@ class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMix
             yield _item
     @qgm2_group.command('踢人', desc='将指定成员移出本群')
     @_traced_command('踢人')
-    async def cmd_kick(self, event: AstrMessageEvent, *openids: str):
+    async def cmd_kick(self, event: AstrMessageEvent):
+        openids = self._event_subcmd_args(event, '踢人')
         async for _item in self._impl_cmd_kick(event, *openids):
             yield _item
     @qgm2_group.command('自动审批', desc='管理机器人级自动审批策略（列表/启用/停用/执行）')
     @_traced_command('自动审批')
-    async def cmd_auto_approval(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_auto_approval(event, action, a, b, c, d):
+    async def cmd_auto_approval(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '自动审批')
+        _action = _args[0] if _args else '列表'
+        async for _item in self._impl_cmd_auto_approval(event, _action, *_args[1:]):
             yield _item
     @qgm2_group.command('成员', desc='管理本群成员档案（列表/查/改名/备注/删除/退群/清理/拉取）')
     @_traced_command('成员')
-    async def cmd_members(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_members(event, action, a, b, c, d):
+    async def cmd_members(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '成员')
+        _action = _args[0] if _args else '列表'
+        async for _item in self._impl_cmd_members(event, _action, *_args[1:]):
             yield _item
     @qgm2_group.command('词库', desc='管理全局词库（列表/添加/详情/导出/启用/停用/重命名/应用/测试/删除）')
     @_traced_command('词库')
-    async def cmd_lexicon(self, event: AstrMessageEvent, action: str='列表', a: str='', b: str='', c: str='', d: str=''):
-        async for _item in self._impl_cmd_lexicon(event, action, a, b, c, d):
+    async def cmd_lexicon(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '词库')
+        _action = _args[0] if _args else '列表'
+        async for _item in self._impl_cmd_lexicon(event, _action, *_args[1:]):
             yield _item
     @qgm2_group.command('群规', desc='管理本群群规与套用群规模板')
     @_traced_command('群规')
-    async def cmd_rules(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_rules(event, action, a, b, c, d):
+    async def cmd_rules(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '群规')
+        _action = _args[0] if _args else "列表"
+        _rest = _args[1:]
+        async for _item in self._impl_cmd_rules(event, _action, *_rest):
             yield _item
     @qgm2_group.command('撤销', desc='撤销指定处罚记录并解除对应限制')
     @_traced_command('撤销')
-    async def cmd_revoke_penalty(self, event: AstrMessageEvent, penalty_id: str = "", a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_revoke_penalty(event, penalty_id, a, b, c, d):
+    async def cmd_revoke_penalty(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '撤销')
+        async for _item in self._impl_cmd_revoke_penalty(event, *_args):
             yield _item
     @qgm2_group.command('备份', desc='创建、列出或恢复数据备份')
     @_traced_command('备份')
-    async def cmd_backup(self, event: AstrMessageEvent, action: str='创建', name: str=''):
-        async for _item in self._impl_cmd_backup(event, action, name):
+    async def cmd_backup(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '备份')
+        _action = _args[0] if _args else '创建'
+        async for _item in self._impl_cmd_backup(event, _action, *(_args[1:])):
             yield _item
     @qgm2_group.command('模板发送', desc='向当前群发送指定消息模板进行测试')
     @_traced_command('模板发送')
-    async def cmd_template_send(self, event: AstrMessageEvent, key: str = ""):
-        async for _item in self._impl_cmd_template_send(event, key):
+    async def cmd_template_send(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '模板发送')
+        async for _item in self._impl_cmd_template_send(event, _args[0] if _args else ''):
             yield _item
     @qgm2_group.command('群信息', desc='查看当前群信息与机器人状态')
     @_traced_command('群信息')
@@ -447,23 +542,25 @@ class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMix
             yield _item
     @qgm2_group.command('审核', desc='审核管理：状态/试跑开关/发送自我介绍/测试文本')
     @_traced_command('审核')
-    async def cmd_audit(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_audit(event, a, b, c, d):
+    async def cmd_audit(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_audit(event, *self._event_subcmd_args(event, '审核')):
             yield _item
     @qgm2_group.command('举报', desc='引用消息举报违规内容（支持文字、图片、语音、文件）')
     @_traced_command('举报')
-    async def cmd_report(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_report(event, a, b, c, d):
+    async def cmd_report(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_report(event, *self._event_subcmd_args(event, '举报')):
             yield _item
     @qgm2_group.command('记录', desc='查询判定/禁言/撤回/踢人记录、我的记录、详情与汇总')
     @_traced_command('记录')
-    async def cmd_records(self, event: AstrMessageEvent, action: str = "判定", a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_records(event, action, a, b, c, d):
+    async def cmd_records(self, event: AstrMessageEvent):
+        _args = self._event_subcmd_args(event, '记录')
+        _action = _args[0] if _args else '判定'
+        async for _item in self._impl_cmd_records(event, _action, *_args[1:]):
             yield _item
     @qgm2_group.command('申诉', desc='提交申诉或由管理员查看/通过/驳回申诉')
     @_traced_command('申诉')
-    async def cmd_appeal(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_appeal(event, a, b, c, d):
+    async def cmd_appeal(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_appeal(event, *self._event_subcmd_args(event, '申诉')):
             yield _item
     @qgm2_group.command('申诉列表', desc='查看当前群待处理申诉列表')
     @_traced_command('申诉列表')
@@ -472,8 +569,8 @@ class QQGroupManagerPlugin(Star, WebAPIHandlers, BackgroundTasks, ProfileHookMix
             yield _item
     @qgm2_group.command('管理登记', desc='登记或取消本群审核提醒管理员名单')
     @_traced_command('管理登记')
-    async def cmd_admin_register(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
-        async for _item in self._impl_cmd_admin_register(event, a, b, c, d):
+    async def cmd_admin_register(self, event: AstrMessageEvent):
+        async for _item in self._impl_cmd_admin_register(event, *self._event_subcmd_args(event, '管理登记')):
             yield _item
     @_button_action(desc='入群审批按钮回调：处理通过/拒绝按钮点击')
     async def on_qgm2_button(self, event: AstrMessageEvent):

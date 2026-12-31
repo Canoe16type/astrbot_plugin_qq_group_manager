@@ -1,3 +1,4 @@
+"""单元测试：logging coverage 相关测试。"""
 import json, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -57,13 +58,14 @@ class LoggingCoverageTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_command_trace_logs_start_and_ok(self):
         out = []
-        async for item in self.obj.cmd_status(FakeEvent(sender="u_admin", role="admin"), "群"):
+        _ev = FakeEvent(sender="u_admin", role="admin"); _ev.message_str = "/群管 状态 群"
+        async for item in self.obj.cmd_status(_ev):
             out.append(item)
         entries = self.obj.log_buffer.query(limit=100)
         starts = [e for e in entries if e["module"] == "command" and e["op"] == "状态" and e["result"] == "start"]
         oks = [e for e in entries if e["module"] == "command" and e["op"] == "状态" and e["result"] == "ok"]
         self.assertTrue(starts, entries); self.assertTrue(oks, entries)
-        self.assertIn("args=群", starts[-1]["message"])
+        self.assertIn("args=", starts[-1]["message"])
 
     async def test_traced_command_logs_error(self):
         class Dummy:

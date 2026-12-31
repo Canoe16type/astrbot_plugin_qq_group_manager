@@ -1,3 +1,4 @@
+"""单元测试：模板图片/媒体发送。"""
 import json, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace

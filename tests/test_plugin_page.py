@@ -1,3 +1,4 @@
+"""单元测试：Plugin Page 元数据/前端资源。"""
 import unittest
 from _util import QGM2, ROOT
 

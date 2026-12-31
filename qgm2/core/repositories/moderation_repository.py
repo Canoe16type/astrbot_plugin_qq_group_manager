@@ -17,13 +17,14 @@ SCHEMA_VERSION = 2
 
 
 class ModerationRepository:
+    """类 ModerationRepository：moderation_repository 模块的数据/业务对象。"""
     def set_verdict_media(self, verdict_id: int, summary: dict) -> bool:
         with self._connect() as conn:
             cur = conn.execute("UPDATE verdicts SET media_json=? WHERE id=?", (json.dumps(summary or {}, ensure_ascii=False)[:2000], int(verdict_id)))
             conn.commit(); return cur.rowcount > 0
     def get_verdict(self, verdict_id: int) -> dict | None:
         with self._connect() as conn:
-            row = conn.execute("SELECT id, ts, group_id, user_id, result, source, matched_json, text_hash, reason, action, admin_note, media_json, content_text, prompt_tokens, completion_tokens, total_tokens, msg_id, reporter, target_name, executed, dry_run, severity, prior_offenses, ban_seconds, skipped_reason, category_code, category_public, confidence, cached_tokens FROM verdicts WHERE id=?", (int(verdict_id),)).fetchone()
+            row = conn.execute("SELECT id, ts, group_id, user_id, result, source, matched_json, text_hash, reason, action, admin_note, media_json, content_text, prompt_tokens, completion_tokens, total_tokens, msg_id, reporter, target_name, executed, dry_run, severity, prior_offenses, ban_seconds, skipped_reason, category_code, category_public, confidence, cached_tokens, cache_hit FROM verdicts WHERE id=?", (int(verdict_id),)).fetchone()
         if not row: return None
         d = dict(row)
         try: d["matched"] = json.loads(d.pop("matched_json") or "[]")
@@ -165,16 +166,17 @@ class ModerationRepository:
                        executed: int = 0, dry_run: int = 0, severity: str = "",
                        prior_offenses: int = 0, ban_seconds: int = 0, skipped_reason: str = "",
                        category_code: str = "", category_public: str = "", confidence: float = 0.0,
-                       cached_tokens: int = 0) -> int:
+                       cached_tokens: int = 0, cache_hit: int = 0) -> int:
         with self._connect() as conn:
             cur = conn.execute(
-                "INSERT INTO verdicts(ts, group_id, user_id, result, source, matched_json, text_hash, reason, action, content_text, prompt_tokens, completion_tokens, total_tokens, msg_id, reporter, target_name, executed, dry_run, severity, prior_offenses, ban_seconds, skipped_reason, category_code, category_public, confidence, cached_tokens) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO verdicts(ts, group_id, user_id, result, source, matched_json, text_hash, reason, action, content_text, prompt_tokens, completion_tokens, total_tokens, msg_id, reporter, target_name, executed, dry_run, severity, prior_offenses, ban_seconds, skipped_reason, category_code, category_public, confidence, cached_tokens, cache_hit) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (now_iso(), str(group_id), str(user_id), str(result), str(source),
                  json.dumps(matched or [], ensure_ascii=False), str(text_hash), str(reason), str(action), str(content_text or "")[:1000],
                  int(prompt_tokens or 0), int(completion_tokens or 0), int(total_tokens or 0),
                  str(msg_id or ""), str(reporter or ""), str(target_name or ""), int(executed or 0), int(dry_run or 0),
                  str(severity or ""), int(prior_offenses or 0), int(ban_seconds or 0), str(skipped_reason or "")[:200],
-                 str(category_code or ""), str(category_public or "")[:200], float(confidence or 0), int(cached_tokens or 0)))
+                 str(category_code or ""), str(category_public or "")[:200], float(confidence or 0), int(cached_tokens or 0),
+                 int(cache_hit or 0)))
             conn.commit(); return int(cur.lastrowid)
     def model_cache_get(self, key: str) -> dict | None:
         now = int(time.time())
@@ -334,9 +336,14 @@ class ModerationRepository:
         start = _dt.datetime.now(_dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         with self._connect() as conn:
             return int(conn.execute("SELECT COUNT(*) FROM appeals WHERE group_id=? AND user_id=? AND created_at>=?", (str(group_id), str(user_id), start)).fetchone()[0])
-    def count_user_violations(self, group_id: str, user_id: str) -> int:
+    def count_user_violations(self, group_id: str, user_id: str, exclude_verdict_id: int = 0) -> int:
+        """有效违规前科次数：排除 dry_run 试跑、已撤销处罚对应的判定及当前判定自身。"""
         with self._connect() as conn:
-            return int(conn.execute("SELECT COUNT(*) FROM verdicts WHERE group_id=? AND user_id=? AND result='violation'", (str(group_id), str(user_id))).fetchone()[0])
+            return int(conn.execute(
+                "SELECT COUNT(*) FROM verdicts v WHERE v.group_id=? AND v.user_id=? AND v.result='violation' "
+                "AND COALESCE(v.dry_run,0)=0 AND v.id!=? "
+                "AND NOT EXISTS (SELECT 1 FROM penalties p WHERE p.verdict_id=v.id AND p.status='revoked')",
+                (str(group_id), str(user_id), int(exclude_verdict_id or 0))).fetchone()[0])
     def add_evidence(self, group_id: str, rel_path: str, mime: str, size: int, verdict_id: int = 0) -> int:
         """登记举报证据图片，并与判定记录关联。"""
         with self._connect() as conn:

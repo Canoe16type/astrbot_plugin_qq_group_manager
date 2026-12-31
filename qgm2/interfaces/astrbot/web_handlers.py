@@ -48,6 +48,7 @@ from ...core.templates import DEFAULT_TEMPLATES, render_variables, validate_temp
 from ...core import rule_templates
 from ...core import categories
 from ...core.common import (
+    extract_group_owner,
     PLUGIN_ROOT, PLUGIN_NAME, PLUGIN_VERSION, L_ACTION_CN, _split_id_tokens, _to_rfc3339,
     _parse_json_loose, _format_at, _format_verify_info, _format_selfcheck,
     short_openid,
@@ -73,6 +74,7 @@ def _query_arg(name, default=''):
 
 
 class WebAPIHandlers:
+    """类 WebAPIHandlers：web_handlers 模块的数据/业务对象。"""
     async def web_stats_model(self):
         """中文说明：QGM2-模型与缓存统计"""
         if self.store is None:
@@ -391,10 +393,12 @@ class WebAPIHandlers:
             )
             if result.get("result") == "needs_model" and bool(cfg.get("enable_model", False)):
                 try:
-                    out = await self._call_moderation_model(group_id, combined_text, cfg, result)
+                    # 审核测试属于人工复核：必须绕过模型缓存，真实调用模型并记录 token
+                    out = await self._call_moderation_model(group_id, combined_text, cfg, result, use_cache=False)
                     model_called = True
                     result = {**result, "result": out.get("result"), "source": "model",
-                              "reason": str(out.get("reason") or ""), "matched": [], "cache_hit": False,
+                              "reason": str(out.get("reason") or ""), "matched": [],
+                              "cache_hit": bool(out.get("cache_hit") or out.get("model_cache_hit")),
                               "model_cache_hit": bool(out.get("model_cache_hit"))}
                     for k in ("category_code", "category_label", "category_desc", "category_public",
                               "severity", "severity_label", "confidence",
@@ -514,7 +518,20 @@ class WebAPIHandlers:
                 limit = int(_query_arg('limit') or 50)
             except Exception:
                 limit = 50
-            return json_response({'ok': True, 'verdicts': self.store.recent_verdicts(group_id, limit)})
+            _rows = self.store.recent_verdicts(group_id, limit)
+            from ...core.common import member_display_name
+            for _r in _rows:
+                _uid = str(_r.get('user_id') or '')
+                _mem = None
+                try: _mem = self.store.get_member(str(_r.get('group_id') or group_id), _uid)
+                except Exception: _mem = None
+                _r['member_name'] = str((_mem or {}).get('username') or (_mem or {}).get('group_nickname') or _r.get('target_name') or _uid or '-')
+                if _r.get('reporter'):
+                    _rp = None
+                    try: _rp = self.store.get_member(str(_r.get('group_id') or group_id), str(_r.get('reporter')))
+                    except Exception: _rp = None
+                    _r['reporter_name'] = member_display_name(_rp, str(_r.get('reporter')))
+            return json_response({'ok': True, 'verdicts': _rows})
     async def web_approval_requests(self):
         """中文说明：QGM2-入群申请"""
         if self.store is None:
@@ -744,12 +761,13 @@ class WebAPIHandlers:
                         for x in raw_admins: astrbot_admins.add(str(x))
                 except Exception:
                     astrbot_admins = set()
-                plugin_admins = set()
+                plugin_admins = {}
                 try:
-                    for a in (self.store.list_admins(group_id) or []):
-                        if isinstance(a, dict) and a.get('user_id'): plugin_admins.add(str(a['user_id']))
+                    for a in (self.store.list_reminder_admins(group_id) or []):
+                        if isinstance(a, dict) and a.get('user_id'):
+                            plugin_admins[str(a['user_id'])] = str(a.get('role') or 'admin')
                 except Exception:
-                    plugin_admins = set()
+                    plugin_admins = {}
                 role_cn = {'owner': '群主', 'admin': '群管理员', 'member': '普通成员', 'administrator': '群管理员'}
                 for row in rows:
                     raw_role = str(row.get('role') or 'member').strip().lower()
@@ -758,6 +776,7 @@ class WebAPIHandlers:
                     oid = str(row.get('openid') or '')
                     row['is_astrbot_admin'] = oid in astrbot_admins
                     row['is_plugin_admin'] = oid in plugin_admins
+                    row['plugin_admin_role'] = plugin_admins.get(oid, '')
                 return json_response({'ok': True, 'members': rows, 'stats': self.store.member_stats(group_id)})
     async def web_members_update(self):
         """中文说明：QGM2-成员更新"""
@@ -1165,6 +1184,7 @@ class WebAPIHandlers:
         """扫描文档中心收录的全部 Markdown（除 README.md / CHANGELOG.md）：docs/、根目录协作文档、lexicons/。"""
         out = []
         files = []
+        seen_hashes = set(); seen_ids = set()
         docs_dir = PLUGIN_ROOT / "docs"
         if docs_dir.is_dir(): files.extend(sorted(docs_dir.glob("*.md")))
         for name in ("CONTRIBUTING.md", "SECURITY.md", "SUPPORT.md", "CODE_OF_CONDUCT.md"):
@@ -1177,12 +1197,19 @@ class WebAPIHandlers:
             try:
                 rel = fp.relative_to(PLUGIN_ROOT).as_posix()
                 text = fp.read_text(encoding="utf-8", errors="replace")
+                _h = hashlib.sha256(re.sub(r"\s+", " ", text).strip().encode("utf-8")).hexdigest()
+                if _h in seen_hashes:
+                    continue
+                seen_hashes.add(_h)
                 title = fp.stem
                 for line in text.splitlines()[:8]:
                     if line.startswith("# "): title = line[2:].strip(); break
                 if rel == "docs/GUIDE.md": doc_id = "guide"
                 elif rel == "docs/ISSUE-4-2.0-FIX.md": doc_id = "issue4"
                 else: doc_id = rel[:-3].lower().replace("/", "-").replace("_", "-").replace(".", "-")
+                if doc_id in seen_ids:
+                    continue
+                seen_ids.add(doc_id)
                 try: updated = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(fp.stat().st_mtime))
                 except Exception: updated = ""
                 out.append({"id": doc_id, "file": rel, "title": title, "updated_at": updated})
@@ -1345,7 +1372,15 @@ class WebAPIHandlers:
         else:
             group_id = str(_query_arg('group_id') or '')
             status = str(_query_arg('status') or '')
-            return json_response({'ok': True, 'appeals': self.store.list_appeals(group_id, status)})
+            _rows = self.store.list_appeals(group_id, status)
+            from ...core.common import member_display_name
+            for _r in _rows:
+                _uid = str(_r.get('user_id') or '')
+                _mem = None
+                try: _mem = self.store.get_member(str(_r.get('group_id') or group_id), _uid)
+                except Exception: _mem = None
+                _r['member_name'] = member_display_name(_mem, _uid)
+            return json_response({'ok': True, 'appeals': _rows})
     async def web_appeals_create(self):
         """中文说明：QGM2-创建申诉"""
         if self.store is None:
@@ -1402,7 +1437,8 @@ class WebAPIHandlers:
                         if not appeal or appeal.get('status') != 'pending':
                             return json_response({'ok': False, 'error': {'code': 'NOT_FOUND', 'message': '申诉不存在或已处理'}})
                         else:
-                            client = self._qq_client_for_group(str(appeal.get('group_id') or '')) if result == 'accepted' else None
+                            _gid = str(appeal.get('group_id') or '')
+                            client = self._qq_client_for_group(_gid) if result == 'accepted' else None
                             res = await self.appeals.resolve_and_revoke(aid, result, resolved_by, client)
                 except Exception as exc:
                     return json_response({'ok': False, 'error': {'code': 'VALIDATION_FAILED', 'message': str(exc)[:120]}})
@@ -1410,7 +1446,29 @@ class WebAPIHandlers:
                     return json_response({'ok': False, 'error': {'code': 'NOT_FOUND', 'message': '申诉不存在或已处理'}})
                 else:
                     self.store.audit('INFO', 'appeals', f"resolve id={aid} result={result} revoke={res.get('revocation', {}).get('ok')}")
-                    return json_response({'ok': True, 'result': res})
+                    # 网页处理申诉后同步发送群内结果通知（与命令端一致）
+                    notified = False
+                    try:
+                        _gid = str(appeal.get('group_id') or '')
+                        _pid, _ = self._scope_parts(_gid)
+                        _key = 'msg_appeal_accepted' if result == 'accepted' else 'msg_appeal_rejected'
+                        _uid = str(appeal.get('user_id') or '')
+                        _tname = ''
+                        try:
+                            _v = self.store.get_verdict(int(appeal.get('verdict_id') or 0)) or {}
+                            _tname = str(_v.get('target_name') or '')
+                        except Exception:
+                            _tname = ''
+                        _vars = {'编号': aid, '记录编号': appeal.get('verdict_id') or aid,
+                                 '成员昵称': _tname or _uid, '成员': _tname or _uid,
+                                 '判定依据': f"申诉 #{aid} 复核驳回" if result != 'accepted' else f"申诉 #{aid} 复核通过",
+                                 '原因': '维持原处罚' if result != 'accepted' else '申诉通过，撤销原处罚',
+                                 '操作人': '网页管理员'}
+                        await self._event_send_template(_gid, _pid, _key, _vars)
+                        notified = True
+                    except Exception as _exc:
+                        self.store.audit('WARN', 'appeals', f"resolve notify failed id={aid}: {type(_exc).__name__}: {str(_exc)[:100]}")
+                    return json_response({'ok': True, 'result': res, 'notified': notified})
     async def _auto_approval_request(self, method: str):
         payload = await request.json(default={})
         if not isinstance(payload, dict):
@@ -1672,7 +1730,16 @@ class WebAPIHandlers:
         if self.store is None:
             return json_response({'ok': False, 'error': {'code': 'SQLITE_UNAVAILABLE', 'message': '当前为维护模式'}})
         else:
-            return json_response({'ok': True, 'penalties': self.store.list_penalties(str(_query_arg('group_id') or ''), str(_query_arg('status') or ''))})
+            _gid = str(_query_arg('group_id') or '')
+            _rows = self.store.list_penalties(_gid, str(_query_arg('status') or ''))
+            from ...core.common import member_display_name
+            for _r in _rows:
+                _uid = str(_r.get('user_id') or '')
+                _mem = None
+                try: _mem = self.store.get_member(str(_r.get('group_id') or _gid), _uid)
+                except Exception: _mem = None
+                _r['member_name'] = member_display_name(_mem, _uid)
+            return json_response({'ok': True, 'penalties': _rows})
     async def web_verdict_detail(self):
         """中文说明：QGM2-判定详情"""
         if self.store is None:
@@ -1922,10 +1989,17 @@ class WebAPIHandlers:
                             info = await client.get_group_info(gid)
                         except QQAPIError as exc:
                             return json_response({'ok': False, 'error': {'code': str(exc.code), 'message': exc.message}})
-                        name = str(info.get('group_name') or '')
+                        name = str(info.get('group_name') or '').strip()
+                        owner = extract_group_owner(info)
+                        if owner:
+                            self.store.set_group_owner(gid, owner)
                         if name:
+                            old_remote = str(row.get('remote_name') or '').strip(); old_alias = str(row.get('alias') or '').strip()
                             self.store.set_group_remote_name(gid, name)
-                        return json_response({'ok': True, 'group_name': name, 'info': info})
+                            # 手动刷新群名：别名空或仍是旧自动群名时同步更新；不覆盖人工自定义别名
+                            if not old_alias or old_alias == old_remote:
+                                self.store.rename_group(gid, name)
+                        return json_response({'ok': True, 'group_name': name, 'owner_openid': owner, 'info': info})
     async def web_todo_list(self):
         """中文说明：QGM2-待办队列列表"""
         if self.store is None:
@@ -1937,6 +2011,17 @@ class WebAPIHandlers:
             except Exception:
                 limit = 100
             rows = self.store.list_pending_verdicts(gid, limit)
+            from ...core.common import member_display_name
+            for _r in rows:
+                _uid = str(_r.get('user_id') or '')
+                _mem = None
+                try: _mem = self.store.get_member(gid, _uid)
+                except Exception: _mem = None
+                _r['member_name'] = member_display_name(_mem, str(_r.get('target_name') or '')) if not (_mem or {}).get('username') else str((_mem or {}).get('username') or '')
+                if not (_mem or {}).get('username') and (_mem or {}).get('group_nickname'):
+                    _r['member_name'] = str((_mem or {}).get('group_nickname'))
+                if not _r.get('member_name'):
+                    _r['member_name'] = str(_r.get('target_name') or _uid or '-')
             return json_response({'ok': True, 'items': rows, 'total': len(rows)})
     async def web_todo_resolve(self):
         """中文说明：QGM2-处理待办项"""
@@ -1979,9 +2064,10 @@ class WebAPIHandlers:
                                     muted = False
                                     warned = False
                                     reason = str(verdict.get('reason') or '')
-                                    variables = await self._with_bot_vars({'_uid': uid, 'user': str(verdict.get('target_name') or short_openid(uid)), 'group': gid, 'rule': reason or '待办人工处理', 'duration': minutes if action in {'recall_mute', 'mute'} else '未禁言', 'action': action, 'reason': reason, 'count': 1}, '', gid)
+                                    variables = await self._with_bot_vars({'_uid': uid, 'user': str(verdict.get('target_name') or uid), 'group': gid, 'rule': reason or '待办人工处理', 'duration': minutes if action in {'recall_mute', 'mute'} else '未禁言', 'action': action, 'reason': reason, 'count': 1}, '', gid)
                                     if action == 'notice':
                                         tpl = self.store.resolve_template('msg_mod_warn', gid)
+                                        variables = self._with_group_vars(variables, gid)
                                         text = render_variables(tpl.get('content', ''), variables)
                                         await client.send_group_message(gid, text)
                                         warned = True
@@ -2004,7 +2090,7 @@ class WebAPIHandlers:
                                                 self.penalties.record(gid, uid, 'mute', reason=f'{minutes}min', verdict_id=vid)
                                     ban_sec = minutes * 60 if muted else 0
                                     self.store.update_verdict_fields(vid, action=action, executed=1, dry_run=0, ban_seconds=ban_sec, skipped_reason=f'manual_{action}')
-                                    _tname = str(verdict.get('target_name') or short_openid(uid))
+                                    _tname = str(verdict.get('target_name') or uid)
                                     _act_cn = L_ACTION_CN.get(action, action)
                                     _dur_txt = f'（{minutes} 分钟）' if muted else ''
                                     if action in {'mute', 'recall_mute', 'recall'}:
@@ -2263,12 +2349,17 @@ class WebAPIHandlers:
                     if not isinstance(data, dict):
                         data = {}
                     name = str(data.get('group_name') or data.get('name') or '').strip()
-                    if name and self.store is not None:
-                            self.store.set_group_remote_name(gid, name)
+                    owner = extract_group_owner(data)
+                    if self.store is not None:
+                        if owner:
+                            self.store.set_group_owner(gid, owner)
+                        if name:
                             grp = self.store.get_group(gid) or {}
-                            if not str(grp.get('alias') or '').strip():
+                            old_remote = str(grp.get('remote_name') or '').strip(); old_alias = str(grp.get('alias') or '').strip()
+                            self.store.set_group_remote_name(gid, name)
+                            if not old_alias or old_alias == old_remote:
                                 self.store.rename_group(gid, name)
-                    return json_response({'ok': True, 'data': data})
+                    return json_response({'ok': True, 'data': data, 'owner_openid': owner})
                 except QQAPIError as exc:
                     return json_response({'ok': False, 'error': {'code': str(exc.code), 'message': exc.message, 'retryable': exc.retryable}})
     async def web_bot_info(self):
@@ -2697,7 +2788,7 @@ class WebAPIHandlers:
             if not gid:
                 return json_response({'ok': False, 'error': {'code': 'VALIDATION_FAILED', 'message': 'group_id 必填'}})
             else:
-                return json_response({'ok': True, 'admins': self.store.list_admins(gid)})
+                return json_response({'ok': True, 'admins': self.store.list_reminder_admins(gid), 'owner_openid': self.store.get_group_owner(gid)})
     async def web_admins_add(self):
         """中文说明：QGM2-添加管理员提醒"""
         if self.store is None:
@@ -2715,7 +2806,7 @@ class WebAPIHandlers:
                 else:
                     self.store.add_admin(gid, uid, role)
                     self.store.audit('INFO', 'admins', f'add group={gid[:8]} user_tail={uid[(-6):]}')
-                    return json_response({'ok': True, 'admins': self.store.list_admins(gid)})
+                    return json_response({'ok': True, 'admins': self.store.list_reminder_admins(gid), 'owner_openid': self.store.get_group_owner(gid)})
     async def web_admins_remove(self):
         """中文说明：QGM2-移除管理员提醒"""
         if self.store is None:

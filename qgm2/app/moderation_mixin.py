@@ -123,6 +123,7 @@ def _query_arg(name, default=''):
 
 
 class ModerationMixin:
+    """类 ModerationMixin：moderation_mixin 模块的数据/业务对象。"""
     def _resolve_quoted_target(self, event, quote) -> dict:
         """中文说明：解析被举报/引用的消息目标（文本、消息 ID、缓存定位）。"""
         gid = self._event_gid(event)
@@ -292,17 +293,17 @@ class ModerationMixin:
     async def _notify_report_admins(self, gid: str, target: dict, reason: str = "") -> None:
         """中文说明：按群配置提醒管理员；没有管理员记录时降级提示。"""
         try:
-            rows = self.store.list_admins(gid) if self.store else []
+            rows = self.store.list_reminder_admins(gid) if self.store else []
             if not rows:
                 return
             client = self._qq_client_for_group(gid)
             if client is None:
                 return
-            mentions = " ".join(f"<@!{str(r.get('user_id') or '')}>" for r in rows[:5] if r.get("user_id"))
-            who = str(target.get("username") or short_openid(target.get("user_id") or ""))
+            mentions = " ".join(f'<qqbot-at-user id="{str(r.get("user_id") or "")}" />' for r in rows[:5] if r.get("user_id"))
+            who = str(target.get("username") or target.get("user_id") or "")
             text = f"{mentions} 收到新的举报待复核：{who} {str(reason or '')[:60]}".strip()
             if self.rate_limiter.allow_active(gid, 1):
-                await client.send_group_message(gid, text)
+                await client.send_group_message(gid, text, markdown=True)
                 _b, _g = self._scope_parts(gid)
                 self._ctx_log("INFO", "report", "notify_admins", bot=_b, group=_g, result="ok", detail=f"admins={len(rows)}")
         except Exception as exc:
@@ -516,30 +517,9 @@ class ModerationMixin:
         result = str(data.get("result") or "").strip().lower()
         if result not in {"normal", "violation"}:
             raise ValueError("model_bad_result")
-        usage = getattr(resp, "usage", None)
-        cached_tokens = 0
-        if isinstance(usage, dict):
-            prompt_tokens = int(usage.get("prompt_tokens") or usage.get("input_tokens") or usage.get("input") or 0)
-            completion_tokens = int(usage.get("completion_tokens") or usage.get("output_tokens") or usage.get("output") or 0)
-            cached_tokens = int(usage.get("cached_tokens") or usage.get("input_cached") or 0)
-            ptd = usage.get("prompt_tokens_details")
-            if isinstance(ptd, dict): cached_tokens = max(cached_tokens, int(ptd.get("cached_tokens") or 0))
-            total_tokens = int(usage.get("total_tokens") or usage.get("total") or (prompt_tokens + completion_tokens))
-        elif usage is not None:
-            try:
-                cached_tokens = int(getattr(usage, "input_cached", 0) or 0)
-                prompt_tokens = int(getattr(usage, "input", None) or (getattr(usage, "input_other", 0) + cached_tokens) or 0)
-                completion_tokens = int(getattr(usage, "output", 0) or 0)
-                total_tokens = int(getattr(usage, "total", None) or (prompt_tokens + completion_tokens))
-            except Exception:
-                prompt_tokens = completion_tokens = total_tokens = cached_tokens = 0
-        else:
-            prompt_tokens = completion_tokens = total_tokens = cached_tokens = 0
-        try:
-            self._model_metrics["prompt_tokens"] = int(self._model_metrics.get("prompt_tokens") or 0) + prompt_tokens
-            self._model_metrics["completion_tokens"] = int(self._model_metrics.get("completion_tokens") or 0) + completion_tokens
-            self._model_metrics["cached_tokens"] = int(self._model_metrics.get("cached_tokens") or 0) + cached_tokens
-        except Exception: pass
+        _usage = self._extract_usage_tokens(resp)
+        prompt_tokens = _usage["prompt_tokens"]; completion_tokens = _usage["completion_tokens"]
+        total_tokens = _usage["total_tokens"]; cached_tokens = _usage["cached_tokens"]
         code = str(data.get("category_code") or "").strip().upper()
         if not categories.valid(code):
             code = ""
@@ -576,29 +556,54 @@ class ModerationMixin:
                 pass
         return out
     def _extract_usage_tokens(self, resp) -> dict:
-        """从 AstrBot LLMResponse 提取 token 用量，兼容 dict / usage 对象 / raw_completion.usage。"""
+        """从 AstrBot LLMResponse 提取 token 用量：兼容 TokenUsage 对象、OpenAI/Anthropic/Gemini dict 或对象及 raw_completion.usage。"""
         usage = getattr(resp, "usage", None)
         if usage is None:
             raw = getattr(resp, "raw_completion", None)
             if isinstance(raw, dict):
-                usage = raw.get("usage")
+                usage = raw.get("usage") or raw.get("token_usage")
             elif raw is not None:
-                usage = getattr(raw, "usage", None)
+                usage = getattr(raw, "usage", None) or getattr(raw, "token_usage", None)
+        def _gv(obj, *names):
+            for n in names:
+                try:
+                    if isinstance(obj, dict):
+                        v = obj.get(n)
+                    else:
+                        v = getattr(obj, n, None)
+                    if v is not None and not callable(v):
+                        return v
+                    if callable(v):
+                        return v()
+                except Exception:
+                    continue
+            return None
         prompt_tokens = completion_tokens = total_tokens = cached_tokens = 0
         try:
-            if isinstance(usage, dict):
-                prompt_tokens = int(usage.get("prompt_tokens") or usage.get("input_tokens") or usage.get("input") or 0)
-                completion_tokens = int(usage.get("completion_tokens") or usage.get("output_tokens") or usage.get("output") or 0)
-                cached_tokens = int(usage.get("cached_tokens") or usage.get("input_cached") or 0)
-                ptd = usage.get("prompt_tokens_details")
-                if isinstance(ptd, dict):
-                    cached_tokens = max(cached_tokens, int(ptd.get("cached_tokens") or 0))
-                total_tokens = int(usage.get("total_tokens") or usage.get("total") or (prompt_tokens + completion_tokens))
-            elif usage is not None:
-                cached_tokens = int(getattr(usage, "input_cached", 0) or 0)
-                prompt_tokens = int(getattr(usage, "input", None) or (getattr(usage, "input_other", 0) + cached_tokens) or 0)
-                completion_tokens = int(getattr(usage, "output", 0) or 0)
-                total_tokens = int(getattr(usage, "total", None) or (prompt_tokens + completion_tokens))
+            if usage is not None:
+                cached = _gv(usage, "input_cached", "cached_tokens", "cache_read_input_tokens", "cached_input_tokens")
+                others = _gv(usage, "input_other", "prompt_tokens", "input_tokens", "input")
+                ptd = _gv(usage, "prompt_tokens_details", "input_tokens_details")
+                if ptd is not None:
+                    pc = _gv(ptd, "cached_tokens", "cache_read_input_tokens")
+                    if pc is not None: cached = max(int(cached or 0), int(pc or 0))
+                cached_tokens = int(cached or 0)
+                if others is None:
+                    prompt_tokens = int(cached_tokens)
+                else:
+                    prompt_tokens = int(others or 0)
+                    # TokenUsage 的 input 属性已包含 cached；OpenAI prompt_tokens 也包含缓存命中
+                    if isinstance(usage, dict) and "input_other" in usage and "input" not in usage:
+                        prompt_tokens = int(others or 0) + cached_tokens
+                    elif not isinstance(usage, dict):
+                        io = _gv(usage, "input_other")
+                        inp = _gv(usage, "input")
+                        if io is not None and inp is not None and "prompt_tokens" not in getattr(usage, "__dict__", {}):
+                            prompt_tokens = max(int(others or 0), int(io or 0) + cached_tokens)
+                completion_tokens = int(_gv(usage, "completion_tokens", "output_tokens", "output", "candidates_token_count") or 0)
+                total_tokens = int(_gv(usage, "total_tokens", "total", "total_token_count") or (prompt_tokens + completion_tokens))
+                if prompt_tokens == 0 and _gv(usage, "prompt_token_count") is not None:
+                    prompt_tokens = int(_gv(usage, "prompt_token_count") or 0)
         except Exception:
             prompt_tokens = completion_tokens = total_tokens = cached_tokens = 0
         if total_tokens == 0 and (prompt_tokens or completion_tokens):

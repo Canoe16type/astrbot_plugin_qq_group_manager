@@ -23,6 +23,7 @@ class StorageUnavailable(RuntimeError):
 
 
 class BaseRepository:
+    """类 BaseRepository：base_repository 模块的数据/业务对象。"""
     def __init__(self, db_path: Path):
         """保存数据库路径并确保父目录存在。"""
         self.db_path = Path(db_path)
@@ -175,7 +176,8 @@ class BaseRepository:
                     action TEXT NOT NULL DEFAULT '', admin_note TEXT NOT NULL DEFAULT '',
                     media_json TEXT NOT NULL DEFAULT '{}', content_text TEXT NOT NULL DEFAULT '',
                     prompt_tokens INTEGER NOT NULL DEFAULT 0, completion_tokens INTEGER NOT NULL DEFAULT 0,
-                    total_tokens INTEGER NOT NULL DEFAULT 0
+                    total_tokens INTEGER NOT NULL DEFAULT 0,
+                    cache_hit INTEGER NOT NULL DEFAULT 0
                 );
                 CREATE INDEX IF NOT EXISTS idx_verdicts_group_ts ON verdicts(group_id, ts);
                 """
@@ -221,6 +223,8 @@ class BaseRepository:
                 conn.execute("ALTER TABLE groups ADD COLUMN remote_name TEXT NOT NULL DEFAULT ''")
             if "raw_group_id" not in cols:
                 conn.execute("ALTER TABLE groups ADD COLUMN raw_group_id TEXT NOT NULL DEFAULT ''")
+            if "owner_openid" not in cols:
+                conn.execute("ALTER TABLE groups ADD COLUMN owner_openid TEXT NOT NULL DEFAULT ''")
             vcols = {r[1] for r in conn.execute("PRAGMA table_info(verdicts)").fetchall()}
             if "media_json" not in vcols:
                 conn.execute("ALTER TABLE verdicts ADD COLUMN media_json TEXT NOT NULL DEFAULT '{}'")
@@ -232,6 +236,8 @@ class BaseRepository:
                 conn.execute("ALTER TABLE verdicts ADD COLUMN completion_tokens INTEGER NOT NULL DEFAULT 0")
             if "total_tokens" not in vcols:
                 conn.execute("ALTER TABLE verdicts ADD COLUMN total_tokens INTEGER NOT NULL DEFAULT 0")
+            if "cache_hit" not in vcols:
+                conn.execute("ALTER TABLE verdicts ADD COLUMN cache_hit INTEGER NOT NULL DEFAULT 0")
             for col, ddl in (
                 ("msg_id", "TEXT NOT NULL DEFAULT ''"), ("reporter", "TEXT NOT NULL DEFAULT ''"),
                 ("target_name", "TEXT NOT NULL DEFAULT ''"), ("executed", "INTEGER NOT NULL DEFAULT 0"),

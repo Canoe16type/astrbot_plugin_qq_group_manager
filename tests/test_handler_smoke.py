@@ -1,3 +1,4 @@
+"""单元测试：事件处理器冒烟。"""
 import asyncio, json, tempfile, unittest
 from pathlib import Path
 from _util import QGM2, ROOT

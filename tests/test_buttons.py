@@ -1,3 +1,4 @@
+"""单元测试：buttons 相关测试。"""
 import unittest
 from _util import QGM2
 from core.buttons import encode_join_action, parse_join_action, build_join_keyboard, OP_APPROVE, OP_DECLINE

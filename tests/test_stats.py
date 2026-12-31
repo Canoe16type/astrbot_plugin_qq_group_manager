@@ -1,3 +1,4 @@
+"""单元测试：stats 相关测试。"""
 import tempfile, unittest
 from pathlib import Path
 from _util import QGM2

@@ -1,3 +1,4 @@
+"""单元测试：settings audit 相关测试。"""
 import json, re, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -137,7 +138,7 @@ class SettingsAuditTests(unittest.IsolatedAsyncioTestCase):
         ev = object.__new__(type("E", (), {}))
         ev.get_group_id = lambda: "g1"; ev.get_platform_id = lambda: ""; ev.get_sender_id = lambda: "u1"; ev.plain_result = lambda t: t
         out = []
-        async for x in self.obj.cmd_appeal(ev, str(vid), "申诉"):
+        async for x in self.obj._impl_cmd_appeal(ev, str(vid), "申诉"):
             out.append(x)
         self.assertTrue(any("不允许申诉" in str(x) for x in out), out)
         self.assertEqual(self.obj.store.list_appeals("g1", "pending"), [])

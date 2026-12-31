@@ -26,7 +26,7 @@ function requestCardHtml(r) {
       <div class="req-av" aria-hidden="true">${esc(initial)}</div>
       <div class="req-main">
         <div class="req-name"><b>${esc(name)}</b>${stPill}</div>
-        <div class="req-id">${esc(shortId(uid) || '（无 openid）')}${uid ? ` · ${esc(uid)}` : ''}</div>
+        <div class="req-id">${esc(r.username || r.nickname || '未提供昵称')}${uid ? ` · ${esc(uid)}` : ''}</div>
         <blockquote class="quote"><span class="quote-k">验证消息</span>${verify ? esc(verify) : '<span class="muted small">（未填写验证信息）</span>'}</blockquote>
         <div class="mod-tags">
           ${pill('申请时间 ' + fmtTime(r.apply_at || r.created_at || r.ts), 'info', { icon: '◷' })}
@@ -79,8 +79,9 @@ export async function render(v, ctx) {
       ? admins.map(a => {
           const role = String(a.role || 'admin');
           return `<span class="admin-chip">${pill(role === 'owner' ? '群主' : (role === 'admin' ? '管理员' : role), role === 'owner' ? 'violet' : 'info')}`
-            + `<span class="ac-id" title="${esc(a.user_id)}">${esc(shortId(a.user_id) || '-')}</span>`
-            + `<button class="btn small danger" type="button" data-admin-rm="${esc(a.user_id)}" aria-label="移除管理员 ${esc(a.user_id)}">×</button></span>`;
+            + `<span class="ac-id wrap-any" title="${esc(a.user_id)}">${esc(a.user_id || '-')}</span>`
+            + (role === 'owner' ? '<span class="muted small">默认 · 来自群信息</span>' : `<button class="btn small danger" type="button" data-admin-rm="${esc(a.user_id)}" aria-label="移除管理员 ${esc(a.user_id)}">×</button>`)
+            + '</span>';
         }).join('')
       : '暂无管理员提醒名单';
   }

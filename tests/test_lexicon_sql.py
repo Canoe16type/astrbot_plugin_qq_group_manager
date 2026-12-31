@@ -1,3 +1,4 @@
+"""单元测试：词库 SQL 表迁移。"""
 import base64, json, tempfile, unittest
 from pathlib import Path
 from _util import ROOT

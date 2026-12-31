@@ -1,3 +1,4 @@
+"""单元测试：模型缓存。"""
 import tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace

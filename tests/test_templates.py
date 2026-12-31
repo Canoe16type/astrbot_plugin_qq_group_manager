@@ -1,3 +1,4 @@
+"""单元测试：通知模板核心。"""
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +16,7 @@ class TemplateTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_95_builtin_templates(self):
-        self.assertEqual(len(DEFAULT_TEMPLATES), 99)
+        self.assertEqual(len(DEFAULT_TEMPLATES), 100)
         row = self.store.resolve_template("msg_help")
         self.assertEqual(row["scope"], "builtin")
         self.assertIn(row["type"], {"text", "markdown", "image"})

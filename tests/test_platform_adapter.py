@@ -1,3 +1,4 @@
+"""单元测试：平台适配与多实例。"""
 import unittest
 from _util import ROOT
 

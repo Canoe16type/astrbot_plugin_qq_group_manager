@@ -16,6 +16,7 @@ SCHEMA_VERSION = 2
 
 
 class TemplateRepository:
+    """类 TemplateRepository：template_repository 模块的数据/业务对象。"""
     def _template_row(self, scope: str, group_id: str, key: str) -> dict | None:
         with self._connect() as conn:
             row = conn.execute(

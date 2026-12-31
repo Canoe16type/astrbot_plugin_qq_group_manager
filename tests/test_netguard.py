@@ -1,3 +1,4 @@
+"""单元测试：网络安全（SSRF/URL 校验）。"""
 import unittest
 from _util import QGM2
 from core.netguard import is_safe_url

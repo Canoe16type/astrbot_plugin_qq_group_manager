@@ -1,3 +1,4 @@
+"""单元测试：图片视觉审核。"""
 import unittest
 from _util import QGM2
 from core.vision import normalize_vision_result

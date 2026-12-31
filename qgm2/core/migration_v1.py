@@ -125,6 +125,17 @@ def migrate_v1_data(store, v2_data_dir, old_dir: Path | None = None) -> dict:
                 if cur is None:
                     conn.execute("INSERT OR IGNORE INTO group_settings(group_id,key,value) VALUES(?,?,?)",
                                  (gid, k, json.dumps(v, ensure_ascii=False))); summary["settings"] += 1
+        # 旧版多次进/退群文案开关（member_group_prefs.json -> groups 设置 rejoin_copy）
+        old_prefs = _jd(old / "member_group_prefs.json", {}) or {}
+        for raw, pref in (old_prefs.items() if isinstance(old_prefs, dict) else []):
+            if not isinstance(pref, dict) or "rejoin_copy" not in pref: continue
+            gid = gid_of(raw)
+            if not gid: continue
+            cur = conn.execute("SELECT value FROM group_settings WHERE group_id=? AND key=?", (gid, "rejoin_copy")).fetchone()
+            if cur is None:
+                conn.execute("INSERT OR IGNORE INTO group_settings(group_id,key,value) VALUES(?,?,?)",
+                             (gid, "rejoin_copy", json.dumps(bool(pref.get("rejoin_copy")), ensure_ascii=False)))
+                summary["settings"] += 1
         # members + stats
         mdata = _jd(old / "members.json", {}) or {}
         mgroups = mdata.get("groups") if isinstance(mdata.get("groups"), dict) else {}

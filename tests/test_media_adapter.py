@@ -1,3 +1,4 @@
+"""单元测试：媒体适配/下载/解析。"""
 import unittest
 from _util import QGM2, ROOT
 import sys

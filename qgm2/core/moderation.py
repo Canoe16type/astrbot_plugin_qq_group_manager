@@ -31,6 +31,7 @@ def text_fingerprint(text: str) -> str:
 
 @dataclass
 class Decision:
+    """类 Decision：moderation 模块的数据/业务对象。"""
     result: str = "normal"  # normal | violation | needs_model
     source: str = "none"    # cache | keyword | model_required
     matched: list[str] = field(default_factory=list)

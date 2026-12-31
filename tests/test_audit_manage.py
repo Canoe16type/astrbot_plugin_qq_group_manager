@@ -1,3 +1,4 @@
+"""单元测试：审计查询与管理。"""
 import json, tempfile, unittest
 from pathlib import Path
 from _util import ROOT

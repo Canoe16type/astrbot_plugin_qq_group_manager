@@ -1,3 +1,4 @@
+"""单元测试：QQ 事件钩子隔离。"""
 import asyncio, types, unittest
 from _util import ROOT, QGM2
 import sys

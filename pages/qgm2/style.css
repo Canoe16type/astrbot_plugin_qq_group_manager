@@ -1333,3 +1333,15 @@ html[data-theme="light"] .docs-doc-tabs{background:rgba(15,60,90,.05)}
 .docs-doc-tab:hover{color:var(--text);background:var(--soft,rgba(108,224,255,.08))}
 .docs-doc-tab.active{color:var(--accent);background:var(--accent-soft,rgba(108,224,255,.14));border-color:var(--line-strong,rgba(108,224,255,.45));font-weight:700;box-shadow:inset 0 0 0 1px rgba(108,224,255,.08)}
 @media(max-width:640px){.docs-doc-tabs{width:100%;flex-wrap:wrap}.docs-doc-tab{flex:1 1 auto;text-align:center}}
+
+
+/* 文档中心 flow 流程图（SVG 自动布局） */
+.docs-article .doc-diagram-graph .flow-graph{padding:10px 12px 14px;overflow-x:auto;max-width:100%}
+.docs-article .flow-svg{display:block;width:100%;min-width:620px;height:auto;max-width:760px;margin:0 auto}
+.docs-article .flow-svg-node{display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;width:100%;height:100%;padding:5px 9px;border:1px solid rgba(94,234,212,.36);border-radius:9px;background:rgba(94,234,212,.07);color:var(--docs-fg);font-size:12.5px;line-height:1.35;white-space:normal;word-break:break-word;overflow:hidden}
+.docs-article .flow-svg-node code{font-family:var(--font-mono);font-size:11px}
+@media (max-width:760px){
+  .docs-article .doc-diagram-graph .flow-graph{padding:8px 10px}
+  .docs-article .flow-svg{min-width:600px}
+  .docs-article .flow-svg-node{font-size:11.5px;padding:4px 7px}
+}

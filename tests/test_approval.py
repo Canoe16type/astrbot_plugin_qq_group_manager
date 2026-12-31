@@ -1,3 +1,4 @@
+"""单元测试：入群审批。"""
 import asyncio
 import tempfile
 import unittest

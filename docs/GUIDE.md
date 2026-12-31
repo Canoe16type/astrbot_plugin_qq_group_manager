@@ -1,6 +1,6 @@
 # QQ 官机群管 2.0 完全指南
 
-> 适用版本：2.0.335  
+> 适用版本：2.0.450  
 > 适用环境：AstrBot 4.26+，QQ 官方机器人（qq_official / qq_official_webhook）  
 > 阅读对象：群主、群管理员、AstrBot 部署者、二次开发者
 
@@ -170,7 +170,7 @@ data/plugin_data/astrbot_plugin_qq_group_manager/
 | 日志 | 全局 | 审计日志（SSE/按天删/筛选）+ 运行诊断（折叠/筛选/文件） |
 | 系统 | 全局 | 全局 57 项设置、备份下载/恢复/删除、自检修复、诊断 |
 | 文档中心 | 全局 | 动态收录全部项目文档（完全指南、Issue #4 说明、后端架构、Web API 契约、治理文档等），含目录/搜索/流程图 |
-| 设置总览 | 全局 + 当前群 | 汇总展示全局 57 + 本群 51 项真实设置值，支持搜索/筛选/跳转编辑（只读） |
+| 设置总览 | 全局 + 当前群 | 汇总展示全局 57 + 本群 53 项真实设置值，支持搜索/筛选/跳转编辑（只读） |
 | 数据文件 | 全局 | 列出插件数据目录所有文件（数据库/日志/备份/证据/模板）大小，支持单删与一键清空（会重建空库） |
 
 > 注意：不同版本的页签数可能随功能合并而调整；以页内实际导航与 `docs/BACKEND_ARCH.md` 为准。
@@ -514,7 +514,7 @@ QQ 官方机器人只提供 `group_openid` / `member_openid`，没有 QQ 号/群
 ## 21. 2.0 最新行为补充（易错点）
 
 - **文档中心动态收录全部文档**：自动扫描 `docs/*.md`、根目录协作文档（CONTRIBUTING/SECURITY/SUPPORT/CODE_OF_CONDUCT）及词库声明（排除 README.md、CHANGELOG.md），顶部可切换查看；其中《2.0 对 Issue #4 的修复与举措》记录旧版轮询绕过通知开关、自动通过分支、双关早退、轮询单开关、停用生命周期清理及配置对照。
-- **默认模板更新**：全部默认文案统一为 2.0 指令 `/群管` 与「控制台/记录与申诉」口径；帮助模板 `msg_help` 重写为 2.0 指令全集；新增 `msg_report_pending_review` / `msg_report_already_handled` / `msg_todo_resolved` / `msg_report_manual_todo`；修正 `msg_member_remove_notify`（`{今日退群}`）、`msg_todo_resolved`（`{时长文本}`）等变量提示。模板总数 99 个。
+- **默认模板更新**：全部默认文案统一为 2.0 指令 `/群管` 与「控制台/记录与申诉」口径；帮助模板 `msg_help` 重写为 2.0 指令全集；新增 `msg_report_pending_review` / `msg_report_already_handled` / `msg_todo_resolved` / `msg_report_manual_todo`；修正 `msg_member_remove_notify`（`{今日退群}`）、`msg_todo_resolved`（`{时长文本}`）等变量提示。模板总数 100 个。
 - **HTML 模板变量**：`image.source=html` 的 HTML 正文支持 `{变量}`（支持中文/英文变量名），后端渲染前先执行 `render_variables` 再交给 `html_render`；前端预览会用示例值替换，变量 chip 会插入到当前聚焦的正文/HTML/URL/本地路径输入框。
 - **图片模板图文合并**：图片模板同时有正文内容时不再拆成图片+文本两条；图片有可公网访问 URL（`source=url`，或 HTML 渲染返回 URL）且正文非空时优先走 QQ markdown 图文消息（`![图片](url)` + 正文，支持 markdown 语法），失败或本地/HTML 无公网 URL 时回退 `msg_type=7` 媒体消息 + `content` 合并发送。命令回复、事件触发、主动发送路径统一。
 
@@ -735,7 +735,7 @@ DATA_LOCK 内复制 → 失败回滚
 > 不带 `/` 时必须 @ 机器人，且首词必须是已知指令名，否则按普通聊天处理。  
 > 记录、成员、审批等详细说明见下文对应章节。
 
-### 指令结构（2.0.335）
+### 指令结构（2.0.450）
 
 指令按「大类 + 子命令」组织：`禁言`（解除 / 名单）、`记录`（判定 / 禁言 / 撤回 / 踢人）、`审批`（列表 / 通过 / 拒绝）、
 `状态`（日报 / 群 / 自检 / 群名）、`审核`、`群规`，外加撤回 / 举报 / 撤销 / 成员 / 管理登记 / 帮助。
@@ -2672,7 +2672,7 @@ STT / 模型调用次数
 | 通道 | 位置 | 看什么 |
 | --- | --- | --- |
 | 插件自己的日志 | 插件控制台 →「日志」；文件在 `data/plugin_data/astrbot_plugin_qq_group_manager/logs/YYYY-MM-DD.log` | 指令执行、接口调用、审核判定 |
-| AstrBot 框架日志 | AstrBot 控制台日志页；文件在 `data/logs/` | 插件加载失败、适配器注入失败、启动期告警 |
+| AstrBot 框架日志 | AstrBot 控制台日志页；文件在 AstrBot 根目录 `data/logs/` | 插件加载失败、适配器注入失败、启动期告警 |
 | 进程标准输出 | 终端 / `docker logs` | 只有容器里才看得到，控制台永远看不到 |
 
 排查顺序：先插件控制台日志，没有再去 AstrBot 日志页按插件名搜；容器部署的最后看 `docker logs`。
@@ -2720,7 +2720,7 @@ STT / 模型调用次数
 | `log_level` | log / 日志与审计 | string | `DEBUG` | 日志级别：排障可开 DEBUG |
 | `log_retention_days` | log / 日志与审计 | int | `14` | 日志文件保留天数：1-365 |
 | `log_concise` | log / 日志与审计 | bool | `False` | 简洁日志模式：部分 INFO 过程日志降为 DEBUG，只突出决策/处罚/失败 |
-| `log_to_file` | log / 日志与审计 | bool | `True` | 写入每日日志文件：同时写入 data/logs/YYYY-MM-DD.log |
+| `log_to_file` | log / 日志与审计 | bool | `True` | 写入每日日志文件：同时写入插件数据目录 `data/plugin_data/astrbot_plugin_qq_group_manager/logs/YYYY-MM-DD.log` |
 | `enable_qq_event_hooks` | log / 日志与审计 | bool | `True` | 接入 QQ 平台事件：挂载群成员进退/申请/机器人进退群事件 |
 | `enable_new_group_welcome` | log / 日志与审计 | bool | `True` | 机器人进新群发送欢迎：使用 msg_welcome_new_group 模板 |
 | `enable_group_add_intro` | log / 日志与审计 | bool | `True` | 机器人进群发送群管介绍：使用 msg_group_intro 模板 |

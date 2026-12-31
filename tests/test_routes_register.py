@@ -1,3 +1,4 @@
+"""单元测试：Web 路由注册。"""
 import re
 import unittest
 from _util import QGM2, ROOT

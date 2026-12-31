@@ -5,4 +5,5 @@ from .qq_events_mixin import QQEventsMixin
 
 
 class RuntimeMixin(MessagePipelineMixin, TemplateSenderMixin, QQEventsMixin):
+    """类 RuntimeMixin：runtime_mixin 模块的数据/业务对象。"""
     pass

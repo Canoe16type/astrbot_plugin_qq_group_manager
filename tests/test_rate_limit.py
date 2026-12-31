@@ -1,3 +1,4 @@
+"""单元测试：rate limit 相关测试。"""
 import unittest
 from _util import QGM2
 from core.rate_limit import MessageRateLimiter

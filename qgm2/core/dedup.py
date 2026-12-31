@@ -7,6 +7,7 @@ import time
 
 
 class DedupCache:
+    """类 DedupCache：dedup 模块的数据/业务对象。"""
     def __init__(self, maxsize: int = 5000, ttl: float = 300):
         self.maxsize = max(100, int(maxsize)); self.ttl = max(1, int(ttl))
         self._data: OrderedDict[str, float] = OrderedDict(); self._lock = Lock()

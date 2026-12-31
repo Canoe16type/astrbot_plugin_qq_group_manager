@@ -1,3 +1,4 @@
+"""单元测试：词库管理。"""
 import tempfile
 import unittest
 from pathlib import Path

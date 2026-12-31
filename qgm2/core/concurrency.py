@@ -4,6 +4,7 @@ import asyncio
 
 
 class AsyncGate:
+    """类 AsyncGate：concurrency 模块的数据/业务对象。"""
     def __init__(self, max_concurrent: int = 2):
         self.max_concurrent = max(1, int(max_concurrent))
         self._sem = asyncio.Semaphore(self.max_concurrent)

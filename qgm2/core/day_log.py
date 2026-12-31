@@ -1,4 +1,4 @@
-"""Daily plugin log files under the AstrBot data/logs directory."""
+"""每日插件日志文件：保存在 StarTools.get_data_dir() 返回的插件数据目录下 logs/YYYY-MM-DD.log。"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -24,6 +24,7 @@ def _local_ts_to_iso(ts: str) -> str:
 
 
 class DailyFileLogger:
+    """类 DailyFileLogger：day_log 模块的数据/业务对象。"""
     def __init__(self, data_dir, *, subdir: str = "qgm2"):
         self.root = _astrbot_data_root(data_dir) / "logs"
         self._lock = Lock()

@@ -19,7 +19,7 @@ VAR_LABELS = {
     "bot_name": "机器人昵称", "short": "简短信息", "extra": "附加信息", "strategy": "策略",
     "date": "日期", "time": "时间", "muted_count": "禁言人数", "pending_count": "待审数量",
     "basis_detail": "判定依据", "category": "类别", "category_public": "公开类别",
-    "method": "方式", "at": "@成员", "next": "下次处理", "severity": "严重度",
+    "method": "方式", "at": "@成员", "at_admins": "提醒管理员", "next": "下次处理", "severity": "严重度",
     "severity_label": "严重度标签", "verdict": "判定结果", "admins": "管理员列表",
     "operator": "操作人", "punish": "处罚内容", "unmute": "解除禁言", "vid": "判定编号",
     "record_id": "记录编号", "mentions": "提醒对象", "join_count": "入群次数",
@@ -48,6 +48,8 @@ VAR_HINTS = {
 }
 CN_TO_VAR = {v: k for k, v in VAR_LABELS.items()}
 CN_TO_VAR.update(VAR_ALIASES)
+# 模板里直接使用、无需英文 key 的中文变量（发送代码直接传中文 key）
+CN_ALIAS_ONLY = {"记录ID", "初步结论", "管理员", "结果", "群名"}
 ALLOWED_VARIABLES = ["{" + v + "}" for v in VAR_LABELS.values()] + ["{" + k + "}" for k in VAR_ALIASES]
 
 CATEGORY_ORDER = ["通用", "禁言", "撤回", "审批", "成员事件", "机器人入群", "审核", "记录查询", "申诉", "定时汇报", "其他"]
@@ -88,11 +90,11 @@ def template_meta(key: str) -> dict:
     vars_cn = []
     for m in re.finditer(r"\{([^{}\s]+)\}", text):
         raw_name = m.group(1)
-        label = raw_name if raw_name in CN_TO_VAR else VAR_LABELS.get(raw_name)
+        label = raw_name if (raw_name in CN_TO_VAR or raw_name in CN_ALIAS_ONLY) else VAR_LABELS.get(raw_name)
         if label and label not in vars_cn:
             vars_cn.append(label)
     return {"category": category, "name": name, "description": desc, "hint": str(raw.get("hint") or ""),
-            "variables": vars_cn, "variables_en": [CN_TO_VAR[v] for v in vars_cn]}
+            "variables": vars_cn, "variables_en": [CN_TO_VAR.get(v, v) for v in vars_cn]}
 
 
 def convert_placeholders_to_cn(text: str) -> str:

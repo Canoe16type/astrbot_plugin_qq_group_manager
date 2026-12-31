@@ -1,3 +1,4 @@
+"""单元测试：web route contract 相关测试。"""
 import re, unittest
 from pathlib import Path
 from _util import QGM2, ROOT

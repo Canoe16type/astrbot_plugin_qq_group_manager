@@ -1,3 +1,4 @@
+"""单元测试：内容审核核心。"""
 import sys
 import tempfile
 import unittest

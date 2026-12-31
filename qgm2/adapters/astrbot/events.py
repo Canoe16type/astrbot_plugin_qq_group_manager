@@ -41,6 +41,7 @@ from ...core.scope import make_scope
 
 @dataclass
 class InboundMessage:
+    """类 InboundMessage：events 模块的数据/业务对象。"""
     group_id: str
     user_id: str
     username: str
@@ -87,6 +88,7 @@ def from_event(event) -> InboundMessage | None:
 
 @dataclass
 class QuoteInfo:
+    """类 QuoteInfo：events 模块的数据/业务对象。"""
     quoted: bool = False
     message_id: str = ""
     text: str = ""

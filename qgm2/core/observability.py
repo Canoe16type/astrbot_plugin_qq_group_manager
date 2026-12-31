@@ -234,6 +234,7 @@ def format_log_line(level: str, feature: str, message: str, *, bot: str = "-", g
 
 
 class LogBuffer:
+    """类 LogBuffer：observability 模块的数据/业务对象。"""
     def __init__(self, maxlen: int = 1000):
         self._items = deque(maxlen=max(50, min(int(maxlen), 5000)))
         self._lock = Lock()

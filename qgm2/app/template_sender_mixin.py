@@ -6,4 +6,5 @@ from .template_sending_mixin import TemplateSendingMixin
 from .appeal_button_mixin import AppealButtonMixin
 
 class TemplateSenderMixin(TemplateSendingMixin, AppealButtonMixin):
+    """类 TemplateSenderMixin：template_sender_mixin 模块的数据/业务对象。"""
     pass

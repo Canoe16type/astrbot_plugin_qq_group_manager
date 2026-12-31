@@ -1,3 +1,4 @@
+"""单元测试：备份与恢复增强。"""
 import base64, json, sqlite3, tempfile, unittest
 from pathlib import Path
 from _util import ROOT

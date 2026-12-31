@@ -122,6 +122,7 @@ def _query_arg(name, default=''):
 
 
 class MessageIngestMixin:
+    """类 MessageIngestMixin：message_ingest_mixin 模块的数据/业务对象。"""
     def _remember_recent(self, msg) -> None:
         """把最近消息写入内存缓存，供引用解析、撤回定位发送者使用；同时缓存附件。"""
         try:
@@ -299,7 +300,7 @@ class MessageIngestMixin:
             _sev_cn = {"high": "严重", "medium": "中度", "low": "轻微"}.get(str(out.get("severity") or res.get("severity") or ""), "违规")
             _rule_txt = matched_text or str(res.get("category_public") or res.get("category_label") or "") or reason or "模型语义判定"
             _next_min = int(out.get("minutes") or 0) or max(1, int(int(self._settings().get("default_mute_seconds") or 600) // 60))
-            variables = {"user": msg.username or short_openid(msg.user_id), "group": gid,
+            variables = {"user": msg.username or msg.user_id, "group": gid,
                          "at": f"<@!{msg.user_id}>" if msg.user_id else (msg.username or "群成员"),
                          "rule": _rule_txt, "duration": f"{int(out.get('minutes') or 0)} 分钟" if out.get("minutes") else "未禁言",
                          "action": action, "reason": reason or "命中审核规则",
@@ -346,6 +347,15 @@ class MessageIngestMixin:
             sid = str(event.get_sender_id() or '')
             _bot = str(event.get_platform_id() or '-')
             _raw = str(event.get_group_id() or '-')
+            # 群主默认视为本群管理员（来自群信息 owner_openid）
+            if not result and getattr(self, "store", None) is not None and sid:
+                try:
+                    _gid = self._event_gid(event)
+                    _owner = self.store.get_group_owner(_gid)
+                    if _owner and str(_owner).strip() == sid:
+                        result = True
+                except Exception:
+                    pass
             if result:
                 self._ctx_log('DEBUG', 'permission', 'admin_check', bot=_bot, group=_raw, result='allowed', detail=f'sender_tail={short_openid(sid)}')
             else:

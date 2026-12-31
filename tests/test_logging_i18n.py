@@ -1,3 +1,4 @@
+"""单元测试：日志中文与上下文。"""
 import tempfile, time, unittest
 from pathlib import Path
 from _util import QGM2, ROOT

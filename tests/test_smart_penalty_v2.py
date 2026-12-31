@@ -1,3 +1,4 @@
+"""单元测试：智能分级处罚 2.0。"""
 import unittest
 from _util import ROOT
 import sys

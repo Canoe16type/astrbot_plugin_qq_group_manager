@@ -1,3 +1,4 @@
+"""单元测试：智能分级处罚规则。"""
 import unittest, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1].parent))

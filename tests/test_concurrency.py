@@ -1,3 +1,4 @@
+"""单元测试：并发与限流。"""
 import asyncio
 import unittest
 from _util import QGM2

@@ -57,7 +57,7 @@ from ..core.vision import build_vision_prompt, normalize_vision_result
 from ..core.netguard import is_safe_url_async
 from ..core.backup import backup_sqlite, list_backups, restore_sqlite, prune_backups, delete_backup, import_backup, backup_file_path, MAX_IMPORT_BYTES
 from ..core.moderation import ModerationEngine, normalize_text
-from ..core.templates import DEFAULT_TEMPLATES, render_variables, validate_template_fields, VAR_LABELS, CATEGORY_ORDER
+from ..core.templates import DEFAULT_TEMPLATES, render_variables, expand_message_modules, validate_template_fields, VAR_LABELS, CATEGORY_ORDER
 from ..core import rule_templates
 from ..core import categories
 from ..core.penalty import plan_penalty, severity_seconds
@@ -123,24 +123,47 @@ def _query_arg(name, default=''):
 
 
 class AppealButtonMixin:
+    """类 AppealButtonMixin：appeal_button_mixin 模块的数据/业务对象。"""
     async def _notify_appeal_admins(self, gid: str, appeal_id: int, vid: int, reason: str = "", extra: str = "") -> bool:
-        """中文说明：把待人工复核的申诉提醒到管理员（按配置 @ 或文本提醒）。"""
+        """把待人工复核的申诉提醒到管理员：使用可自定义模板 msg_appeal_admin_pending。"""
         try:
-            rows = self.store.list_admins(gid) if self.store else []
+            rows = self.store.list_reminder_admins(gid) if self.store else []
             if not rows:
+                return False
+            mentions = " ".join(f'<qqbot-at-user id="{str(r.get("user_id") or "")}" />' for r in rows[:5] if r.get("user_id"))
+            verdict = self.store.get_verdict(int(vid or 0)) or {}
+            tname = str(verdict.get("target_name") or "").strip()
+            if not tname:
+                try:
+                    _ap = self.store.get_appeal(int(appeal_id)) or {}
+                    tname = str(_ap.get("user_id") or "")
+                except Exception:
+                    tname = "成员"
+            # 申诉理由取申诉说明；原判定依据取原判定记录的 reason（不要把两者对调）
+            _appeal_reason = str(reason or extra or "-")
+            _verdict_reason = str(verdict.get("reason") or "").strip() or "-"
+            _vars = {"编号": appeal_id, "记录编号": vid, "成员昵称": tname, "成员": tname,
+                     "原因": _appeal_reason, "判定依据": _verdict_reason, "at_admins": mentions,
+                     "group": gid}
+            if not self.rate_limiter.allow_active(gid, 1):
                 return False
             client = self._qq_client_for_group(gid)
             if client is None:
                 return False
-            mentions = " ".join(f"<@!{str(r.get('user_id') or '')}>" for r in rows[:5] if r.get("user_id"))
-            text = (f"{mentions} 有新的申诉待复核 #{appeal_id}：判定 #{vid}"
-                    f"{'；' + extra[:100] if extra else ''}；理由：{str(reason or '-')[:80]}。"
-                    f"处理：/群管 申诉 通过|驳回 {appeal_id}").strip()
-            if self.rate_limiter.allow_active(gid, 1):
-                await client.send_group_message(gid, text)
-                _b, _g = self._scope_parts(gid)
-                self._ctx_log("INFO", "appeal", "notify_admins", bot=_b, group=_g, result="ok", detail=f"appeal={appeal_id} admins={len(rows)}")
-                return True
+            tpl = self.store.resolve_template("msg_appeal_admin_pending", gid) or {}
+            content = str(tpl.get("content") or "")
+            if not content:
+                content = "{at_admins} 有新的申诉待复核 #{编号}"
+            try:
+                _vars = await self._with_bot_vars(_vars, self._scope_parts(gid)[0], gid)
+                _vars = self._with_group_vars(_vars, gid)
+            except Exception:
+                pass
+            text = render_variables(expand_message_modules(content, _vars, markdown=True), _vars).strip()
+            await client.send_group_message(gid, text, markdown=True)
+            _b, _g = self._scope_parts(gid)
+            self._ctx_log("INFO", "appeal", "notify_admins", bot=_b, group=_g, result="ok", detail=f"appeal={appeal_id} admins={len(rows)}")
+            return True
         except Exception as exc:
             _b, _g = self._scope_parts(gid)
             self._ctx_log("WARN", "appeal", "notify_admins", bot=_b, group=_g, result="failed", detail=f"error={type(exc).__name__}")
@@ -217,6 +240,7 @@ class AppealButtonMixin:
                 return False
             tpl = self.store.resolve_template("msg_appeal_prompt", gid)
             variables = await self._with_bot_vars(variables, str(getattr(event, 'platform_id', '') or (event.get_platform_id() if hasattr(event, 'get_platform_id') else '') or ''), gid)
+            variables = self._with_group_vars(variables, gid)
             text = render_variables(tpl.get("content", ""), variables)
             if not str(text).strip():
                 return False
@@ -321,7 +345,7 @@ class AppealButtonMixin:
                 return
             aid = self.appeals.create(gid_a, sender_a, "按钮申请复核（管理员评判）", vid)
             self.store.audit("INFO", "appeal", f"button admin create id={aid} verdict={vid}")
-            notified = await self._notify_appeal_admins(gid_a, aid, vid, str(verdict.get("reason") or "-"), extra="成员请求管理员复核")
+            notified = await self._notify_appeal_admins(gid_a, aid, vid, "成员请求管理员复核")
             m = await self._report_send(event, "msg_appeal_pending", {"编号": aid}, f"已提交申诉 #{aid}，等待管理员复核。" + ("已 @ 已登记管理员。" if notified else ""))
             if m: yield m
             if not notified:
@@ -367,7 +391,7 @@ class AppealButtonMixin:
             _jrid = await self._resolve_join_request_id(gid, openid, client)
             if not _jrid:
                 _m = await self._report_send(event, "msg_join_request_button_failed",
-                                             {"成员昵称": short_openid(openid), "错误信息": "缺少 join_request_id（请重新发起申请）", "error": "missing join_request_id"},
+                                             {"成员昵称": openid, "错误信息": "缺少 join_request_id（请重新发起申请）", "error": "missing join_request_id"},
                                              f"审批失败：缺少审批令牌，请让申请人重新提交入群申请。")
                 if _m: yield _m
                 return
@@ -383,12 +407,12 @@ class AppealButtonMixin:
                                  result="成功")
                 self._ctx_log("INFO", "approval", "button", bot=str(event.get_platform_id() or "-"), group=str(event.get_group_id() or "-"), result=action, detail=f"member_tail={openid[-6:]}")
             _key = "msg_join_request_button_ok" if action == "approve" else "msg_join_request_button_rejected"
-            _m = await self._report_send(event, _key, {"成员昵称": short_openid(openid), "user": short_openid(openid), "group": gid},
+            _m = await self._report_send(event, _key, {"成员昵称": openid, "user": openid, "group": gid},
                                          "已通过入群申请。" if action == "approve" else "已拒绝入群申请。")
             if _m: yield _m
         except QQAPIError as exc:
             self._log_event_error(event, "qq_api", exc, op="on_qgm2_button")
             _m = await self._report_send(event, "msg_join_request_button_failed",
-                                         {"成员昵称": short_openid(openid), "错误信息": f"{exc.code} {exc.message}", "error": f"{exc.code} {exc.message}"},
+                                         {"成员昵称": openid, "错误信息": f"{exc.code} {exc.message}", "error": f"{exc.code} {exc.message}"},
                                          f"审批按钮操作失败：{exc.code} {exc.message}")
             if _m: yield _m

@@ -1,3 +1,4 @@
+"""单元测试：证据配额与清理。"""
 import tempfile, unittest
 from pathlib import Path
 from _util import QGM2

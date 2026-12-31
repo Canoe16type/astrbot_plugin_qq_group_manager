@@ -46,7 +46,7 @@ function verdictCardsHtml(rows) {
     return emptyState('暂无判定记录', '本群产生判定（含试运行）后会出现在这里', '', '◇');
   }
   return `<div class="mod-list">${rows.map(r => {
-    const who = r.username || r.nickname || shortId(r.member_openid || r.openid || r.user_id || '') || '未知成员';
+    const who = r.username || r.nickname || r.member_openid || r.openid || r.user_id || '未知成员';
     const sev = sevKey(r.severity || r.level);
     const pct = confidencePct(r.confidence);
     const result = String(r.result || '');

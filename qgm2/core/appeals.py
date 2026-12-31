@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 class AppealService:
+    """类 AppealService：appeals 模块的数据/业务对象。"""
     def __init__(self, store):
         self.store = store
 
@@ -36,21 +37,25 @@ class AppealService:
         if result != "accepted" or not penalty:
             return out
         action = str(penalty.get("action_type") or "")
-        if action != "mute":
-            out["revocation"] = {"attempted": False, "ok": False, "reason": "irreversible_action"}
-            return out
         if penalty.get("status") != "active":
             out["revocation"] = {"attempted": False, "ok": False, "reason": "already_revoked"}
             return out
-        if client is None:
-            out["revocation"] = {"attempted": False, "ok": False, "reason": "client_unavailable"}
-            return out
-        out["revocation"]["attempted"] = True
-        try:
-            await client.restrict_chat_setting(str(penalty.get("group_id") or ""), str(penalty.get("user_id") or ""), op="del")
+        # 复核通过（原判有误/判定无违规）：取消处罚记录状态
+        if action == "mute":
+            if client is not None:
+                out["revocation"]["attempted"] = True
+                try:
+                    await client.restrict_chat_setting(str(penalty.get("group_id") or ""), str(penalty.get("user_id") or ""), op="del")
+                except Exception as exc:
+                    out["revocation"]["unmute_error"] = type(exc).__name__
+            else:
+                out["revocation"]["unmute_skipped"] = "client_unavailable"
             marked = self.store.mark_penalty_revoked(int(penalty["id"]), resolved_by, f"appeal:{appeal_id}")
-            out["revocation"] = {"attempted": True, "ok": bool(marked)}
-            out["penalty"] = self.store.get_penalty(int(penalty["id"]))
-        except Exception as exc:
-            out["revocation"] = {"attempted": True, "ok": False, "error": type(exc).__name__}
+            out["revocation"]["ok"] = bool(marked)
+            out["revocation"]["reason"] = "unmuted" if out["revocation"]["attempted"] and "unmute_error" not in out["revocation"] else "revoked_state_only"
+        else:
+            # recall / warn / kick 等不可逆动作无法回滚平台侧，但处罚记录应标记为已撤销，不再计入前科
+            marked = self.store.mark_penalty_revoked(int(penalty["id"]), resolved_by, f"appeal:{appeal_id}")
+            out["revocation"] = {"attempted": False, "ok": bool(marked), "reason": "irreversible_action_revoked_record"}
+        out["penalty"] = self.store.get_penalty(int(penalty["id"]))
         return out

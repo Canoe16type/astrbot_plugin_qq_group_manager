@@ -28,6 +28,7 @@ def _norm(t: str) -> str:
 
 
 class VariantMatcher:
+    """类 VariantMatcher：variant 模块的数据/业务对象。"""
     _instance = None
 
     def __init__(self, data_dir: Path | None = None):

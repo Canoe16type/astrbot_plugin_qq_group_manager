@@ -1,3 +1,4 @@
+"""单元测试：remaining gaps 相关测试。"""
 import json, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -135,7 +136,7 @@ class RemainingGapsTests(unittest.IsolatedAsyncioTestCase):
         from astrbot.api.message_components import Reply, Record
         self.obj._remember_recent(InboundMessage(group_id="g1", user_id="u9", username="Bob", text="", message_id="m9"))
         ev = FakeEvent(message=[Reply(id="REFIDX_9", message_str="", chain=[Record(file="http://example.com/a.amr")])])
-        out = [x async for x in self.obj.cmd_report(ev)]
+        out = [x async for x in self.obj._impl_cmd_report(ev)]
         rows = self.obj.store.recent_verdicts("g1", 5)
         self.assertTrue(rows and rows[-1]["result"] == "violation", out)
 
@@ -252,7 +253,7 @@ class RemainingGapsTests(unittest.IsolatedAsyncioTestCase):
         _ = [x async for x in self.obj.on_qgm2_button(bev)]
         rows = self.obj.store.list_appeals("g1", "pending")
         self.assertEqual(len(rows), 1); self.assertEqual(int(rows[0]["verdict_id"]), vid)
-        self.assertTrue(any(c[0] == "send" and "<@!u_admin>" in str(c[2]) for c in client.calls), client.calls)
+        self.assertTrue(any(c[0] == "send" and '<qqbot-at-user id="u_admin" />' in str(c[2]) for c in client.calls), client.calls)
         # AI button: mock second review -> overturn accepted automatically
         vid2 = self.obj.store.record_verdict("g1", "violation", user_id="u9", source="report:model",
                                              matched=[], reason="误判", action="notice", content_text="正常话")

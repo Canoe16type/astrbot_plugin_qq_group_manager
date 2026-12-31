@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 class MemberService:
+    """类 MemberService：members 模块的数据/业务对象。"""
     def __init__(self, store):
         self.store = store
         self._touch_cache: dict[tuple[str, str], tuple[float, str, str]] = {}

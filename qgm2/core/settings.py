@@ -38,6 +38,7 @@ GROUP_SCHEMA = {
     "audit_auto_action": ("bool", None),
     "member_registry_enabled": ("bool", None),
     "member_record_on_message": ("bool", None),
+    "member_leave_notify": ("bool", None),
     "member_remove_notify": ("bool", None),
     "evidence_enabled": ("bool", None),
     "voice_max_seconds": ("int", (1, 600)),
@@ -54,6 +55,7 @@ GROUP_SCHEMA = {
     "appeal_allow_recall": ("bool", None),
     "appeal_max_per_day": ("int", (1, 100)),
     "welcome_enabled": ("bool", None),
+    "rejoin_copy": ("bool", None),
     "rejoin_notify": ("bool", None),
 }
 
@@ -203,6 +205,7 @@ GROUP_DEFAULTS = {
     "audit_auto_action": False,
     "member_registry_enabled": True,
     "member_record_on_message": True,
+    "member_leave_notify": False,
     "member_remove_notify": False,
     "evidence_enabled": True,
     "voice_max_seconds": 60,
@@ -219,5 +222,6 @@ GROUP_DEFAULTS = {
     "appeal_allow_recall": True,
     "appeal_max_per_day": 5,
     "welcome_enabled": False,
+    "rejoin_copy": True,
     "rejoin_notify": False,
 }

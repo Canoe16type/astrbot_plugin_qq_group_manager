@@ -12,6 +12,7 @@ ALLOWED_MIME = {
 
 
 class EvidenceService:
+    """类 EvidenceService：evidence 模块的数据/业务对象。"""
     def __init__(self, store, data_dir: Path, *, max_bytes: int = 20 * 1024 * 1024, keep_days: int = 7,
                  quota_bytes: int = 200 * 1024 * 1024):
         self.store = store

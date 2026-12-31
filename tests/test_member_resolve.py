@@ -1,3 +1,4 @@
+"""单元测试：成员解析（openid/昵称/显示名）。"""
 import tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -71,29 +72,29 @@ class MemberResolveTests(unittest.IsolatedAsyncioTestCase):
         p1 = self.obj.penalties.record("g1", "openid_111_long", "mute", reason="10min")
         p2 = self.obj.penalties.record("g1", "openid_111_long", "mute", reason="20min")
         ev = Ev(mentions=[At(qq="openid_111_long", name="111")])
-        _ = [x async for x in self.obj.cmd_revoke_penalty(ev, "@111", "测试")]
+        _ = [x async for x in self.obj._impl_cmd_revoke_penalty(ev, "@111", "测试")]
         self.assertTrue(any(c[0] == "restrict" and c[2] == "openid_111_long" and c[3].get("op") == "del" for c in self.client.calls), self.client.calls)
         self.assertEqual(self.obj.store.get_penalty(p2)["status"], "revoked")
         self.assertEqual(self.obj.store.get_penalty(p1)["status"], "active")
         # second active mute (p1) is normally revoked next, then no active left
         ev2 = Ev(mentions=[At(qq="openid_111_long", name="111")])
-        _ = [x async for x in self.obj.cmd_revoke_penalty(ev2, "@111")]
+        _ = [x async for x in self.obj._impl_cmd_revoke_penalty(ev2, "@111")]
         self.assertEqual(self.obj.store.get_penalty(p1)["status"], "revoked")
         ev3 = Ev(mentions=[At(qq="openid_111_long", name="111")])
-        out = [x async for x in self.obj.cmd_revoke_penalty(ev3, "@111")]
+        out = [x async for x in self.obj._impl_cmd_revoke_penalty(ev3, "@111")]
         self.assertIn("没有生效中的禁言", str(out))
         # nickname path with no mentions
         self.obj.penalties.record("g1", "openid_222_long", "mute", reason="x")
         ev3 = Ev()
-        _ = [x async for x in self.obj.cmd_revoke_penalty(ev3, "@小明")]
+        _ = [x async for x in self.obj._impl_cmd_revoke_penalty(ev3, "@小明")]
         self.assertTrue(any(c[0] == "restrict" and c[2] == "openid_222_long" for c in self.client.calls))
 
     async def test_mute_and_members_accept_at_component(self):
         ev = Ev(mentions=[At(qq="openid_111_long", name="111")])
-        _ = [x async for x in self.obj.cmd_mute(ev, "", 5)]
+        _ = [x async for x in self.obj._impl_cmd_mute(ev, "", 5)]
         self.assertTrue(any(c[0] == "restrict" and c[2] == "openid_111_long" and str(c[3].get("op")) == "add" for c in self.client.calls), self.client.calls)
         ev2 = Ev(mentions=[At(qq="openid_222_long", name="小明")])
-        out = [x async for x in self.obj.cmd_members(ev2, "查", "")]
+        out = [x async for x in self.obj._impl_cmd_members(ev2, "查", "")]
         self.assertTrue(any("openid_222_long" in str(x) for x in out), out)
 
 

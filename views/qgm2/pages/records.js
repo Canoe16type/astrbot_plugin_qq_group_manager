@@ -113,7 +113,7 @@ function verdictDetailHtml(d) {
       ${pill(st[0], st[1])}
       ${d.result ? resultBadge(d.result) : ''}
       ${d.severity ? severityPill(d.severity) : ''}
-      <span class="muted small">${esc(fmtTime(d.ts))} · ${esc(d.target_name || shortId(d.user_id))}</span>
+      <span class="muted small">${esc(fmtTime(d.ts))} · ${esc(d.member_name || d.target_name || d.user_id || '-')}</span>
       <span class="logs-head-space"></span>
       ${d.id ? copyBtn('#' + d.id, '复制 id', 'small ghost', '复制判定 id') : ''}
       <button class="btn small ghost" type="button" data-detail-close>关闭</button>
@@ -124,7 +124,7 @@ function verdictDetailHtml(d) {
       ${kv('成员 openid', d.user_id)}${kv('消息 ID', d.msg_id)}${kv('举报人', d.reporter)}
       ${kv('已执行', Number(d.executed) ? '是' : '否')}${kv('试运行', Number(d.dry_run) ? '是' : '否')}${kv('跳过原因', d.skipped_reason)}
       ${kv('禁言秒数', d.ban_seconds)}${kv('历史违规次数', d.prior_offenses)}
-      ${kv('Token（prompt / completion / total）', `${d.prompt_tokens ?? 0} / ${d.completion_tokens ?? 0} / ${d.total_tokens ?? 0}`)}
+      ${kv('Token（prompt / completion / total）', `${d.prompt_tokens ?? 0} / ${d.completion_tokens ?? 0} / ${d.total_tokens ?? 0}${d.cache_hit ? ' · 命中模型缓存（未调用模型）' : ''}`)}
     </div>
     ${d.reason ? `<div class="rec-detail-sec"><div class="rec-detail-k">原因</div><div class="wrap-any">${esc(d.reason)}</div></div>` : ''}
     ${d.content_text ? `<div class="rec-detail-sec"><div class="rec-detail-k">原始内容</div><blockquote class="quote">${esc(d.content_text)}</blockquote></div>` : ''}
@@ -159,7 +159,7 @@ async function renderVerdicts(body, gid) {
     <div id="recDetail" class="rec-detail" hidden></div>
     ${table([
       { label: '时间', html: r => `<span class="rec-time">${esc(fmtTime(r.ts))}</span>` },
-      { label: '成员', html: r => `<span class="mono">${esc(shortId(r.user_id))}</span>${r.reporter ? `<br><span class="muted small">举报人 ${esc(shortId(r.reporter))}</span>` : ''}` },
+      { label: '成员', html: r => `${r.member_name ? `<b>${esc(r.member_name)}</b>` : `<span class="mono wrap-any">${esc(r.user_id || '-')}</span>`}${r.reporter ? `<br><span class="muted small">举报人 ${esc(r.reporter_name || r.reporter)}</span>` : ''}` },
       { label: '结果', html: r => resultBadge(r.result) },
       { label: '严重度', html: r => sevCell(r.severity) },
       { label: '动作', html: r => (r.action ? pill(r.action, 'violet', { icon: '➜' }) : '<span class="muted">-</span>') },
@@ -231,7 +231,7 @@ async function renderPenalties(body, gid) {
       { label: 'ID', html: r => `<span class="mono">#${esc(r.id)}</span>` },
       { label: '类型', html: r => pill(actionLabel(r.action_type), r.action_type === 'mute' ? 'info' : 'violet') },
       { label: '状态', html: r => (r.status === 'active' ? pill('生效中 active', 'warn') : pill(r.status || '-', r.status === 'revoked' ? '' : '')) },
-      { label: '成员', html: r => `<span class="mono">${esc(shortId(r.user_id))}</span>` },
+      { label: '成员', html: r => (r.member_name ? `<b>${esc(r.member_name)}</b>` : `<span class="mono wrap-any">${esc(r.user_id || '-')}</span>`) },
       { label: '关联判定', html: r => r.verdict_id ? `<button class="btn small ghost" type="button" data-verdict-detail="${esc(r.verdict_id)}">#${esc(r.verdict_id)}</button>` : '<span class="muted">-</span>' },
       { label: '原因', html: r => `<span class="wrap-any" title="${esc(r.reason || '')}">${esc(r.reason || '-')}</span>` },
       { label: '创建时间', html: r => `<span class="rec-time">${esc(fmtTime((r.created_at || 0) * 1000))}</span>` },
@@ -274,7 +274,7 @@ async function renderAppeals(body, gid) {
     ${table([
       { label: 'ID', html: r => `<span class="mono">#${esc(r.id)}</span>` },
       { label: '关联判定', html: r => r.verdict_id ? `<button class="btn small ghost" type="button" data-verdict-detail="${esc(r.verdict_id)}">#${esc(r.verdict_id)}</button>` : '<span class="muted">-</span>' },
-      { label: '申诉人', html: r => `<span class="mono">${esc(shortId(r.user_id))}</span>` },
+      { label: '申诉人', html: r => (r.member_name ? `<b>${esc(r.member_name)}</b>` : `<span class="mono wrap-any">${esc(r.user_id || '-')}</span>`) },
       { label: '申诉理由', html: r => `<span class="wrap-any" title="${esc(r.reason || '')}">${esc(r.reason || '-')}</span>` },
       { label: '状态', html: r => (r.status === 'pending' ? pill('待处理 pending', 'warn') : pill(r.status || '-', '')) },
       { label: '处理结果', html: r => r.result
@@ -310,14 +310,14 @@ async function renderTodo(body, gid) {
     </div>
     ${table([
       { label: '时间', html: r => `<span class="rec-time">${esc(fmtTime(r.ts))}</span>` },
-      { label: '成员', html: r => `<b>${esc(r.target_name || '未提供昵称')}</b><br><span class="muted small mono">${esc(shortId(r.user_id))}</span>` },
+      { label: '成员', html: r => (r.member_name || r.target_name) ? `<b>${esc(r.member_name || r.target_name)}</b>` : `<span class="muted small mono wrap-any">${esc(r.user_id || '-')}</span>` },
       { label: '原因', html: r => `<span class="wrap-any" title="${esc(r.reason || '')}">${esc(r.reason || '-')}</span>` },
       { label: '原内容', html: r => `<span class="wrap-any" title="${esc(r.content_text || '')}">${esc(r.content_text || '-')}</span>` },
       { label: '严重度', html: r => sevCell(r.severity) },
       { label: '置信度', html: r => confCell(r.confidence) },
       { label: '消息 ID', html: r => `<span class="mono">${esc(shortId(r.msg_id))}</span>` },
       { label: '处理', html: r => `<div class="op-actions">${TODO_ACTIONS.map(a =>
-          `<button class="btn small ${a.cls}" type="button" data-todo-resolve="${a.id}" data-id="${esc(r.id)}" data-who="${esc(r.target_name || shortId(r.user_id) || '该成员')}" data-uid="${esc(r.user_id || '')}">${a.label}</button>`).join('')}</div>` },
+          `<button class="btn small ${a.cls}" type="button" data-todo-resolve="${a.id}" data-id="${esc(r.id)}" data-who="${esc(r.member_name || r.target_name || r.user_id || '该成员')}" data-uid="${esc(r.user_id || '')}">${a.label}</button>`).join('')}</div>` },
     ], rows, '当前群暂无待办（待人工复核的违规判定会出现在这里）')}
     <div id="recDetail" class="rec-detail" hidden></div>
     <p class="muted small">处理动作仅支持后端定义的 5 种：仅提醒 / 撤回 / 禁言 / 撤回并禁言 / 忽略；每次都会二次确认，载荷 {id, action, confirm:true}。禁言时长按本群 mute_minutes（缺省 10 分钟）；撤回需要记录带原始消息 ID。</p>`;

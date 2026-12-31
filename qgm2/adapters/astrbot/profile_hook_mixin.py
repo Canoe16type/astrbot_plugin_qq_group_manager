@@ -14,6 +14,7 @@ from ...core.scope import make_scope
 
 
 class ProfileHookMixin:
+    """类 ProfileHookMixin：profile_hook_mixin 模块的数据/业务对象。"""
     def _install_botpy_profile_hook(self) -> None:
         """兼容旧调用点：头像采集已合并进 qq_events 的按实例 parser 链式钩子，不再全局改类。"""
         return None

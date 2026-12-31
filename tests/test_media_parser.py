@@ -1,3 +1,4 @@
+"""单元测试：media parser 相关测试。"""
 import io, zipfile, unittest
 from _util import QGM2
 from core.media_parser import extract_file_text

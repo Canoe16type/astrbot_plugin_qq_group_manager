@@ -1,3 +1,4 @@
+"""单元测试：媒体下载与重定向安全。"""
 import asyncio, unittest
 from _util import QGM2
 from core.media_download import download_media

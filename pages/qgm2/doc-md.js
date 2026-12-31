@@ -195,6 +195,134 @@ function renderListNode(node) {
   return `<${tag} class="doc-list">${items}</${tag}>`;
 }
 
+/* ---------- flow 流程图：解析 ASCII 箭头/分支为 SVG 流程图（节点 + 分叉/汇合总线 + 箭头） ---------- */
+function flowPlain(text) {
+  // 去掉 ASCII 图的方括号节点外壳与反引号，返回纯文本
+  return String(text || '').replace(/^\[(.*)\]$/, '$1').replace(/`/g, '').trim();
+}
+
+function flowParse(bodyLines) {
+  const levels = [];
+  let i = 0;
+  while (i < bodyLines.length) {
+    const line = String(bodyLines[i] || '').replace(/\t/g, '  ');
+    const t = line.trim();
+    if (!t || /^[\s│|├└─┬┴┼↓↑▼▲→←]+$/.test(t)) { i++; continue; }
+    const isBranch = /^[\s│|]*(?:├|└)/.test(line);
+    if (isBranch) {
+      const nodes = [];
+      while (i < bodyLines.length) {
+        const l2 = String(bodyLines[i] || '').replace(/\t/g, '  ');
+        if (!/^[\s│|]*(?:├|└)/.test(l2)) break;
+        const txt = l2.replace(/^[\s│|]*/, '').replace(/^(?:├──?|└──?|─+)\s*/, '').trim();
+        for (const part of txt.split(/\s*(?:→|->|⇒)\s*/).map(x => flowPlain(x)).filter(Boolean)) nodes.push(part);
+        i++;
+      }
+      if (nodes.length) levels.push({ type: 'branches', nodes });
+      continue;
+    }
+    const txt = line.replace(/^[\s│|]*/, '').trim();
+    const nodes = txt.split(/\s*(?:→|->|⇒)\s*/).map(x => flowPlain(x)).filter(Boolean);
+    if (nodes.length) levels.push({ type: 'chain', nodes });
+    i++;
+  }
+  return levels;
+}
+
+function renderFlowGraph(bodyLines) {
+  const levels = flowParse(bodyLines);
+  if (!levels.length) {
+    return `<figure class="doc-diagram doc-diagram-flow"><figcaption class="doc-diagram-bar"><span class="doc-diagram-kind">流程图</span><span class="doc-diagram-lang">flow</span><span class="doc-diagram-meta">空流程图</span></figcaption></figure>`;
+  }
+  const W = 760;
+  const nodeH = (txt) => (txt.length > 16 ? 58 : 40);
+  const nodeW = (txt) => Math.min(240, Math.max(104, txt.length * 12 + 28));
+  const boxes = []; // {x,y,w,h,text}
+  const edges = []; // path strings or {x1,y1,x2,y2,dash,arrow}
+  let prev = null; // {cx, bottom}
+  for (const lv of levels) {
+    if (lv.type === 'chain') {
+      const sizes = lv.nodes.map(n => ({ w: nodeW(n), h: nodeH(n) }));
+      const total = sizes.reduce((a, b) => a + b.w, 0) + (lv.nodes.length - 1) * 34;
+      let x = Math.max(24, (W - total) / 2);
+      const top = prev ? prev.bottom + 26 : 16;
+      const row = [];
+      lv.nodes.forEach((txt, idx) => {
+        const b = { x, y: top, w: sizes[idx].w, h: sizes[idx].h, text: txt };
+        boxes.push(b); row.push(b);
+        x += b.w + 34;
+      });
+      if (prev) edges.push({ x1: prev.cx, y1: prev.bottom, x2: row[midOf(row)].x + row[midOf(row)].w / 2, y2: top });
+      for (let k = 1; k < row.length; k++) {
+        edges.push({ x1: row[k - 1].x + row[k - 1].w, y1: row[k - 1].y + row[k - 1].h / 2,
+                     x2: row[k].x, y2: row[k].y + row[k].h / 2 });
+      }
+      const last = row[row.length - 1];
+      prev = { cx: last.x + last.w / 2, bottom: last.y + last.h };
+    } else {
+      // 分支组：左右汇流竖轨 + 每个分支独立节点（经典 fork / join 流程图）
+      const topRef = prev || { cx: W / 2, bottom: 6 };
+      const forkY = topRef.bottom + 14;
+      const bw = 330, bx = (W - bw) / 2;
+      const railL = bx - 26, railR = bx + bw + 26;
+      const firstTop = forkY + 22;
+      let y = firstTop;
+      const kids = [];
+      for (const txt of lv.nodes) {
+        const h = nodeH(txt);
+        const b = { x: bx, y, w: bw, h, text: txt };
+        boxes.push(b); kids.push(b);
+        y += h + 12;
+      }
+      const firstKid = kids[0], lastKid = kids[kids.length - 1];
+      const firstCy = firstKid.y + firstKid.h / 2;
+      const lastCy = lastKid.y + lastKid.h / 2;
+      const joinY = lastKid.y + lastKid.h + 16;
+      // 入口竖线 + 到左轨
+      edges.push({ x1: topRef.cx, y1: topRef.bottom, x2: topRef.cx, y2: forkY, plain: true });
+      if (Math.abs(topRef.cx - railL) > 1) edges.push({ x1: topRef.cx, y1: forkY, x2: railL, y2: forkY, plain: true });
+      edges.push({ x1: railL, y1: forkY, x2: railL, y2: lastCy, plain: true });
+      // 每个分支：左轨 → 节点；节点 → 右轨
+      kids.forEach(k => {
+        const cy = k.y + k.h / 2;
+        edges.push({ x1: railL, y1: cy, x2: k.x, y2: cy });
+        edges.push({ x1: k.x + k.w, y1: cy, x2: railR, y2: cy, plain: true });
+      });
+      // 右轨汇合 → 中心向下
+      edges.push({ x1: railR, y1: firstCy, x2: railR, y2: joinY, plain: true });
+      if (Math.abs(railR - W / 2) > 1) edges.push({ x1: railR, y1: joinY, x2: W / 2, y2: joinY, plain: true });
+      prev = { cx: W / 2, bottom: joinY };
+    }
+  }
+  // 下一级为 chain 时上一条 prev 的 join 总线需要箭头向下（已由 chain 的 prev 边处理）
+  let maxY = 0; boxes.forEach(b => { maxY = Math.max(maxY, b.y + b.h); });
+  const H = Math.max(80, maxY + 26);
+  const arrowColor = 'rgba(94,234,212,.75)';
+  const paths = edges.map(e => {
+    if (e.plain) return `<path d="M ${e.x1} ${e.y1} L ${e.x2} ${e.y2}" fill="none" stroke="${arrowColor}" stroke-width="1.6"/>`;
+    let d;
+    if (Math.abs(e.x1 - e.x2) < 1) d = `M ${e.x1} ${e.y1} L ${e.x2} ${e.y2}`;
+    else if (Math.abs(e.y1 - e.y2) < 1) d = `M ${e.x1} ${e.y1} L ${e.x2 - 7} ${e.y2}`;
+    else d = `M ${e.x1} ${e.y1} L ${e.x2} ${e.y2}`;
+    return `<path d="${d}" fill="none" stroke="${arrowColor}" stroke-width="1.6" marker-end="url(#flowArrow)"/>`;
+  }).join('');
+  const nodesHtml = boxes.map((b, i) => {
+    const h = Math.max(40, b.h);
+    return `<foreignObject x="${b.x}" y="${b.y}" width="${b.w}" height="${h}">`
+      + `<div xmlns="http://www.w3.org/1999/xhtml" class="flow-svg-node">${inline(b.text)}</div></foreignObject>`;
+  }).join('');
+  const svg = `<svg class="flow-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="流程图">`
+    + `<defs><marker id="flowArrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="${arrowColor}"/></marker></defs>`
+    + paths + nodesHtml + `</svg>`;
+  return `<figure class="doc-diagram doc-diagram-flow doc-diagram-graph" role="group" aria-label="流程图">`
+    + `<figcaption class="doc-diagram-bar"><span class="doc-diagram-kind">流程图</span>`
+    + `<span class="doc-diagram-lang">flow</span>`
+    + `<span class="doc-diagram-meta">${levels.length} 层 · 自动布局</span></figcaption>`
+    + `<div class="flow-graph" tabindex="0">${svg}</div></figure>`;
+}
+
+function midOf(row) { return Math.floor((row.length - 1) / 2); }
+
 /* ---------- 围栏代码块 / flow · mindmap 卡片 ---------- */
 function renderFence(lang, bodyLines) {
   const lc = String(lang || '').toLowerCase();
@@ -202,10 +330,13 @@ function renderFence(lang, bodyLines) {
   // 宽行提示：只有内容可能超出容器宽度时才提示「可横向滚动」（窄屏上让用户知道卡片内还能横滑）
   const wide = bodyLines.some(l => l.length > 72);
   const scrollHint = wide ? ' · 可横向滚动' : '';
-  if (lc === 'flow' || lc === 'mindmap') {
-    const kind = lc === 'flow' ? '流程图' : '思维导图';
-    // 等宽 + white-space:pre：ASCII 箭头/树结构原样保留，行数与原文一致（不丢行），横向滚动在卡片内
-    return `<figure class="doc-diagram doc-diagram-${lc}" role="group" aria-label="${kind}（可横向滚动）">`
+  if (lc === 'flow') {
+    // 流程图：把 ```flow 的箭头/分支排版为步骤节点 + 分支卡片（不再直接展示 ASCII 字符画）
+    return renderFlowGraph(bodyLines);
+  }
+  if (lc === 'mindmap') {
+    const kind = '思维导图';
+    return `<figure class="doc-diagram doc-diagram-mindmap" role="group" aria-label="${kind}（可横向滚动）">`
       + `<figcaption class="doc-diagram-bar"><span class="doc-diagram-kind">${kind}</span>`
       + `<span class="doc-diagram-lang">${lc}</span>`
       + `<span class="doc-diagram-meta">${bodyLines.length} 行 · 等宽保真${scrollHint}</span></figcaption>`

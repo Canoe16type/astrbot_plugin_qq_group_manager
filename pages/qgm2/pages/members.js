@@ -21,7 +21,7 @@ export async function render(v, ctx) {
         ${pill(`已标记退群 ${rows.length - nActive}`, (rows.length - nActive) ? 'warn' : '')}
       </div>
       ${table([
-        {label:'头像 / 昵称', html:r=>`${r.avatar ? `<img class="avatar" src="${esc(r.avatar)}" alt="">` : ''}<b>${esc(r.username || r.group_nickname || '未命名')}</b><br><span class="muted small mono">${esc(shortId(r.openid))}</span>`},
+        {label:'头像 / 昵称', html:r=>`${r.avatar ? `<img class="avatar" src="${esc(r.avatar)}" alt="">` : ''}<b>${esc(r.username || r.group_nickname || '未命名')}</b><br><span class="muted small mono wrap-any">${esc(r.openid || '-')}</span>`},
         {label:'身份', html:r=>{
           const role = String(r.role || 'member').toLowerCase();
           const map = { owner: ['群主', 'violet'], admin: ['群管理员', 'info'], member: ['普通成员', ''] };
@@ -29,14 +29,14 @@ export async function render(v, ctx) {
           let tags = pill(r.role_label || info[0], info[1], { dot: false });
           // AstrBot 宿主管理员 / 本插件提醒管理员名单与 QQ 群身份是两套体系，同时展示
           if (r.is_astrbot_admin) tags += ' ' + pill('AstrBot 管理员', 'violet', { icon: '★', dot: false });
-          if (r.is_plugin_admin) tags += ' ' + pill('本群管理员', 'info', { icon: '◆', dot: false });
+          if (r.is_plugin_admin) tags += ' ' + pill(r.plugin_admin_role === 'owner' ? '本群群主' : '本群管理员', r.plugin_admin_role === 'owner' ? 'violet' : 'info', { icon: '◆', dot: false });
           return tags;
         }},
         {label:'入 / 退群', html:r=>`<span class="cnt-badge" title="入群次数">+${esc(r.join_count ?? 0)}</span> <span class="cnt-badge" title="退群次数">-${esc(r.leave_count ?? 0)}</span>`},
         {label:'状态', html:r=>pill(r.status === 'active' ? '在群' : '已标记退群', r.status === 'active' ? 'ok' : 'warn')},
         {label:'最近出现', html:r=>`<span class="rec-time">${esc(fmtTime((r.last_seen || 0) * 1000))}</span>`},
         {label:'备注', html:r=>r.note ? `<span class="note-hint" title="${esc(r.note)}">${esc(r.note)}</span>` : '<span class="muted">-</span>'},
-        {label:'操作', html:r=>`<div class="cell-actions"><button class="btn small ghost" data-mem="note" data-uid="${esc(r.openid)}" data-note="${esc(r.note || '')}">备注</button> <button class="btn small ghost" data-mem="refresh" data-uid="${esc(r.openid)}">刷新</button> <button class="btn small ghost" data-mem="left" data-uid="${esc(r.openid)}">标退群</button> <button class="btn small danger" data-mem="delete" data-uid="${esc(r.openid)}">删除</button></div>`}
+        {label:'操作', html:r=>`<div class="cell-actions"><button class="btn small ghost" data-mem="note" data-uid="${esc(r.openid)}" data-note="${esc(r.note || '')}">备注</button> <button class="btn small ghost" data-mem="refresh" data-uid="${esc(r.openid)}">刷新</button> <button class="btn small ghost" data-mem="left" data-uid="${esc(r.openid)}">标退群</button> <select data-mem-role="${esc(r.openid)}" aria-label="导入身份" style="width:auto;padding:2px 4px;font-size:11px"><option value="admin">管理员</option><option value="owner">群主</option></select> <button class="btn small ghost" data-mem="admin_import" data-uid="${esc(r.openid)}">导入身份</button> <button class="btn small danger" data-mem="delete" data-uid="${esc(r.openid)}">删除</button></div>`}
       ], rows, '暂无成员档案')}</div>`)}`;
   $('#memReload')?.addEventListener('click', () => render(v, ctx));
   v.querySelectorAll('[data-mem]').forEach(btn => btn.addEventListener('click', async () => {
@@ -50,6 +50,12 @@ export async function render(v, ctx) {
       } else if (act === 'left') {
         if (!await uiConfirm('确认把该成员标记为已退群？')) return;
         await apiPost('members/mark_left', { group_id: gid, openid: uid });
+      } else if (act === 'admin_import') {
+        const roleSel = btn.parentElement?.querySelector('[data-mem-role]');
+        const role = roleSel ? roleSel.value : 'admin';
+        await apiPost('admins/add', { group_id: gid, user_id: uid, role });
+        toast(role === 'owner' ? '已按群主身份导入管理提醒名单' : '已按管理员身份导入管理提醒名单');
+        await render(v, ctx); return;
       } else if (act === 'delete') {
         if (!await uiConfirm('确认删除该成员本地档案？此操作不可撤销。')) return;
         await apiPost('members/delete', { group_id: gid, openid: uid });

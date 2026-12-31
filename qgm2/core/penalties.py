@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 class PenaltyService:
+    """类 PenaltyService：penalties 模块的数据/业务对象。"""
     def __init__(self, store):
         self.store = store
 

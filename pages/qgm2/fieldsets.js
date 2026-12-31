@@ -62,13 +62,15 @@ export const GROUP_FIELDS = [
   { key: "evidence_enabled", group: "member", label: "自动审核证据保留", hint: "自动审核图片证据保存开关；举报图片证据始终保存", type: "bool", def: true },
   { key: "voice_max_seconds", group: "member", label: "语音最长转写秒数", hint: "1-600 秒，超长语音不转写", type: "int", min: 1, max: 600, def: 60 },
   { key: "file_max_mb", group: "member", label: "文件审核最大体积（MB）", hint: "1-50 MB，超大文件跳过", type: "int", min: 1, max: 50, def: 5 },
-  { key: "member_remove_notify", group: "member", label: "成员退群通知管理员", hint: "退群时提醒本群管理员名单", type: "bool", def: false },
+  { key: "member_leave_notify", group: "member", label: "成员退群群内通知", hint: "成员退群时往群里发送退群模板；不依赖成员档案是否已有记录", type: "bool", def: false },
+  { key: "member_remove_notify", group: "member", label: "成员退群通知管理员", hint: "退群时 @提醒本群管理员名单（需已登记管理员）", type: "bool", def: false },
+  { key: "rejoin_notify", group: "member", label: "退群后重新入群提醒管理员", hint: "开启后在重新入群欢迎消息末尾 @管理员；未开启欢迎语时单独提醒管理员；关闭不影响欢迎语", type: "bool", def: false },
   { key: "appeal_enabled", group: "appeal", label: "启用申诉", hint: "成员可对处罚发起申诉", type: "bool", def: false },
   { key: "appeal_allow_mute", group: "appeal", label: "允许申诉禁言处罚", hint: "关闭后禁言不可申诉", type: "bool", def: true },
   { key: "appeal_allow_recall", group: "appeal", label: "允许申诉撤回处罚", hint: "关闭后撤回不可申诉", type: "bool", def: true },
   { key: "appeal_max_per_day", group: "appeal", label: "每人每日申诉次数", hint: "1-100", type: "int", min: 1, max: 100, def: 5 },
   { key: "welcome_enabled", group: "appeal", label: "入群欢迎语", hint: "新成员入群时发送欢迎模板", type: "bool", def: false },
-  { key: "rejoin_notify", group: "appeal", label: "退群后重新入群提醒", hint: "重新入群时提醒管理员", type: "bool", def: false },
+  { key: "rejoin_copy", group: "appeal", label: "多次进/退群专用文案", hint: "开启：多次入群用 msg_welcome_rejoin，多次退群用 msg_member_leave_rejoin；关闭：改用普通欢迎/退群模板，消息仍会发送", type: "bool", def: true },
 ];
 
 /* 全局设置里惯用的 14 项（系统页「常用项」快捷筛选；字段本身仍由 /config/schema 提供） */
@@ -83,7 +85,7 @@ export const ENUM_LABELS = {
   moderation_action: { mute: '禁言', notice: '仅提醒', recall: '撤回', recall_mute: '撤回并禁言' },
   approval_button_permission: { admin: '仅管理员', everyone: '所有人' },
   admin_mode: { any: '任一条件满足', all: '全部条件满足' },
-  log_level: { DEBUG: '调试（DEBUG）', INFO: '信息（INFO）', WARN: '警告（WARN）', ERROR: '错误（ERROR）' },
+  log_level: { DEBUG: '调试', INFO: '信息', WARN: '警告', ERROR: '错误' },
 };
 export function enumLabel(key, value) {
   const v = String(value ?? '');

@@ -1,3 +1,4 @@
+"""单元测试：settings 相关测试。"""
 import unittest
 from _util import QGM2
 from core.settings import validate_group_settings, validate_global_settings

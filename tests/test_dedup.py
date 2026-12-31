@@ -1,3 +1,4 @@
+"""单元测试：dedup 相关测试。"""
 import unittest
 from _util import QGM2
 from core.dedup import DedupCache

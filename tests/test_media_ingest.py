@@ -1,3 +1,4 @@
+"""单元测试：媒体文本采集（语音/文件）。"""
 import unittest
 from types import SimpleNamespace
 from _util import QGM2

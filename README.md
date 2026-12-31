@@ -4,7 +4,7 @@
 
 [![Issue](https://img.shields.io/badge/Issue-Submit%20feedback-2ea44f)](https://github.com/Canoe16type/astrbot_plugin_qq_group_manager/issues/new/choose)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![version](https://img.shields.io/badge/version-2.0.335-blue.svg)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-2.0.450-blue.svg)](CHANGELOG.md)
 [![AstrBot](https://img.shields.io/badge/AstrBot-4.26%20~%204.x-6f42c1.svg)](#环境要求)
 [![platform](https://img.shields.io/badge/platform-qq__official-1f72c4.svg)](#环境要求)
 [![tests](https://img.shields.io/badge/tests-165%20passed-63e6c1.svg)](#开发与测试)
@@ -12,6 +12,9 @@
 <p align="center">
   <img src="https://count.getloli.com/get/@canoe16-qgm?theme=moebooru" alt="Moe Counter" />
 </p>
+
+> 本插件由 AI 辅助制作并由真人实测；受人类开发者与 AI 模型的局限性影响，部分场景仍可能存在问题。如遇到问题，请通过 README 末尾的反馈方式告诉我们。
+
 
 ## 功能一览
 
@@ -50,7 +53,7 @@
 
 ### 通知模板
 
-- 99 个默认可覆盖模板：全局默认 + 本群覆盖
+- 100 个默认可覆盖模板：全局默认 + 本群覆盖
 - 支持文本 / Markdown / 图片（URL、本地路径、HTML）
 - 每模板有当前变量与固定通用变量区，支持示例预览；图片 + 正文支持合并为 Markdown 图文或媒体消息
 

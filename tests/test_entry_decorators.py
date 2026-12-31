@@ -1,3 +1,4 @@
+"""单元测试：AstrBot 入口装饰器。"""
 import ast, unittest
 from _util import ROOT, QGM2
 

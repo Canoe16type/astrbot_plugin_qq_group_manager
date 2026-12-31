@@ -1,3 +1,4 @@
+"""单元测试：处罚记录与撤销。"""
 import tempfile
 import unittest
 from pathlib import Path

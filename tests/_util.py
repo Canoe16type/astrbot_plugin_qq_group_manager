@@ -1,3 +1,4 @@
+"""测试公共工具：插件根路径、包导入与测试辅助。"""
 import sys
 from pathlib import Path
 

@@ -1,3 +1,4 @@
+"""单元测试：1.x → 2.0 功能对齐。"""
 import asyncio, json, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -135,7 +136,7 @@ class ParityFeatureTests(unittest.IsolatedAsyncioTestCase):
         self.obj._remember_recent(InboundMessage(group_id="g1", user_id="u9", username="Bob", text="这是违规词测试", message_id="m9"))
         from astrbot.api.message_components import Reply, Plain
         ev = FakeEvent(sender="u1", message=[Reply(id="REFIDX_1", message_str="x", chain=[Plain("这是违规词测试")])])
-        await self.collect(self.obj.cmd_report(ev))
+        await self.collect(self.obj._impl_cmd_report(ev))
         rows = self.obj.store.recent_verdicts("g1", 5)
         self.assertTrue(rows and rows[0]["result"] == "violation", rows)
         self.assertEqual(rows[0]["user_id"], "u9")
@@ -143,11 +144,11 @@ class ParityFeatureTests(unittest.IsolatedAsyncioTestCase):
     async def test_records_command_lists_and_detail(self):
         vid = self.obj.store.record_verdict("g1", "violation", user_id="u1", source="keyword",
                                             matched=["bad"], reason="hit", action="pending", content_text="bad content")
-        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj.cmd_records(ev, "判定"))
+        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj._impl_cmd_records(ev, "判定"))
         self.assertTrue(("记录与申诉" in self.all_text(ev, out) or "插件处理记录" in self.all_text(ev, out)), self.all_text(ev, out))
-        ev = FakeEvent(sender="u1", role="member"); out = await self.collect(self.obj.cmd_records(ev, "我的"))
+        ev = FakeEvent(sender="u1", role="member"); out = await self.collect(self.obj._impl_cmd_records(ev, "我的"))
         self.assertTrue(("记录与申诉" in self.all_text(ev, out) or "插件处理记录" in self.all_text(ev, out)), self.all_text(ev, out))
-        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj.cmd_records(ev, "详情", str(vid)))
+        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj._impl_cmd_records(ev, "详情", str(vid)))
         self.assertIn("bad content", self.all_text(ev, out))
 
     async def test_appeal_command_and_admin_resolve(self):
@@ -155,51 +156,51 @@ class ParityFeatureTests(unittest.IsolatedAsyncioTestCase):
         self.obj.store.set_group_setting("g1", "appeal_max_per_day", 5)
         vid = self.obj.store.record_verdict("g1", "violation", user_id="u1", source="keyword", result="violation") if False else None
         vid = self.obj.store.record_verdict("g1", "violation", user_id="u1", source="keyword", matched=[], reason="x", action="pending", content_text="x")
-        ev = FakeEvent(sender="u1", role="member"); out = await self.collect(self.obj.cmd_appeal(ev, str(vid), "我觉得不违规"))
+        ev = FakeEvent(sender="u1", role="member"); out = await self.collect(self.obj._impl_cmd_appeal(ev, str(vid), "我觉得不违规"))
         self.assertIn("已进入复核", self.all_text(ev, out))
         appeals = self.obj.store.list_appeals("g1", "pending")
         self.assertEqual(len(appeals), 1)
-        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj.cmd_appeal(ev, "驳回", str(appeals[0]["id"])))
+        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj._impl_cmd_appeal(ev, "驳回", str(appeals[0]["id"])))
         self.assertIn("复核完成", self.all_text(ev, out))
         self.assertEqual(self.obj.store.list_appeals("g1", "pending"), [])
 
     async def test_admin_register_command(self):
-        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj.cmd_admin_register(ev))
+        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj._impl_cmd_admin_register(ev))
         self.assertIn("登记成功", self.all_text(ev, out))
         admins = self.obj.store.list_admins("g1")
         self.assertEqual(admins[0]["user_id"], "u_admin")
-        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj.cmd_admin_register(ev, "取消"))
+        ev = FakeEvent(sender="u_admin"); out = await self.collect(self.obj._impl_cmd_admin_register(ev, "取消"))
         self.assertIn("移除", self.all_text(ev, out))
         self.assertEqual(self.obj.store.list_admins("g1"), [])
 
     async def test_member_commands_and_lexicon_and_rules(self):
         self.obj.members.seen("g1", "u1", "Old", "Nick")
-        out = await self.collect(self.obj.cmd_members(FakeEvent(sender="u_admin"), "备注", "u1", "重点"))
+        out = await self.collect(self.obj._impl_cmd_members(FakeEvent(sender="u_admin"), "备注", "u1", "重点"))
         self.assertTrue(any("备注" in str(x) for x in out), out)
         self.assertEqual(self.obj.store.get_member("g1", "u1")["note"], "重点")
-        out = await self.collect(self.obj.cmd_members(FakeEvent(sender="u_admin"), "改名", "u1", "NewName"))
+        out = await self.collect(self.obj._impl_cmd_members(FakeEvent(sender="u_admin"), "改名", "u1", "NewName"))
         self.assertEqual(self.obj.store.get_member("g1", "u1")["username"], "NewName")
-        out = await self.collect(self.obj.cmd_members(FakeEvent(sender="u_admin"), "删除", "u1"))
+        out = await self.collect(self.obj._impl_cmd_members(FakeEvent(sender="u_admin"), "删除", "u1"))
         self.assertIsNone(self.obj.store.get_member("g1", "u1"))
         # lexicon commands
-        await self.collect(self.obj.cmd_lexicon(FakeEvent(sender="u_admin"), "添加", "L1", "词1,词2"))
-        await self.collect(self.obj.cmd_lexicon(FakeEvent(sender="u_admin"), "重命名", "L1", "L2"))
+        await self.collect(self.obj._impl_cmd_lexicon(FakeEvent(sender="u_admin"), "添加", "L1", "词1,词2"))
+        await self.collect(self.obj._impl_cmd_lexicon(FakeEvent(sender="u_admin"), "重命名", "L1", "L2"))
         self.assertIsNotNone(self.obj.store.get_lexicon("L2"))
-        out = await self.collect(self.obj.cmd_lexicon(FakeEvent(sender="u_admin"), "测试", "这里有词1"))
+        out = await self.collect(self.obj._impl_cmd_lexicon(FakeEvent(sender="u_admin"), "测试", "这里有词1"))
         self.assertTrue(any("violation" in str(x) for x in out), out)
-        await self.collect(self.obj.cmd_lexicon(FakeEvent(sender="u_admin"), "停用", "L2"))
+        await self.collect(self.obj._impl_cmd_lexicon(FakeEvent(sender="u_admin"), "停用", "L2"))
         self.assertEqual(self.obj.store.get_lexicon("L2")["enabled"], 0)
         # rules template
-        out = await self.collect(self.obj.cmd_rules(FakeEvent(sender="u_admin"), "模板", "基础", "应用"))
+        out = await self.collect(self.obj._impl_cmd_rules(FakeEvent(sender="u_admin"), "模板", "基础", "应用"))
         self.assertTrue(any("新增" in str(x) for x in out), out)
         self.assertEqual(len(self.obj.rules.list("g1", enabled_only=False)), 3)
 
     async def test_status_subcommands(self):
-        out = await self.collect(self.obj.cmd_status(FakeEvent(sender="u_admin"), "修复"))
+        out = await self.collect(self.obj._impl_cmd_status(FakeEvent(sender="u_admin"), "修复"))
         self.assertTrue(any("integrity" in str(x) for x in out), out)
-        out = await self.collect(self.obj.cmd_status(FakeEvent(sender="u_admin"), "群"))
+        out = await self.collect(self.obj._impl_cmd_status(FakeEvent(sender="u_admin"), "群"))
         self.assertTrue(any("群 ID" in str(x) for x in out), out)
-        out = await self.collect(self.obj.cmd_status(FakeEvent(sender="u_admin"), "日报"))
+        out = await self.collect(self.obj._impl_cmd_status(FakeEvent(sender="u_admin"), "日报"))
         self.assertTrue(any("今日数据" in str(x) for x in out), out)
 
     async def test_web_onboarding_about_schema(self):

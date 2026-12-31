@@ -1,3 +1,4 @@
+"""单元测试：群规/词库前端交互。"""
 import base64, json, tempfile, unittest
 from pathlib import Path
 from _util import ROOT

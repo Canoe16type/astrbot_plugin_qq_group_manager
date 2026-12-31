@@ -6,6 +6,7 @@ from .timeutil import now_local, now_iso, iso_from_datetime, today_str, sqlite_t
 
 
 class StatsService:
+    """类 StatsService：stats 模块的数据/业务对象。"""
     def __init__(self, store):
         self.store = store
 

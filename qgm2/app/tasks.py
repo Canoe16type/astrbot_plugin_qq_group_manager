@@ -17,6 +17,7 @@ from ..core.common import _format_at, _format_verify_info
 
 
 class BackgroundTasks:
+    """类 BackgroundTasks：tasks 模块的数据/业务对象。"""
     async def _report_loop(self) -> None:
         try:
             while True:
@@ -171,6 +172,7 @@ class BackgroundTasks:
                 _vars_poll = await self._with_bot_vars({"group": gid, "count": len(notify_rows),
                                                           "user": str(notify_rows[0].get("username") or ""),
                                                           "列表": "\n".join(_lines), "list": "\n".join(_lines)}, pid, gid)
+                _vars_poll = self._with_group_vars(_vars_poll, gid)
                 text = render_variables(tpl.get("content", ""), _vars_poll)
                 _sent = False
                 if self.rate_limiter.allow_active(gid, 1):
@@ -225,9 +227,9 @@ class BackgroundTasks:
                     target = str(cfg.get("report_group") or "").strip() or gid
                     w = self.stats.window_stats(1, gid) if self.stats else {}
                     today = self.store.count_verdicts_today(gid)
-                    variables = {"group": gid, "date": day, "count": today.get("total", 0),
+                    variables = self._with_group_vars({"group": gid, "date": day, "count": today.get("total", 0),
                                  "rule": f"违规{today.get('violation', 0)}", "duration": f"处罚{w.get('penalties', 0)}",
-                                 "action": f"消息{w.get('verdicts', 0)}"}
+                                 "action": f"消息{w.get('verdicts', 0)}"}, gid)
                     if await self._send_client_template(client, target, "msg_report_daily", variables):
                         self._report_sent[key] = True
                         self._ctx_log("INFO", "report", "daily_send", bot=pid or "-", group=gid, result="ok",

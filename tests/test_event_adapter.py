@@ -1,3 +1,4 @@
+"""单元测试：event adapter 相关测试。"""
 import unittest
 from _util import QGM2, ROOT
 import sys

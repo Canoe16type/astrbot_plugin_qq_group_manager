@@ -5,6 +5,7 @@ import asyncio
 
 
 class CleanupScheduler:
+    """类 CleanupScheduler：scheduler 模块的数据/业务对象。"""
     def __init__(self, interval_seconds: int, task_fn):
         self.interval = max(30, int(interval_seconds))
         self.task_fn = task_fn

@@ -13,6 +13,7 @@ except Exception:  # pragma: no cover
 
 
 class QQAPIError(RuntimeError):
+    """类 QQAPIError：qq_api 模块的数据/业务对象。"""
     def __init__(self, code: int | str, message: str, *, retryable: bool = False):
         super().__init__(str(message))
         self.code = code
@@ -30,6 +31,7 @@ def _seg(value: str) -> str:
 
 
 class QQOpenAPIClient:
+    """类 QQOpenAPIClient：qq_api 模块的数据/业务对象。"""
     API_BASE = "https://api.sgroup.qq.com"
     TOKEN_URL = "https://bots.qq.com/app/getAppAccessToken"
 

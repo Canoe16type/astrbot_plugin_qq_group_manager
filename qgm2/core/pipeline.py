@@ -17,6 +17,7 @@ def _keywords(value) -> list[str]:
 
 
 class ModerationPipeline:
+    """类 ModerationPipeline：pipeline 模块的数据/业务对象。"""
     def __init__(self, store, engine: ModerationEngine | None = None, model_caller=None):
         self.store = store
         self.engine = engine or ModerationEngine()
@@ -128,24 +129,29 @@ class ModerationPipeline:
                 category_public=str(res.get("category_public") or ""),
                 confidence=float(res.get("confidence") or 0),
                 cached_tokens=int(res.get("cached_tokens") or 0),
+                cache_hit=(1 if res.get("cache_hit") else 0),
             )
             res["verdict_id"] = vid
         return res
 
     async def handle_text_async(self, group_id: str, user_id: str, text: str, username: str = "",
                                 extra_keywords: list[str] | None = None, *, force: bool = False, origin: str = "",
-                                meta: dict | None = None) -> dict:
+                                meta: dict | None = None, use_cache: bool = True) -> dict:
         """Async version: keyword/cache first, optional AstrBot model call if needs_model."""
         res = self.handle_text(group_id, user_id, text, username, extra_keywords, force=force, origin=origin, meta=meta)
         if res.get("result") != "needs_model" or self.model_caller is None:
             return res
         cfg = self.store.all_group_settings(group_id)
         try:
-            out = await self.model_caller(group_id, text, cfg, res)
+            try:
+                out = await self.model_caller(group_id, text, cfg, res, use_cache=use_cache)
+            except TypeError:
+                out = await self.model_caller(group_id, text, cfg, res)
             if not isinstance(out, dict) or out.get("result") not in ("normal", "violation"):
                 raise ValueError("invalid model result")
             res = {**res, "result": out["result"], "source": "model", "matched": [],
-                   "reason": str(out.get("reason") or "")[:300], "cache_hit": False}
+                   "reason": str(out.get("reason") or "")[:300],
+                   "cache_hit": bool(out.get("cache_hit") or out.get("model_cache_hit"))}
             for _k in ("category_code", "category_label", "category_desc", "category_public",
                        "severity", "severity_label", "confidence",
                        "prompt_tokens", "completion_tokens", "total_tokens", "cached_tokens"):

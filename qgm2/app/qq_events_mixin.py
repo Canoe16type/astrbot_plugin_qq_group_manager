@@ -63,6 +63,7 @@ from ..core import rule_templates
 from ..core import categories
 from ..core.penalty import plan_penalty, severity_seconds
 from ..core.common import (
+    extract_group_owner,
     PLUGIN_NAME, PLUGIN_VERSION, L_ACTION_CN, _split_id_tokens, _to_rfc3339,
     _parse_json_loose, _format_at, _format_verify_info, _format_selfcheck,
     short_openid,
@@ -122,6 +123,7 @@ def _query_arg(name, default=''):
 
 
 class QQEventsMixin:
+    """类 QQEventsMixin：qq_events_mixin 模块的数据/业务对象。"""
     def _panel_values(self) -> dict:
         """中文说明：汇总群管面板/状态展示所需的字段值。"""
         cfg = getattr(self, 'config', None)
@@ -302,28 +304,46 @@ class QQEventsMixin:
             if role and _reg_on:
                 try: self.store.update_member_fields(gid, uid, role=role)
                 except Exception: pass
+            _is_rejoin = bool(prev and prev.get("status") == "left")
+            _rejoin_admin = _is_rejoin and bool(cfg.get("rejoin_notify", False))
             if bool(cfg.get("welcome_enabled", False)):
-                key = "msg_welcome_rejoin" if (prev and prev.get("status") == "left") else "msg_welcome_after_approve"
+                key = "msg_welcome_rejoin" if (_is_rejoin and bool(cfg.get("rejoin_copy", True))) else "msg_welcome_after_approve"
+                _suffix = self._admin_mentions(gid) if _rejoin_admin else ""
                 await self._event_send_template(gid, platform_id, key, {
                     "_uid": uid, "avatar": avatar,
                     "user": username or uid, "username": username or uid, "group": gid, "short": short_openid(uid),
                     "join_count": (int(prev.get("join_count") or 0) + 1) if prev else 1,
-                    "leave_count": int(prev.get("leave_count") or 0) if prev else 0})
+                    "leave_count": int(prev.get("leave_count") or 0) if prev else 0}, suffix=_suffix)
+            elif _rejoin_admin:
+                _jc = int(prev.get("join_count") or 0) + 1
+                await self._notify_event_admins(gid, platform_id,
+                    f"成员 {username or uid} 重新加入本群（第 {_jc} 次入群，历史退群 {int(prev.get('leave_count') or 0)} 次）",
+                    kind="rejoin_notify")
             self.store.audit("INFO", "qq_events", f"member add group={gid[:8]} tail={uid[-6:]}", actor=username or ("成员尾号 " + uid[-6:]), bot=str(platform_id or "-"), group=gid, action="成员入群", content=f"成员 {username or uid[-6:]} 加入群聊", result="成功")
             return
         if kind == "group_member_remove" and uid:
             cfg = self.store.all_group_settings(gid)
-            changed = self.members.mark_left(gid, uid) if (self.members is not None and bool(cfg.get("member_registry_enabled", True))) else False
+            _reg_on = bool(cfg.get("member_registry_enabled", True))
+            changed = self.members.mark_left(gid, uid) if (self.members is not None and _reg_on) else False
             row = self.store.get_member(gid, uid) or {}
-            uname = str(row.get("username") or ("成员***" + uid[-6:]))
+            uname = str(data.get("username") or data.get("nickname") or row.get("username") or ("成员***" + uid[-6:]))
             lv = int(row.get("leave_count") or 0)
-            if changed and bool(cfg.get("member_remove_notify", False)):
-                _vars = {"user": uname, "username": uname, "成员昵称": uname, "group": gid, "short": short_openid(uid),
-                         "简短信息": short_openid(uid), "join_count": int(row.get("join_count") or 0), "leave_count": lv,
+            _admin_on = bool(cfg.get("member_remove_notify", False))
+            if bool(cfg.get("member_leave_notify", False)):
+                _vars = {"_uid": uid, "user": uname, "username": uname, "成员昵称": uname, "group": gid,
+                         "short": short_openid(uid), "简短信息": short_openid(uid),
+                         "join_count": int(row.get("join_count") or 0), "leave_count": lv,
                          "退群次数": lv, "今日退群": 1, "附加信息": ""}
-                await self._event_send_template(gid, platform_id,
-                                                "msg_member_leave_rejoin" if lv > 1 else "msg_member_remove_notify", _vars)
-            self.store.audit("INFO", "qq_events", f"member remove group={gid[:8]} tail={uid[-6:]}", actor=uname, bot=str(platform_id or "-"), group=gid, action="成员退群", content=f"成员 {uname} 离开群聊", result="成功")
+                # 管理员提醒作为同一条退群消息末尾的 @ 管理员，不再单独发第二条
+                _leave_key = "msg_member_leave_rejoin" if (lv > 1 and bool(cfg.get("rejoin_copy", True))) else "msg_member_remove_notify"
+                await self._event_send_template(gid, platform_id, _leave_key, _vars,
+                                                suffix=(self._admin_mentions(gid) if _admin_on else ""))
+            elif _admin_on:
+                await self._notify_event_admins(gid, platform_id,
+                    f"成员 {uname} 退出了群聊（历史退群 {lv} 次）", kind="remove_notify")
+            self.store.audit("INFO", "qq_events", f"member remove group={gid[:8]} tail={uid[-6:]}",
+                             actor=uname, bot=str(platform_id or "-"), group=gid, action="成员退群",
+                             content=f"成员 {uname}（{short_openid(uid)}）退出群聊", result="成功")
             return
         if kind == "group_join_request" and uid:
             cfg = self.store.all_group_settings(gid)
@@ -342,7 +362,7 @@ class QQEventsMixin:
             if data.get("auto_approved") or data.get("is_auto_approve"):
                 if _approval_notify_ok:
                     await self._event_send_template(gid, platform_id, "msg_join_request_auto_approved",
-                                                     {"成员昵称": row.get("username") or short_openid(uid), "user": row.get("username") or short_openid(uid),
+                                                     {"成员昵称": row.get("username") or uid, "user": row.get("username") or uid,
                                                       "策略": str(data.get("strategy_name") or data.get("strategy_id") or "自动审批"),
                                                       "group": gid},
                                                      event_id=str(data.get("_event_id") or ""))
@@ -361,6 +381,7 @@ class QQEventsMixin:
                 _list2 = f"1. {_at2}" + (f"｜{_vinfo2[:60]}" if _vinfo2 else "")
                 _vars_ev = await self._with_bot_vars({"group": gid, "count": 1, "user": row["username"],
                                                       "列表": _list2, "list": _list2}, platform_id, gid)
+                _vars_ev = self._with_group_vars(_vars_ev, gid)
                 text = render_variables(tpl.get("content", ""), _vars_ev)
                 client = get_qq_client(self.context, platform_id)
                 if client is not None and self.rate_limiter.allow_active(gid, 1):
@@ -546,8 +567,13 @@ class QQEventsMixin:
             if client is None:
                 return
             data = await client.get_group_info(gid)
+            if self.store is None:
+                return
+            owner = extract_group_owner(data)
+            if owner:
+                self.store.set_group_owner(gid, owner)
             name = str((data or {}).get("group_name") or (data or {}).get("name") or "").strip()[:120]
-            if not name or self.store is None:
+            if not name:
                 return
             # 竞态保护：请求期间可能已有其他路径写入了群名
             latest = self.store.get_group(gid) or row
@@ -588,8 +614,20 @@ class QQEventsMixin:
             lv = str(level or "INFO").upper().replace("WARNING", "WARN")
             if ranks.get(lv, 20) < ranks.get(str(cfg.get("log_level") or "DEBUG").upper(), 10):
                 return
-            if bool(cfg.get("log_concise", False)) and lv == "INFO" and op in {"receive", "poll_start", "cleanup_start", "cleanup_run", "pipeline_start", "send", "admin_check"}:
-                lv = "DEBUG"; level = "DEBUG"
+            if bool(cfg.get("log_concise", False)):
+                # 简洁模式：压制 DEBUG；INFO 仅保留决策/处罚/审核/申诉/失败等关键日志
+                if lv == "DEBUG":
+                    return
+                if lv == "INFO":
+                    _res = str(result or "").lower()
+                    _op = str(op or "").lower()
+                    _mod = str(module or "").lower()
+                    _keep_ops = {"violation", "normal", "decision", "smart_plan", "penalty", "punish", "mute", "recall",
+                                 "kick", "ban", "reject", "approve", "approved", "denied", "failed", "error",
+                                 "resolved", "todo", "notify_admins"}
+                    _keep_mods = {"moderation", "action", "appeal", "penalty"}
+                    if not (_res in {"failed", "error", "fail"} or _op in _keep_ops or _mod in _keep_mods):
+                        return
         except Exception:
             pass
         try: self.log_buffer.add(level, module, message, bot=bot, group=group, op=op, result=result, actor=actor, content=content)
@@ -623,6 +661,35 @@ class QQEventsMixin:
     def _is_plugin_allowed_for_platform(self, platform_id: str, umo: str = "") -> bool:
         """兼容方法：委托给统一守卫做完整准入判断（含真实会话 umo）。"""
         return is_plugin_allowed_for_platform(getattr(self, "context", None), platform_id, umo)
+    def _admin_mentions(self, group_id: str) -> str:
+        """管理提醒名单（群主 + 已登记管理员）的 @ 前缀文本。"""
+        try:
+            rows = self.store.list_reminder_admins(group_id) if self.store else []
+            return " ".join(f'<qqbot-at-user id="{str(r.get("user_id") or "")}" />' for r in rows[:5] if r.get("user_id"))
+        except Exception:
+            return ""
+
+    async def _notify_event_admins(self, group_id: str, platform_id: str, text: str, kind: str = "member_event") -> bool:
+        """@本群管理员名单发送成员事件提醒（member_remove_notify / rejoin_notify 使用）。"""
+        try:
+            rows = self.store.list_reminder_admins(group_id) if self.store else []
+            if not rows:
+                return False
+            client = get_qq_client(self.context, platform_id) if hasattr(self, "context") else None
+            if client is None:
+                return False
+            mentions = self._admin_mentions(group_id)
+            msg = (mentions + " " + text).strip()
+            if self.rate_limiter.allow_active(group_id, 1):
+                await client.send_group_message(group_id, msg, markdown=True)
+                _b, _g = self._scope_parts(group_id)
+                self._ctx_log("INFO", "member", kind, bot=_b, group=_g, result="ok", detail=f"admins={len(rows)}")
+                return True
+        except Exception as exc:
+            _b, _g = self._scope_parts(group_id)
+            self._ctx_log("WARN", "member", kind, bot=_b, group=_g, result="failed", detail=f"error={type(exc).__name__}: {str(exc)[:100]}")
+        return False
+
     def _spawn_bg(self, coro):
         """受管后台任务：卸载后拒绝新建；统一登记，terminate 时取消。"""
         if getattr(self, "_unloaded", False):

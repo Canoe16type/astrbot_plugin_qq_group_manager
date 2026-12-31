@@ -135,6 +135,7 @@ def lexicon_item_count(row: dict) -> int:
 
 
 class LexiconService:
+    """类 LexiconService：lexicon 模块的数据/业务对象。"""
     def __init__(self, store):
         self.store = store
         self._cache: dict[str, dict] = {}

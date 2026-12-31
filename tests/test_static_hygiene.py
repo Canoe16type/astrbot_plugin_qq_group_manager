@@ -1,3 +1,4 @@
+"""单元测试：static hygiene 相关测试。"""
 import ast
 import sys
 import unittest

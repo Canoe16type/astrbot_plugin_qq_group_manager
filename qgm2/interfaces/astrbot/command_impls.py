@@ -23,6 +23,7 @@ from ...core.media_download import download_media
 from ...core.backup import backup_sqlite, list_backups, restore_sqlite
 from ...core import rule_templates, categories
 from ...core.common import (
+    member_display_name,
     PLUGIN_VERSION, _format_at, _format_verify_info, _format_selfcheck, short_openid,
 )
 
@@ -30,6 +31,7 @@ ALLOWED_SETTINGS = {"log_level": str, "enable_test_mode": bool}
 
 
 class CommandImpls:
+    """类 CommandImpls：command_impls 模块的数据/业务对象。"""
     async def _impl_cmd_help(self, event: AstrMessageEvent):
         """中文说明：命令：显示 /群管 帮助说明和可用子命令。"""
         if self.store is not None:
@@ -47,8 +49,10 @@ class CommandImpls:
             else:
                 return
         yield event.plain_result('QQ官机群管理（/群管 指令组）\n【审核】/群管 举报（引用消息）｜审核 状态｜审核 试跑 开|关｜审核 测试 <文本>｜审核 自我介绍\n【处罚】禁言 <@/openid> [分钟]｜禁言 名单｜解除 <@/openid>｜撤回 <消息ID>｜踢人 <@/openid> [理由]｜撤销 <处罚ID> [理由]\n【审批】入群申请｜通过 <openid>｜拒绝 <openid> [理由]｜自动审批 列表\n【群规/词库】群规 列表|添加|设置|启用|停用|删除|清空|模板｜词库 列表|添加|启用|停用|重命名|测试|导出\n【成员】成员 列表|查|改名|备注|删除|退群|清理｜管理登记 [列表|取消]\n【记录/申诉】记录 判定|禁言|撤回|踢人|我的|详情 <id>|汇总｜申诉 <判定ID> [理由]｜申诉列表\n【系统】状态 [群|群名|修复|日报]｜自检｜设置｜模板｜模板发送｜备份 创建|列表|恢复｜群信息')
-    async def _impl_cmd_status(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_status(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：查看插件运行状态（版本、数据库、模型、缓存等）。"""
+        _all = [str(x) for x in raw_args if str(x or "").strip()]
+        a = _all[0] if _all else ""; b = _all[1] if len(_all) > 1 else ""
         sub = str(a or "").strip()
         checks = run_selfcheck(self.store, self.data_dir)
         bad = [c for c in checks if c.get("status") != "ok"]
@@ -159,9 +163,9 @@ class CommandImpls:
             yield event.plain_result(f"已保存：{key} = {value}")
         except Exception as exc:
             yield event.plain_result(f"保存失败：{type(exc).__name__}")
-    async def _impl_cmd_templates(self, event: AstrMessageEvent, a: str='', b: str='', c: str='', d: str=''):
+    async def _impl_cmd_templates(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：列出可用消息模板及当前内容。"""
-        args = [x for x in [a, b, c, d] if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
         if self.store is None:
             yield event.plain_result('SQLite 不可用，当前为维护模式。')
         else:
@@ -199,6 +203,106 @@ class CommandImpls:
             yield event.plain_result(f"已保存本群模板：{key} [{row['type']}]")
         except Exception as exc:
             yield event.plain_result(f"保存失败：{type(exc).__name__}")
+    async def _impl_cmd_approval(self, event: AstrMessageEvent, *args):
+        """命令：/群管 审批 [页码|全部 [页码]|通过 <目标>|拒绝 <目标> [理由]]。"""
+        from ...core.common import member_display_name
+        if not self._is_admin(event):
+            _m = await self._report_send(event, "msg_not_admin", {}, "仅管理员可以审批。")
+            if _m: yield _m
+            return
+        if not self._feature_on("enable_approval"):
+            yield event.plain_result("入群审批功能已在全局设置中关闭。"); return
+        args = [str(x) for x in args if str(x).strip()]
+        sub = args[0] if args else ""
+        low = sub.lower()
+        # 处理：通过 / 拒绝（兼容别名）
+        if sub in {"通过", "同意", "同意通过", "approve", "过"} or low in {"approve", "ok"}:
+            target = args[1] if len(args) > 1 else ""
+            if not target:
+                yield event.plain_result("用法：/群管 审批 通过 <序号|@成员|openid|昵称>"); return
+            async for _item in self._impl_cmd_approve(event, target):
+                yield _item
+            return
+        if sub in {"拒绝", "驳回", "reject", "拒", "no"} or low in {"reject", "deny"}:
+            target = args[1] if len(args) > 1 else ""
+            if not target:
+                yield event.plain_result("用法：/群管 审批 拒绝 <序号|@成员|openid|昵称> [理由]"); return
+            reason = args[2:]
+            async for _item in self._impl_cmd_reject(event, target, *reason):
+                yield _item
+            return
+        # 列表 / 全部 [页码]
+        all_groups = (sub in {"全部", "all"} or low == "all")
+        page_tokens = args[1:] if all_groups else args
+        page = 1; per = 10
+        for tok in page_tokens:
+            if str(tok).isdigit(): page = max(1, int(tok)); break
+        gid = self._event_gid(event)
+        items = []  # [(uid, name, verify, group_label, jrid)]
+        if all_groups:
+            try:
+                groups = self.store.list_groups() if self.store else []
+            except Exception:
+                groups = []
+            for g in groups:
+                g_id = str(g.get("group_id") or ""); g_name = str(g.get("remote_name") or g.get("alias") or g_id)
+                # 优先本地待处理，再尝试 QQ 当前接口
+                rows_local = []
+                try: rows_local = self.store.list_join_requests(g_id, "pending") if self.store else []
+                except Exception: rows_local = []
+                if rows_local:
+                    for r in rows_local:
+                        uid = str(r.get("member_openid") or "")
+                        nm = member_display_name({"username": r.get("username")}, uid)
+                        items.append((uid, nm, str(r.get("verify_info") or ""), g_name, ""))
+                else:
+                    try:
+                        cli = self._qq_client_for_group(g_id)
+                        if cli is not None:
+                            data = await cli.get_join_requests(g_id, limit=50)
+                            for r in self._normalize_join_rows(data):
+                                uid = str(r.get("member_openid") or r.get("openid") or "")
+                                nm = str(r.get("username") or r.get("nickname") or "") or uid
+                                items.append((uid, nm, str(r.get("verify_info") or ""), g_name, str(r.get("join_request_id") or "")))
+                    except Exception:
+                        pass
+        else:
+            cli = self._qq_client_for_event(event)
+            if cli is None:
+                yield event.plain_result("无法获取 QQ 官机凭据，请检查 AstrBot 平台配置。"); return
+            try:
+                data = await cli.get_join_requests(gid, limit=50)
+                for r in self._normalize_join_rows(data):
+                    uid = str(r.get("member_openid") or r.get("openid") or "")
+                    nm = str(r.get("username") or r.get("nickname") or "") or uid
+                    items.append((uid, nm, str(r.get("verify_info") or ""), "", str(r.get("join_request_id") or "")))
+            except Exception as exc:
+                yield event.plain_result(f"拉取入群申请失败：{type(exc).__name__}"); return
+        if not items:
+            yield event.plain_result("当前没有待处理的入群申请。"); return
+        total_pages = max(1, (len(items) + per - 1) // per)
+        page = min(page, total_pages)
+        chunk = items[(page - 1) * per: page * per]
+        scope = "全部群" if all_groups else "本群"
+        lines = [f"待处理入群申请（{scope}，共 {len(items)} 条，第 {page}/{total_pages} 页）："]
+        base_no = (page - 1) * per
+        for i, (uid, nm, verify, gname, _jrid) in enumerate(chunk, 1):
+            idx = base_no + i
+            extra = f"｜群：{gname}" if gname else ""
+            vtxt = f"｜验证信息：{verify[:40]}" if verify else ""
+            lines.append(f"{idx}. {nm}（{uid}）{vtxt}{extra}")
+        lines.append("处理：/群管 审批 通过 <序号> ｜ /群管 审批 拒绝 <序号> [理由]")
+        if total_pages > 1:
+            lines.append("翻页：/群管 审批 <页码>" + ("（或 /群管 审批 全部 <页码>）" if all_groups else ""))
+        yield event.plain_result("\n".join(lines))
+
+    @staticmethod
+    def _normalize_join_rows(data):
+        if isinstance(data, list): rows = data
+        elif isinstance(data, dict): rows = data.get("requests") or data.get("list") or data.get("data") or []
+        else: rows = []
+        return [r for r in rows if isinstance(r, dict)]
+
     async def _impl_cmd_approve(self, event: AstrMessageEvent, member_openid: str = ""):
         """中文说明：命令：通过指定成员的入群申请（必须携带 join_request_id）。"""
         if not self._is_admin(event):
@@ -268,7 +372,7 @@ class CommandImpls:
             self._log_event_error(event, "qq_api", exc, op="cmd_reject")
             _m = await self._report_send(event, "msg_approve_failed", {"错误信息": f"{exc.code} {exc.message}", "error": f"{exc.code} {exc.message}"}, f"审批失败：{exc.code} {exc.message}")
             if _m: yield _m
-    async def _impl_cmd_mute(self, event: AstrMessageEvent, member_openid: str = "", minutes: int = 10):
+    async def _impl_cmd_mute(self, event: AstrMessageEvent, member_openid: str = "", minutes=10, reason: str = ""):
         """中文说明：命令：禁言目标成员，支持解析 @/openid/昵称与时长参数。"""
         if not self._is_admin(event):
             _m = await self._report_send(event, "msg_not_admin", {}, "仅管理员可以禁言。")
@@ -282,7 +386,17 @@ class CommandImpls:
                 _m = await self._report_send(event, "msg_mute_list_empty", {}, "当前没有生效中的禁言记录。")
                 if _m: yield _m
                 return
-            lines = [f"#{r['id']} {short_openid(r.get('user_id'))} {r.get('reason') or '-'} verdict={r.get('verdict_id') or 0}" for r in rows[:20]]
+            _gid = self._event_gid(event)
+            _lines = []
+            for r in rows[:20]:
+                _uid = str(r.get("user_id") or "")
+                _mem = None
+                try: _mem = self.store.get_member(_gid, _uid)
+                except Exception: _mem = None
+                from ...core.common import member_display_name
+                _who = member_display_name(_mem, _uid)
+                _lines.append(f"#{r['id']} {_who} {r.get('reason') or '-'} verdict={r.get('verdict_id') or 0}")
+            lines = _lines
             _m = await self._report_send(event, "msg_mute_list", {"列表": "\n".join(lines)}, "生效中的禁言记录：\n" + "\n".join(lines))
             if _m: yield _m
             return
@@ -296,6 +410,14 @@ class CommandImpls:
         member_openid, _merr = self._resolve_member(event, gid, member_openid)
         if not member_openid:
             yield event.plain_result(_merr or "无法解析成员，请 @成员 或填写 openid。"); return
+        if minutes is None:
+            _m = await self._report_send(event, "msg_duration_invalid", {}, "禁言时长格式无效，请用 1分钟 / 1m / 60s / 1小时 或纯数字分钟。")
+            if _m: yield _m
+            return
+        try:
+            minutes = int(minutes)
+        except Exception:
+            minutes = 0
         if minutes <= 0 or minutes > 43200:
             _m = await self._report_send(event, "msg_duration_invalid", {}, "禁言时长需在 1–43200 分钟之间")
             if _m: yield _m
@@ -312,9 +434,14 @@ class CommandImpls:
         try:
             await client.restrict_chat_setting(self._event_gid(event), member_openid, op="add", mute_expire_at=expire)
             if self.store: self.store.audit("INFO", "mute", f"mute tail={member_openid[-6:]} minutes={minutes}")
-            if self.penalties: self.penalties.record(self._event_gid(event), member_openid, "mute", reason=f"{minutes}min · {self._settings().get('default_mute_reason') or '违反群规'}", verdict_id=0)
-            _vars = {"user": member_openid, "username": short_openid(member_openid), "group": self._event_gid(event),
-                     "duration": minutes, "duration_text": f"{minutes} 分钟", "reason": str(self._settings().get("default_mute_reason") or "违反群规")}
+            if self.penalties: self.penalties.record(self._event_gid(event), member_openid, "mute", reason=f"{minutes}min · {str(reason or '').strip() or self._settings().get('default_mute_reason') or '违反群规'}", verdict_id=0)
+            _reason_txt = str(reason or "").strip() or str(self._settings().get("default_mute_reason") or "违反群规")
+            _vars = {"_uid": member_openid, "group": self._event_gid(event),
+                     "duration": minutes, "duration_text": f"{minutes} 分钟", "reason": _reason_txt}
+            _mem = None
+            try: _mem = self.store.get_member(self._event_gid(event), member_openid) if self.store else None
+            except Exception: _mem = None
+            # 由 _inject_member_vars 统一补齐成员昵称/@成员与头像
             _m = await self._report_send(event, "msg_mute_success", _vars, f"已禁言 {minutes} 分钟。")
             if _m: yield _m
         except QQAPIError as exc:
@@ -341,7 +468,7 @@ class CommandImpls:
         try:
             await client.restrict_chat_setting(self._event_gid(event), member_openid, op="del")
             if self.store: self.store.audit("INFO", "mute", f"unmute tail={member_openid[-6:]}")
-            _m = await self._report_send(event, "msg_unmute_success", {"user": member_openid, "username": short_openid(member_openid), "group": self._event_gid(event)}, "已解除禁言。")
+            _m = await self._report_send(event, "msg_unmute_success", {"_uid": member_openid, "group": self._event_gid(event)}, "已解除禁言。")
             if _m: yield _m
         except QQAPIError as exc:
             self._log_event_error(event, "qq_api", exc, op="cmd_unmute")
@@ -438,7 +565,14 @@ class CommandImpls:
             if self.store: self.store.audit("INFO", "kick", f"kick count={len(ids)}")
             if self.penalties:
                 for oid in ids: self.penalties.record(self._event_gid(event), oid, "kick")
-            _m = await self._report_send(event, "msg_kick_success", {"成员列表": "、".join(short_openid(x) for x in ids), "编号": 0, "names": "、".join(short_openid(x) for x in ids)}, f"已提交移除：{len(ids)} 人。")
+            from ...core.common import member_display_name as _md
+            _knames = []
+            for _x in ids:
+                _km = None
+                try: _km = self.store.get_member(gid, _x)
+                except Exception: _km = None
+                _knames.append(_md(_km, _x))
+            _m = await self._report_send(event, "msg_kick_success", {"成员列表": "、".join(_knames), "编号": 0, "names": "、".join(_knames)}, f"已提交移除：{len(ids)} 人。")
             if _m: yield _m
         except QQAPIError as exc:
             self._log_event_error(event, "qq_api", exc, op="cmd_kick")
@@ -449,9 +583,9 @@ class CommandImpls:
             else:
                 _m = await self._report_send(event, "msg_kick_fail", {"错误信息": f"{exc.code} {exc.message}", "error": f"{exc.code} {exc.message}"}, f"移除失败：{exc.code} {exc.message}")
             if _m: yield _m
-    async def _impl_cmd_auto_approval(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_auto_approval(self, event: AstrMessageEvent, action: str = "列表", *raw_args):
         """中文说明：命令：配置入群自动审批规则。"""
-        args = [x for x in (a, b, c, d) if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
         if not self._is_admin(event):
             _m = await self._report_send(event, "msg_not_admin", {}, "仅管理员可以操作自动审批策略。")
             if _m: yield _m
@@ -504,9 +638,9 @@ class CommandImpls:
             yield event.plain_result(f"自动审批操作失败：{exc.code} {exc.message}")
         except Exception as exc:
             yield event.plain_result(f"自动审批参数错误：{type(exc).__name__} {str(exc)[:80]}")
-    async def _impl_cmd_members(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_members(self, event: AstrMessageEvent, action: str = "列表", *raw_args):
         """中文说明：命令：查询成员档案与进退群统计。"""
-        args = [x for x in (a, b, c, d) if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
         if not self._is_admin(event):
             _m = await self._report_send(event, "msg_not_admin", {}, "仅管理员可以管理成员档案。")
             if _m: yield _m
@@ -556,14 +690,14 @@ class CommandImpls:
                 yield event.plain_result(f"openid={r['openid']}\n用户昵称={r['username'] or '-'}\n群昵称={r['group_nickname'] or '-'}\n备注={r['note'] or '-'}\n状态={r['status']}\n入群次数={r.get('join_count',0)}｜退群次数={r.get('leave_count',0)}")
         elif action in {"改名", "设置"} and len(args) >= 2:
             ok = self.store.update_member_fields(gid, args[0], username=" ".join(args[1:])[:80])
-            yield event.plain_result(f"已更新昵称：{short_openid(args[0])}" if ok else "成员不存在或昵称为空。")
+            yield event.plain_result(f"已更新昵称：{args[0]}" if ok else "成员不存在或昵称为空。")
         elif action == "备注" and args:
             note = " ".join(args[1:])[:300] if len(args) >= 2 else ""
             ok = self.store.update_member_fields(gid, args[0], note=note)
-            yield event.plain_result(f"备注已更新：{short_openid(args[0])} → {note or '（空）'}" if ok else "成员不存在。")
+            yield event.plain_result(f"备注已更新：{args[0]} → {note or '（空）'}" if ok else "成员不存在。")
         elif action in {"删除", "删"} and args:
             ok = self.store.delete_member(gid, args[0])
-            yield event.plain_result(f"已从档案删除：{short_openid(args[0])}" if ok else "成员不存在。")
+            yield event.plain_result(f"已从档案删除：{args[0]}" if ok else "成员不存在。")
         elif action == "退群" and args:
             ok = self.members.mark_left(gid, args[0])
             yield event.plain_result("已标记退群并累计退群次数。" if ok else "成员不存在或已退群。")
@@ -608,9 +742,9 @@ class CommandImpls:
                 "/群管 成员 删除 <openid>\n"
                 "/群管 成员 退群 <openid>｜清理｜拉取 [openid]"
             )
-    async def _impl_cmd_lexicon(self, event: AstrMessageEvent, action: str='列表', a: str='', b: str='', c: str='', d: str=''):
+    async def _impl_cmd_lexicon(self, event: AstrMessageEvent, action: str='列表', *raw_args):
         """中文说明：命令：查询/管理词库词条。"""
-        args = [x for x in [a, b, c, d] if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
         if self.lexicons is None or self.store is None:
             yield event.plain_result('SQLite 不可用，当前为维护模式。')
             return
@@ -705,9 +839,9 @@ class CommandImpls:
                                                     yield event.plain_result(f"已保存词库：{row['name']}（{len(words)} 词）")
                                             else:
                                                 yield event.plain_result('用法：/群管 词库 列表｜添加 <名称> <词1,词2>｜删除 <名称>\n/群管 词库 详情|导出 <名称>｜启用|停用 <名称>｜重命名 <旧> <新>｜应用 <名称>｜测试 <文本>')
-    async def _impl_cmd_rules(self, event: AstrMessageEvent, action: str = "列表", a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_rules(self, event: AstrMessageEvent, action: str = "列表", *raw_args):
         """中文说明：命令：查看或修改本群群规。"""
-        args = [x for x in (a, b, c, d) if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
         if self.rules is None:
             yield event.plain_result("SQLite 不可用，当前为维护模式。"); return
         gid = self._event_gid(event)
@@ -743,8 +877,15 @@ class CommandImpls:
                 _m = await self._report_send(event, "mod_need_admin", {}, "仅管理员可以修改群规。")
                 if _m: yield _m
                 return
-            rid = self.rules.add(gid, " ".join(args))
-            yield event.plain_result(f"已添加规则 #{rid}。")
+            from ...core.common import parse_rule_add
+            parsed = parse_rule_add(" ".join(args))
+            if not parsed:
+                yield event.plain_result("群规格式无效。用法：/群管 群规 添加 名称 | 说明 | 时长（如 10分钟/1小时，省略默认 1 小时）"); return
+            _content, _sev, _mins, _name, _desc = parsed
+            rid = self.rules.add(gid, _content, _sev, _mins)
+            _sev_cn = {"low": "低", "normal": "普通", "high": "高"}.get(_sev, _sev)
+            _dur_cn = f"{_mins} 分钟" if _mins < 60 or _mins % 60 else f"{_mins // 60} 小时"
+            yield event.plain_result(f"已添加规则 #{rid}：{_content}（严重度：{_sev_cn}，禁言 {_dur_cn}）")
         elif action == "设置" and len(args) >= 2:
             if not self._is_admin(event):
                 _m = await self._report_send(event, "mod_need_admin", {}, "仅管理员可以修改群规。")
@@ -781,9 +922,9 @@ class CommandImpls:
             yield event.plain_result(f"已清空：{self.rules.clear(gid)} 条。")
         else:
             yield event.plain_result("用法：/群管 群规 列表|模板 [名称] [应用]|添加 <文本>|设置 <id> <内容>|启用|停用 <id>|删除 <id>|清空")
-    async def _impl_cmd_revoke_penalty(self, event: AstrMessageEvent, penalty_id: str = "", a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_revoke_penalty(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：撤销一条已生效的处罚记录（可逆动作）。"""
-        tokens = [str(x).strip() for x in (penalty_id, a, b, c, d) if str(x or "").strip()]
+        tokens = [str(x).strip() for x in raw_args if str(x or "").strip()]
         reason_tokens: list[str] = []
         if not self._is_admin(event):
             yield event.plain_result("仅管理员可以撤销处罚。"); return
@@ -847,16 +988,17 @@ class CommandImpls:
             await client.restrict_chat_setting(gid, row["user_id"], op="del")
             ok = self.penalties.mark_revoked(pid, str(event.get_sender_id() or ""), " ".join(reason))
             if self.store: self.store.audit("INFO", "penalty", f"revoke id={pid} ok={ok}")
-            _vars = {"_uid": row.get("user_id") or "", "判定编号": row.get("verdict_id") or pid, "成员": short_openid(row.get("user_id")), "user": short_openid(row.get("user_id")),
+            _vars = {"_uid": row.get("user_id") or "", "判定编号": row.get("verdict_id") or pid, "成员": str((self.store.get_member(gid, str(row.get("user_id") or "")) or {}).get("username") or row.get("user_id") or ""), "user": str((self.store.get_member(gid, str(row.get("user_id") or "")) or {}).get("username") or row.get("user_id") or ""),
                      "处罚内容": f"{row.get('action_type')} #{pid}", "解除禁言": "已解除" if ok else "未确认",
-                     "操作人": short_openid(str(event.get_sender_id() or "")), "原因行": ("\n- 原因：" + " ".join(reason)) if reason else ""}
+                     "操作人": str(event.get_sender_id() or ""), "原因行": ("\n- 原因：" + " ".join(reason)) if reason else ""}
             _m = await self._report_send(event, "msg_mod_revoke", _vars, "已解除禁言并撤销处罚记录。" if ok else "QQ 操作成功，但记录状态未更新。")
             if _m: yield _m
         except QQAPIError as exc:
             self._log_event_error(event, "qq_api", exc, op="cmd_revoke_penalty")
             yield event.plain_result(f"撤销失败：{exc.code} {exc.message}")
-    async def _impl_cmd_backup(self, event: AstrMessageEvent, action: str='创建', name: str=''):
+    async def _impl_cmd_backup(self, event: AstrMessageEvent, action: str='创建', *raw_args):
         """中文说明：命令：创建/查看/恢复数据备份。"""
+        name = " ".join(str(x) for x in raw_args if str(x or "").strip())
         if not self._is_admin(event):
             yield event.plain_result('仅管理员可以备份/恢复。')
             return
@@ -912,8 +1054,10 @@ class CommandImpls:
                 except QQAPIError as exc:
                     self._log_event_error(event, 'qq_api', exc, op='cmd_group_info')
                     yield event.plain_result(f'查询失败：{exc.code} {exc.message}（可能需要平台白名单 11253）')
-    async def _impl_cmd_audit(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_audit(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：查看或切换本群审核开关/测试状态。"""
+        _all = [str(x) for x in raw_args if str(x or "").strip()]
+        a = _all[0] if _all else ""; b = _all[1] if len(_all) > 1 else ""; rest = _all[1:]
         if not self._is_admin(event):
             yield event.plain_result("仅管理员可以操作审核功能。"); return
         if self.store is None or self.pipeline is None:
@@ -944,16 +1088,21 @@ class CommandImpls:
                 f"关键词：{'开' if bool(st.get('enable_keyword', True)) else '关'}｜模型：{'开' if bool(st.get('enable_model', False)) else '关'}｜动作：{st.get('moderation_action') or 'notice'}\n"
                 f"群规：{ov.get('rules', 0)} 条｜累计判定：{ov.get('verdicts', 0)}（违规 {ov.get('violations', 0)}）｜今日：{today.get('total', 0)}（违规 {today.get('violation', 0)}）"
             ); return
-        text = " ".join(x for x in (a, b, c, d) if x)
+        if sub == "测试":
+            _text_parts = list(rest)
+        else:
+            _text_parts = _all
+        text = " ".join(_text_parts).strip()
         if not text:
-            yield event.plain_result("用法：/群管 审核 状态｜试跑 开|关｜自我介绍｜测试 <文本>"); return
+            yield event.plain_result("用法：/群管 审核 状态｜试跑 开|关｜自我介绍｜测试 <文本> [前科=3]"); return
         extra = self.lexicons.keywords_for_group(gid) if self.lexicons else []
         res = await self.pipeline.handle_text_async(gid, str(event.get_sender_id() or ""), text,
-                                                   str(event.get_sender_name() or ""), extra, force=True)
+                                                   str(event.get_sender_name() or ""), extra, force=True,
+                                                   use_cache=False)
         yield event.plain_result(f"审核结果：{res.get('result')} | 来源：{res.get('source')} | 命中：{','.join(res.get('matched') or []) or '-'} | 缓存：{res.get('cache_hit')}")
-    async def _impl_cmd_report(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_report(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：举报消息（支持引用、附件、语音转写等来源）。"""
-        extra = " ".join(x for x in (a, b, c, d) if x).strip()
+        extra = " ".join(str(x) for x in raw_args if str(x or "").strip())
         if self.store is None or self.pipeline is None:
             yield event.plain_result("SQLite 不可用，当前为维护模式。"); return
         gid = self._event_gid(event)
@@ -1068,7 +1217,7 @@ class CommandImpls:
             if existing:
                 _act_raw = str(existing.get("action") or "")
                 _pending_review = (_act_raw in ("pending", "pending_review") and not int(existing.get("executed") or 0) and not int(existing.get("dry_run") or 0))
-                _member = str(existing.get("target_name") or short_openid(str(existing.get("user_id") or "")))
+                _member = str(existing.get("target_name") or existing.get("user_id") or "")
                 _res_map = {"violation": "违规", "normal": "正常（未违规）", "needs_model": "待人工复核", "failed": "审核失败"}
                 _act_map = {"pending": "待人工复核", "pending_review": "待人工复核", "dismissed": "已忽略", "mute": "已禁言",
                             "recall": "已撤回", "recall_mute": "已撤回并禁言", "notice": "仅提醒", "none": "未处罚",
@@ -1232,7 +1381,7 @@ class CommandImpls:
             sev_label = str(res.get("severity_label") or ("违规" if result == "violation" else ""))
             basis = ("命中关键词：" + ",".join(matched[:2])) if matched else (
                 "图片审核" if str(res.get("source") or "") == "vision" else ("模型语义判定" + (f"（{cat_label}）" if code else "")))
-            variables = {"_uid": uid, "user": str(target.get("username") or short_openid(uid or sender)), "group": gid,
+            variables = {"_uid": uid, "user": str(target.get("username") or uid or sender), "group": gid,
                          "rule": ",".join(matched[:3]) or reason, "duration": f"{int(cfg.get('mute_minutes') or 10)} 分钟",
                          "action": str(cfg.get("moderation_action") or "notice"), "reason": reason,
                          "count": 1, "error": reason or "未知错误", "verdict": "违规" if result == "violation" else "未违规",
@@ -1333,8 +1482,12 @@ class CommandImpls:
                                                           f"已处理：{variables['user']}，{reason or '命中规则'}")
                         if msg: yield msg
                         if bool(cfg.get("appeal_enabled", False)):
-                            _ap = await self._report_send(event, "msg_appeal_prompt", variables, "如认为本次处罚有误，可提交申诉复核。")
-                            if _ap: yield _ap
+                            if vid:
+                                # 与自动审核路径统一：发送带「审核机制复核 / @管理员复核」按钮的申诉提示
+                                await self._send_appeal_prompt(event, gid, vid, variables)
+                            else:
+                                _ap = await self._report_send(event, "msg_appeal_prompt", variables, "如认为本次处罚有误，可提交申诉复核。")
+                                if _ap: yield _ap
                         if bool(cfg.get("report_notify_admins", False)):
                             await self._notify_report_admins(gid, target, reason)
             elif result == "normal":
@@ -1402,12 +1555,12 @@ class CommandImpls:
                     self._report_pending.discard((gid, mid))
             except Exception:
                 pass
-    async def _impl_cmd_records(self, event: AstrMessageEvent, action: str = "判定", a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_records(self, event: AstrMessageEvent, action: str = "判定", *raw_args):
         """中文说明：命令：查询审核判定/处罚记录，按权限限制范围。"""
         if self.store is None:
             yield event.plain_result("SQLite 不可用，当前为维护模式。"); return
         gid = self._event_gid(event)
-        args = [x for x in (a, b, c, d) if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
         sub = str(action or "判定")
         is_admin = self._is_admin(event)
         sender = str(event.get_sender_id() or "")
@@ -1426,33 +1579,83 @@ class CommandImpls:
                 _m = await self._report_send(event, "msg_records_need_mine", {}, "普通成员请用：/群管 记录 我的 [关键词]")
                 if _m: yield _m
                 return
-            q = " ".join(args).lower()
+            # 解析目标成员 @mention/openid/昵称，剩余 token 作为关键词
+            from ...core.common import member_display_name
+            _mentions = self._extract_mentions(event) if hasattr(self, "_extract_mentions") else []
+            target_uid = ""; kw_tokens = []
+            for tok in args:
+                t = str(tok or "").strip()
+                if not t: continue
+                if t.startswith("@"):
+                    if not target_uid and _mentions:
+                        _mid = _mentions[0].get("id") or _mentions[0].get("user_id") or ""
+                        if _mid: target_uid = str(_mid)
+                    if not target_uid:
+                        try:
+                            _u, _err = self._resolve_member(event, gid, t)
+                            if _u and not _err: target_uid = str(_u)
+                        except Exception:
+                            pass
+                    continue
+                if not target_uid and (len(t) >= 16 and all(ch in "0123456789abcdefABCDEF" for ch in t)):
+                    target_uid = t; continue
+                kw_tokens.append(t)
+            q = " ".join(kw_tokens).lower()
             rows = self.store.recent_verdicts(gid, 100)
             if sub == "我的" or not is_admin:
                 rows = [r for r in rows if str(r.get("user_id") or "") == sender]
+            elif target_uid:
+                rows = [r for r in rows if str(r.get("user_id") or "") == target_uid]
             if q:
                 rows = [r for r in rows if q in (str(r.get("content_text") or "") + str(r.get("reason") or "") + str(r.get("matched_json") or "")).lower()]
             if not rows:
-                _m = await self._report_send(event, "msg_records_empty", {"覆盖范围": "当前群/本人"}, "没有符合条件的判定记录。")
+                _scope = "当前群" if is_admin else "当前群/本人"
+                _m = await self._report_send(event, "msg_records_empty", {"覆盖范围": _scope}, "没有符合条件的判定记录。")
                 if _m: yield _m
                 return
             lines = [f"判定记录（{len(rows)} 条，最多显示 15 条）："]
             for r in rows[:15]:
                 snippet = str(r.get("content_text") or "").replace("\n", " ")[:40]
-                lines.append(f"#{r['id']} {r['ts']} {r['result']}/{r.get('source') or '-'} {short_openid(r.get('user_id'))} {r.get('reason') or '-'} | {snippet}")
+                _uid = str(r.get("user_id") or "")
+                _mem = None
+                try: _mem = self.store.get_member(gid, _uid)
+                except Exception: _mem = None
+                _who = member_display_name(_mem, _uid)
+                lines.append(f"#{r['id']} {r['ts']} {r['result']}/{r.get('source') or '-'} {_who} {r.get('reason') or '-'} | {snippet}")
             _m = await self._report_send(event, "msg_records_table", {"表格": "\n".join(lines[1:]), "覆盖范围": "当前群" if is_admin else "仅本人"}, "\n".join(lines))
             if _m: yield _m
             return
         if sub in {"禁言", "撤回", "踢人"}:
             mapping = {"禁言": "mute", "撤回": "recall", "踢人": "kick"}
+            from ...core.common import member_display_name
             rows = [p for p in self.store.list_penalties(gid) if p.get("action_type") == mapping[sub]]
+            _tuid = ""
+            _ms2 = self._extract_mentions(event) if hasattr(self, "_extract_mentions") else []
+            if args and str(args[0]).startswith("@"):
+                if _ms2: _tuid = str(_ms2[0].get("id") or "")
+                else:
+                    try:
+                        _u2, _e2 = self._resolve_member(event, gid, args[0])
+                        if _u2 and not _e2: _tuid = str(_u2)
+                    except Exception: pass
             if not is_admin:
                 rows = [p for p in rows if str(p.get("user_id") or "") == sender]
+            elif _tuid:
+                rows = [p for p in rows if str(p.get("user_id") or "") == _tuid]
             if not rows:
                 _m = await self._report_send(event, "msg_records_empty", {"覆盖范围": sub}, f"没有{sub}记录。")
                 if _m: yield _m
                 return
-            lines = [f"#{r['id']} {now_local().strftime('%Y-%m-%d %H:%M') if not r.get('created_at') else __import__('datetime').datetime.fromtimestamp(float(r.get('created_at') or 0), now_local().tzinfo).strftime('%Y-%m-%d %H:%M')} {short_openid(r.get('user_id'))} {r.get('status')} {r.get('reason') or '-'} verdict={r.get('verdict_id') or 0}" for r in rows[:15]]
+            _plines = []
+            for r in rows[:15]:
+                _puid = str(r.get("user_id") or "")
+                _pm = None
+                try: _pm = self.store.get_member(gid, _puid)
+                except Exception: _pm = None
+                _pwho = member_display_name(_pm, _puid)
+                _t = now_local().strftime('%Y-%m-%d %H:%M') if not r.get('created_at') else __import__('datetime').datetime.fromtimestamp(float(r.get('created_at') or 0), now_local().tzinfo).strftime('%Y-%m-%d %H:%M')
+                _plines.append(f"#{r['id']} {_t} {_pwho} {r.get('status')} {r.get('reason') or '-'} verdict={r.get('verdict_id') or 0}")
+            lines = _plines
             _m = await self._report_send(event, "msg_records_table", {"表格": "\n".join(lines), "覆盖范围": sub}, f"{sub}记录：\n" + "\n".join(lines))
             if _m: yield _m
             return
@@ -1490,12 +1693,13 @@ class CommandImpls:
             if _m: yield _m
             return
         yield event.plain_result("用法：/群管 记录 判定 [关键词]｜我的｜禁言|撤回|踢人｜详情 <id>｜汇总")
-    async def _impl_cmd_appeal(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_appeal(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：提交处罚申诉。"""
         if self.store is None or self.appeals is None:
             yield event.plain_result("SQLite 不可用，当前为维护模式。"); return
         gid = self._event_gid(event)
-        args = [x for x in (a, b, c, d) if x]
+        args = [str(x) for x in raw_args if str(x or "").strip()]
+        a = args[0] if args else ""; b = args[1] if len(args) > 1 else ""
         sub = str(a or "").strip()
         sender = str(event.get_sender_id() or "")
         if sub in {"列表", "查看", "list"} or not args:
@@ -1506,7 +1710,12 @@ class CommandImpls:
                 yield event.plain_result("当前没有待处理申诉。"); return
             lines = [f"待处理申诉（{len(rows)} 条）："]
             for r in rows[:15]:
-                lines.append(f"#{r['id']} 判定#{r.get('verdict_id') or 0} {short_openid(r.get('user_id'))} 理由：{str(r.get('reason') or '-')[:60]}")
+                _auid = str(r.get('user_id') or '')
+                _am = None
+                try: _am = self.store.get_member(gid, _auid)
+                except Exception: _am = None
+                _awho = member_display_name(_am, _auid)
+                lines.append(f"#{r['id']} 判定#{r.get('verdict_id') or 0} {_awho} 理由：{str(r.get('reason') or '-')[:60]}")
             lines.append("处理：/群管 申诉 通过 <id>｜/群管 申诉 驳回 <id>")
             yield event.plain_result("\n".join(lines)); return
         if sub in {"通过", "驳回", "处理"}:
@@ -1525,7 +1734,14 @@ class CommandImpls:
                 if _m: yield _m
                 return
             _key = "msg_appeal_accepted" if result == "accepted" else "msg_appeal_rejected"
-            _vars = {"判定依据": f"判定 #{aid}", "原因": "维持原处罚", "编号": aid}
+            _ap_row = self.store.get_appeal(aid) or {}
+            _v_row = self.store.get_verdict(int(_ap_row.get("verdict_id") or 0)) or {}
+            _tname = str(_v_row.get("target_name") or _ap_row.get("user_id") or "")
+            from ...core.common import format_operator_markup
+            _vars = {"判定依据": f"申诉 #{aid} 复核维持" if result != "accepted" else f"申诉 #{aid} 复核通过",
+                     "原因": "维持原处罚" if result != "accepted" else "申诉通过，撤销原处罚",
+                     "编号": aid, "记录编号": _ap_row.get("verdict_id") or aid, "成员昵称": _tname,
+                     "操作人": format_operator_markup(event)}
             _fb = ("已通过申诉并撤销对应处罚。" if result == "accepted" else "已驳回申诉。")
             _m = await self._report_send(event, _key, _vars, _fb)
             if _m: yield _m
@@ -1577,12 +1793,20 @@ class CommandImpls:
                     yield event.plain_result('当前没有待处理申诉。')
                     return
                 else:
+                    _gid2 = self._event_gid(event)
                     lines = [f'待处理申诉（{len(rows)} 条）：']
                     for r in rows[:15]:
-                        lines.append(f"#{r['id']} 判定#{r.get('verdict_id') or 0} {short_openid(r.get('user_id'))} 理由：{str(r.get('reason') or '-')[:60]}")
+                        _auid = str(r.get('user_id') or '')
+                        _am = None
+                        try: _am = self.store.get_member(_gid2, _auid)
+                        except Exception: _am = None
+                        _awho = member_display_name(_am, _auid)
+                        lines.append(f"#{r['id']} 判定#{r.get('verdict_id') or 0} {_awho} 理由：{str(r.get('reason') or '-')[:60]}")
                     yield event.plain_result('\n'.join(lines))
-    async def _impl_cmd_admin_register(self, event: AstrMessageEvent, a: str = "", b: str = "", c: str = "", d: str = ""):
+    async def _impl_cmd_admin_register(self, event: AstrMessageEvent, *raw_args):
         """中文说明：命令：登记/取消本群管理员，供提醒和权限判断使用。"""
+        _all = [str(x) for x in raw_args if str(x or "").strip()]
+        a = _all[0] if _all else ""; b = _all[1] if len(_all) > 1 else ""
         if not self._is_admin(event):
             yield event.plain_result("仅管理员可以管理审核提醒名单。"); return
         if self.store is None:
@@ -1596,7 +1820,13 @@ class CommandImpls:
                 _m = await self._report_send(event, "mod_admin_list_empty", {}, "本群审核提醒名单为空。")
                 if _m: yield _m
                 return
-            _names = "、".join(short_openid(r["user_id"]) for r in rows[:20])
+            _regrows = []
+            for _r in rows[:20]:
+                _rm = None
+                try: _rm = self.store.get_member(gid, str(_r.get("user_id") or ""))
+                except Exception: _rm = None
+                _regrows.append(member_display_name(_rm, str(_r.get("user_id") or "")))
+            _names = "、".join(_regrows)
             _m = await self._report_send(event, "mod_admin_list", {"次数": len(rows), "管理员列表": _names, "列表": _names}, "审核提醒名单：" + _names)
             if _m: yield _m
             return
@@ -1611,13 +1841,13 @@ class CommandImpls:
             ok = self.store.remove_admin(gid, target)
             cnt = len(self.store.list_admins(gid))
             _m = await self._report_send(event, "mod_admin_unregistered" if ok else "mod_admin_not_registered",
-                                         {"成员": short_openid(target), "次数": cnt}, "已从名单移除。" if ok else "不在名单中。")
+                                         {"成员": target, "次数": cnt}, "已从名单移除。" if ok else "不在名单中。")
             if _m: yield _m
             return
         self.store.add_admin(gid, sender, "admin")
         cnt = len(self.store.list_admins(gid))
         self.store.audit("INFO", "admins", f"register tail={sender[-6:]}")
-        _m = await self._report_send(event, "mod_admin_registered", {"成员": short_openid(sender), "次数": cnt},
+        _m = await self._report_send(event, "mod_admin_registered", {"成员": sender, "次数": cnt},
                                      f"已登记到本群审核提醒名单（共 {cnt} 人）。")
         if _m: yield _m
         try:

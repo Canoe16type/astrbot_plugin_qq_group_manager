@@ -3,6 +3,7 @@ from __future__ import annotations
 
 
 class ApprovalService:
+    """类 ApprovalService：approval 模块的数据/业务对象。"""
     def __init__(self, store, client=None):
         self.store = store
         self.client = client

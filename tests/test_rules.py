@@ -1,3 +1,4 @@
+"""单元测试：群规管理。"""
 import tempfile
 import unittest
 from pathlib import Path

@@ -16,6 +16,7 @@ SCHEMA_VERSION = 2
 
 
 class LexiconRepository:
+    """类 LexiconRepository：lexicon_repository 模块的数据/业务对象。"""
     def _bump_lexicon_rev(self, conn) -> None:
         row = conn.execute("SELECT value FROM meta WHERE key='lexicon_rev'").fetchone()
         try:

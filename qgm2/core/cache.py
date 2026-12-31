@@ -8,6 +8,7 @@ from typing import Any
 
 
 class TTLCache:
+    """类 TTLCache：cache 模块的数据/业务对象。"""
     def __init__(self, maxsize: int = 2000, ttl: float = 7 * 24 * 3600):
         self.maxsize = max(1, int(maxsize))
         self.ttl = float(ttl)

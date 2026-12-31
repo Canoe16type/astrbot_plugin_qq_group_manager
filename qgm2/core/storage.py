@@ -23,4 +23,5 @@ class SQLiteStore(
     LexiconRepository,
     ModerationRepository,
 ):
+    """类 SQLiteStore：storage 模块的数据/业务对象。"""
     pass

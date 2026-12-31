@@ -45,6 +45,7 @@ def _float_duration(comp) -> float:
 
 @dataclass
 class MediaAttachment:
+    """类 MediaAttachment：media 模块的数据/业务对象。"""
     kind: str
     url: str = ""
     path: str = ""

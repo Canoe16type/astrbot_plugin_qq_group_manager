@@ -123,6 +123,7 @@ def _query_arg(name, default=''):
 
 
 class TemplateSendingMixin:
+    """类 TemplateSendingMixin：template_sending_mixin 模块的数据/业务对象。"""
     async def _resolve_bot_name(self, platform_id: str) -> str:
         """通过 QQ GET /users/@me 获取当前机器人昵称，按平台实例缓存 6 小时；失败返回空串不阻塞。"""
         pid = str(platform_id or "").strip()
@@ -149,7 +150,7 @@ class TemplateSendingMixin:
         return ""
 
     def _inject_member_vars(self, variables: dict, group_id: str, markdown: bool = False) -> dict:
-        """补齐成员类模板变量：avatar / at(@成员) / username(成员昵称) / user(成员称呼)。"""
+        """补齐成员类模板变量：优先成员档案昵称；成员/成员昵称/user 默认统一为 @成员（Markdown 用官方 @ 标签）。"""
         out = dict(variables or {})
         uid = str(out.get("_uid") or out.get("member_openid") or out.get("target_id") or "").strip()
         if not uid:
@@ -159,13 +160,27 @@ class TemplateSendingMixin:
             row = self.store.get_member(group_id, uid) or {}
         except Exception:
             row = {}
-        uname = str(out.get("成员昵称") or out.get("username") or row.get("username") or out.get("user") or short_openid(uid))
-        out.setdefault("username", uname); out["成员昵称"] = out.get("成员昵称") or uname
-        if not out.get("user"): out["user"] = uname
+        def _bad_name(v: str) -> bool:
+            t = str(v or "").strip()
+            if not t: return True
+            if t.startswith("…") or t.startswith("..."): return True
+            if len(t) >= 8 and all(ch in "0123456789abcdefABCDEF" for ch in t): return True
+            return False
+        # 档案昵称优先（username → group_nickname）
+        profile_name = ""
+        for k in ("username", "group_nickname"):
+            v = str(row.get(k) or "").strip()
+            if v and not _bad_name(v): profile_name = v; break
+        # 调用方显式传的昵称：不可用（短ID/openid）时丢弃
+        explicit_name = ""
+        for k in ("成员昵称", "username", "user"):
+            v = str(out.get(k) or "").strip()
+            if v and not _bad_name(v) and v != uid:
+                explicit_name = v; break
+        display_name = profile_name or explicit_name or "成员"
         if not out.get("avatar"):
             out["avatar"] = str(row.get("avatar") or out.get("member_avatar") or "")
         if not str(out.get("avatar") or "").startswith(("http://", "https://")):
-            # 头像 URL 兜底：优先从 QQ 事件/成员档案取；仍没有则用平台 appid + openid 拼 qlogo
             try:
                 _pid = str(group_id).split("::", 1)[0]
                 _impl = self.context.get_platform_inst(_pid) if hasattr(self.context, "get_platform_inst") else None
@@ -175,10 +190,19 @@ class TemplateSendingMixin:
                     out["avatar"] = f"https://q.qlogo.cn/qqapp/{_appid}/{uid}/640"
             except Exception:
                 pass
-        if not out.get("at"):
-            try: _at = _format_at(uid, uname, markdown=bool(markdown))
-            except Exception: _at = ("@" + uname) if uname else ""
-            out["at"] = _at; out["@成员"] = _at
+        try:
+            _at = _format_at(uid, display_name, markdown=bool(markdown))
+        except Exception:
+            _at = "@" + display_name
+        out["at"] = _at; out["@成员"] = _at
+        out["username"] = display_name
+        # 默认值统一为 @成员；显式传入的有效昵称才保留
+        for _k in ("user", "成员", "成员昵称"):
+            _cur = str(out.get(_k) or "").strip()
+            if not _cur or _bad_name(_cur) or _cur == uid:
+                out[_k] = _at
+            else:
+                out[_k] = _cur if _cur.startswith("@") or _cur.startswith("<qqbot") else _at
         return out
 
     async def _with_bot_vars(self, variables: dict, platform_id: str = "", group_id: str = "") -> dict:
@@ -194,7 +218,43 @@ class TemplateSendingMixin:
             out["bot_name"] = name; out["机器人昵称"] = name; out["机器人名称"] = name
         return out
 
-    async def _event_send_template(self, group_id: str, platform_id: str, key: str, variables: dict, *, keyboard=None, event_id: str = ""):
+    def _group_display_name(self, group_id: str) -> str:
+        """把规范群 ID（平台::openid）转换为展示群名：别名 → remote_name → 本群；过滤 ID/平台伪名。"""
+        row = {}
+        try:
+            row = self.store.get_group(str(group_id)) or {} if self.store is not None else {}
+        except Exception:
+            row = {}
+        pid = str(row.get("platform_id") or "")
+        for key in ("alias", "remote_name"):
+            v = str(row.get(key) or "").strip()
+            if not v or v.lower() == "default" or "::" in v or v == pid:
+                continue
+            if len(v) >= 16 and all(ch in "0123456789abcdefABCDEF" for ch in v):
+                continue  # 32 位 openid 伪群名
+            return v[:120]
+        return "本群"
+
+    def _with_group_vars(self, variables: dict, group_id: str = "") -> dict:
+        """统一注入 {群名}/{group} 为群展示名，避免把规范群 ID 填进模板。"""
+        out = dict(variables or {})
+        gid = str(group_id or out.get("_group_id") or "")
+        if not gid:
+            # 若调用方只给了 group 且是规范 ID，也用它反查
+            gv = str(out.get("group") or "")
+            if "::" in gv: gid = gv
+        cur = str(out.get("group") or "").strip()
+        cur_bad = (not cur) or ("::" in cur) or (cur == gid) or (len(cur) >= 16 and all(ch in "0123456789abcdefABCDEF" for ch in cur))
+        if gid and cur_bad:
+            gname = self._group_display_name(gid)
+            out["group"] = gname
+        elif not cur and not gid:
+            out["group"] = "本群"
+        # 中文变量始终与最终展示群名一致
+        out["群名"] = out.get("group") or "本群"
+        return out
+
+    async def _event_send_template(self, group_id: str, platform_id: str, key: str, variables: dict, *, keyboard=None, event_id: str = "", suffix: str = ""):
         """中文说明：从事件触发模板发送：先渲染、再按类型发送，失败时按原类型安全降级。"""
         if platform_id:
             _raw_g = str(group_id).split("::", 1)[-1] if group_id else ""
@@ -203,11 +263,14 @@ class TemplateSendingMixin:
                 return False
         try:
             variables = await self._with_bot_vars(variables, platform_id, group_id)
+            variables = self._with_group_vars(variables, group_id)
             tpl = self.store.resolve_template(key, group_id)
             _is_md = str(tpl.get("type") or "text") == "markdown"
+            if suffix: _is_md = True
             variables = self._inject_member_vars(variables, group_id, markdown=_is_md)
             text = expand_message_modules(tpl.get("content", ""), variables or {}, markdown=_is_md)
             text = render_variables(text, variables or {})
+            if suffix: text = (text + "\n" + suffix).strip()
             kind = str(tpl.get("type") or "text")
             client = get_qq_client(self.context, platform_id)
             if client is None: return False
@@ -256,6 +319,7 @@ class TemplateSendingMixin:
                 _b,_g=self._scope_parts(group_id); self._ctx_log("WARN", "message", "active_send", bot=_b, group=_g, result="rate_limited", detail="active_limit_exceeded")
                 return False
             variables = await self._with_bot_vars(variables, "", group_id)
+            variables = self._with_group_vars(variables, group_id)
             row = self.store.resolve_template(key, group_id)
             _is_md = str(row.get("type") or "text") == "markdown"
             variables = self._inject_member_vars(variables, group_id, markdown=_is_md)
@@ -413,6 +477,7 @@ class TemplateSendingMixin:
         else:
             group_id = self._event_gid(event)
             variables = await self._with_bot_vars(variables, str(getattr(event, 'platform_id', '') or (event.get_platform_id() if hasattr(event, 'get_platform_id') else '') or ''), group_id)
+            variables = self._with_group_vars(variables, group_id)
             row = self.store.resolve_template(key, group_id)
             _is_md = str(row.get('type') or 'text') == 'markdown'
             variables = self._inject_member_vars(variables, group_id, markdown=_is_md)

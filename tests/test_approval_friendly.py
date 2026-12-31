@@ -1,3 +1,4 @@
+"""单元测试：入群审批友好提示与流程。"""
 import json, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace

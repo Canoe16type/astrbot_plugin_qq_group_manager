@@ -1,3 +1,4 @@
+"""单元测试：配置 schema 校验。"""
 import json, unittest
 from pathlib import Path
 from _util import QGM2, ROOT

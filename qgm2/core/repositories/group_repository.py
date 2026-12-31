@@ -16,6 +16,7 @@ SCHEMA_VERSION = 2
 
 
 class GroupRepository:
+    """类 GroupRepository：group_repository 模块的数据/业务对象。"""
     def add_traffic(self, group_id: str, day: str, count: int = 1) -> None:
         with self._connect() as conn:
             conn.execute("INSERT INTO daily_traffic(group_id, day, messages) VALUES(?,?,?) ON CONFLICT(group_id, day) DO UPDATE SET messages=messages+excluded.messages",
@@ -144,6 +145,34 @@ class GroupRepository:
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM admins WHERE group_id=? AND user_id=?", (str(group_id), str(user_id)))
             conn.commit(); return cur.rowcount > 0
+    def set_group_owner(self, group_id: str, owner_openid: str) -> None:
+        """保存群主 openid（来自 QQ 群信息接口）；空值不覆盖已有值。"""
+        gid = self.canonical_gid(group_id); owner = str(owner_openid or "").strip()
+        if not gid or not owner: return
+        with self._connect() as conn:
+            conn.execute("UPDATE groups SET owner_openid=? WHERE group_id=?", (owner, gid)); conn.commit()
+
+    def get_group_owner(self, group_id: str) -> str:
+        try:
+            row = self.get_group(group_id) or {}
+            return str(row.get("owner_openid") or "").strip()
+        except Exception:
+            return ""
+
+    def list_reminder_admins(self, group_id: str) -> list[dict]:
+        """管理提醒名单：已登记管理员 ∪ 群主（群主默认包含，role=owner 且 implicit=True）。"""
+        gid = self.canonical_gid(group_id)
+        rows = self.list_admins(gid)
+        owner = self.get_group_owner(gid)
+        out = []
+        if owner:
+            out.append({"group_id": gid, "user_id": owner, "role": "owner", "implicit": True})
+        for r in rows:
+            uid = str((r or {}).get("user_id") or "")
+            if not uid or uid == owner: continue
+            out.append(r)
+        return out
+
     def list_admins(self, group_id: str) -> list[dict]:
         group_id = self.canonical_gid(group_id)
         with self._connect() as conn:

@@ -1,3 +1,4 @@
+"""单元测试：1.x → 2.0 数据迁移。"""
 import json, tempfile, unittest
 from pathlib import Path
 import sys

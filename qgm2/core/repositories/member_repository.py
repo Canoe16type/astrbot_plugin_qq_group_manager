@@ -16,6 +16,7 @@ SCHEMA_VERSION = 2
 
 
 class MemberRepository:
+    """类 MemberRepository：member_repository 模块的数据/业务对象。"""
     def get_member(self, group_id: str, openid: str) -> dict | None:
         """按 group_id + openid 查询单个成员档案。"""
         with self._connect() as conn:

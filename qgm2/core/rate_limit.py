@@ -7,6 +7,7 @@ import time
 
 
 class MessageRateLimiter:
+    """类 MessageRateLimiter：rate_limit 模块的数据/业务对象。"""
     def __init__(self, passive_max: int = 5, active_per_minute: int = 20, active_per_day: int = 1000):
         self.passive_max = max(1, int(passive_max))
         self.active_per_minute = max(1, int(active_per_minute))

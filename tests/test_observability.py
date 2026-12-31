@@ -1,3 +1,4 @@
+"""单元测试：可观测性/日志。"""
 import unittest
 from _util import QGM2
 from core.observability import LogBuffer, sanitize_log_message

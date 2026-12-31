@@ -1,3 +1,4 @@
+"""单元测试：report flow 相关测试。"""
 import asyncio, tempfile, unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -93,7 +94,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
         self.obj.store.set_group_setting("g1", "dry_run", True)
         self.obj.store.set_group_setting("g1", "report_ack_enabled", True)
         ev = await self._quote()
-        await self.collect(self.obj.cmd_report(ev))
+        await self.collect(self.obj._impl_cmd_report(ev))
         sent = ev.all_text()
         self.assertIn("收到举报", sent)
         rows = self.obj.store.recent_verdicts("g1", 5)
@@ -109,7 +110,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
         self.obj.store.record_verdict("g1", "violation", user_id="u9", source="keyword", matched=["违规词"],
                                       reason="hit", action="dry_run", content_text="x", msg_id="m9")
         ev = await self._quote()
-        out = await self.collect(self.obj.cmd_report(ev))
+        out = await self.collect(self.obj._impl_cmd_report(ev))
         self.assertTrue(any(("处理过" in str(x) or "不会重复判定" in str(x)) for x in out), out)
         self.assertEqual(len(self.obj.store.recent_verdicts("g1", 20)), 1)
 
@@ -119,7 +120,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
         self.obj.store.set_group_setting("g1", "report_ack_enabled", False)
         ev = FakeEvent(message=[])
         ev.message_obj.raw_message = {"message_reference": {"message_id": "m8"}, "msg_elements": [{"content": "普通聊天内容"}]}
-        await self.collect(self.obj.cmd_report(ev))
+        await self.collect(self.obj._impl_cmd_report(ev))
         sent = ev.all_text()
         self.assertTrue("模型" in sent, sent)
 
@@ -131,7 +132,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
             return {"result": "violation", "reason": "图片含广告"}
         self.obj._vision_review = fake_vision
         ev = FakeEvent(message=[Reply(id="REFIDX_2", message_str="", chain=[Image(file="http://x/1.png")])])
-        await self.collect(self.obj.cmd_report(ev))
+        await self.collect(self.obj._impl_cmd_report(ev))
         self.assertIn("http://x/1.png", extract_quote(ev).images)
         rows = self.obj.store.recent_verdicts("g1", 5)
         self.assertTrue(rows and rows[-1]["result"] == "violation", rows)
@@ -176,7 +177,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
                 self.obj.store.record_verdict("g1", "violation", user_id="u9", source="keyword", matched=["违规词"],
                                               reason="hit", action="recall", content_text="x")
             ev = await self._quote()
-            await self.collect(self.obj.cmd_report(ev))
+            await self.collect(self.obj._impl_cmd_report(ev))
             self.assertTrue(any(c[0] == "mute" for c in client.calls), client.calls)
             rows = self.obj.store.recent_verdicts("g1", 5)
             row = self.obj.store.get_verdict(rows[-1]["id"])
@@ -214,7 +215,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
         self.obj.pipeline.model_caller = fake_model
         ev = FakeEvent(message=[])
         ev.message_obj.raw_message = {"message_reference": {"message_id": "m7"}, "msg_elements": [{"content": "正常聊天"}]}
-        await self.collect(self.obj.cmd_report(ev))
+        await self.collect(self.obj._impl_cmd_report(ev))
         self.assertEqual(ev.sent, [])
 
     async def test_default_common_ban_and_model_category_parsing(self):
@@ -265,7 +266,7 @@ class ReportFlowTests(unittest.IsolatedAsyncioTestCase):
                     "prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}
         self.obj.pipeline.model_caller = fake_model
         ev = await self._quote(text="加微信领福利")
-        await self.collect(self.obj.cmd_report(ev))
+        await self.collect(self.obj._impl_cmd_report(ev))
         sent = ev.all_text()
         self.assertIn("C10 广告与引流", sent)
         rows = self.obj.store.recent_verdicts("g1", 5)
